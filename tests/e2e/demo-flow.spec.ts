@@ -385,10 +385,26 @@ test("one approval starts BRD generation from a readiness decision", async ({
   expect(actions).toEqual(["OVERRIDE_BLOCKER", "GENERATE_PRD"]);
 });
 
-test("primary dashboard has no serious accessibility violations", async ({
+test("primary dashboard has valid share metadata and no serious accessibility violations", async ({
   page,
 }) => {
   await page.goto("/");
+  await expect(page).toHaveTitle("SpecBuilder | AI-assisted BRD workspace");
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    "content",
+    /Turn source documents and code into traceable, review-ready BRDs/,
+  );
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    "content",
+    /\/specbuilder-social-preview\.png$/,
+  );
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+    "content",
+    "summary_large_image",
+  );
+  expect(
+    (await page.request.get("/specbuilder-social-preview.png")).ok(),
+  ).toBeTruthy();
   await expect(page.getByTestId("dashboard-screen")).toBeVisible({
     timeout: 30_000,
   });
