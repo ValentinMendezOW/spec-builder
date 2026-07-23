@@ -36,6 +36,10 @@ test("complete demo journey produces a signed-off BRD package", async ({
     },
   );
   await page.goto("/");
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
+    "href",
+    /\/icon\.svg/,
+  );
   await expect(page.getByTestId("dashboard-screen")).toBeVisible();
   await expect(
     page
@@ -188,6 +192,26 @@ test("complete demo journey produces a signed-off BRD package", async ({
   expect(autoFindingCount).toBeLessThanOrEqual(2);
   expect(humanFindingCount).toBeLessThanOrEqual(1);
 
+  const heroConfirmation = page.getByTestId(
+    "confirm-human-finding-from-quality",
+  );
+  const findingConfirmation = page
+    .locator('[data-testid^="confirm-finding-"]')
+    .first();
+  if ((await heroConfirmation.count()) > 0) {
+    await heroConfirmation.click();
+    await expect(page.getByTestId("workflow-notice")).toContainText(
+      "Override Blocker completed",
+    );
+    await expect(heroConfirmation).toHaveCount(0);
+  } else if ((await findingConfirmation.count()) > 0) {
+    await findingConfirmation.click();
+    await expect(page.getByTestId("workflow-notice")).toContainText(
+      "Override Blocker completed",
+    );
+    await expect(findingConfirmation).toHaveCount(0);
+  }
+
   const inlineEdit = autoFindings
     .locator('[data-testid^="edit-finding-"]')
     .first();
@@ -228,26 +252,6 @@ test("complete demo journey produces a signed-off BRD package", async ({
     );
   }
 
-  const heroConfirmation = page.getByTestId(
-    "confirm-human-finding-from-quality",
-  );
-  const findingConfirmation = page
-    .locator('[data-testid^="confirm-finding-"]')
-    .first();
-  if ((await heroConfirmation.count()) > 0) {
-    await heroConfirmation.click();
-    await expect(page.getByTestId("workflow-notice")).toContainText(
-      "Override Blocker completed",
-    );
-    await expect(heroConfirmation).toHaveCount(0);
-  } else if ((await findingConfirmation.count()) > 0) {
-    await findingConfirmation.click();
-    await expect(page.getByTestId("workflow-notice")).toContainText(
-      "Override Blocker completed",
-    );
-    await expect(findingConfirmation).toHaveCount(0);
-  }
-
   const prepareApproval = page.getByTestId("prepare-and-approve-brd");
   if ((await prepareApproval.count()) > 0) {
     await prepareApproval.click();
@@ -262,6 +266,10 @@ test("complete demo journey produces a signed-off BRD package", async ({
     "Approve BRD completed",
     { ignoreCase: true },
   );
+  await expect(
+    page.getByRole("button", { name: "Download signed-off BRD" }),
+  ).toBeVisible();
+  await expect(page.getByTestId("review-approval-requirements")).toHaveCount(0);
   const signedResponse = await page.request.get("/api/projects/demo");
   expect(signedResponse.ok()).toBeTruthy();
   const signedEnvelope = await signedResponse.json();

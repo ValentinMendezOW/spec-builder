@@ -5547,10 +5547,10 @@ function QualityReviewScreen({
   const qaAgentStatus =
     busy === "APPLY_REVISION"
       ? "Working"
-      : revisionAvailable
-        ? "Ready"
-        : approved
-          ? "Completed"
+      : approved
+        ? "Completed"
+        : revisionAvailable
+          ? "Ready"
           : approvalReady || citationRepairReady
             ? "Ready for approval"
             : latestRevisionRun
@@ -5580,27 +5580,29 @@ function QualityReviewScreen({
   const qaAgentSummary =
     busy === "APPLY_REVISION"
       ? `Updating the canonical ${artifactLabel} and rerunning the Quality Guide checks.`
-      : revisionAvailable
-        ? `Ready to fix ${revisionFindingIds.length} finding${revisionFindingIds.length === 1 ? "" : "s"} in one controlled pass.`
-        : approvalReady
-          ? `The Quality Guide gates are complete. ${artifactLabel} approval is ready for the named reviewer.`
-          : citationRepairReady
-            ? `${uncitedRequirements.length} reviewed source link${uncitedRequirements.length === 1 ? " is" : "s are"} ready to attach before approval.`
-            : latestRevisionRun?.status === "Needs review"
-              ? `The proposed edit could not be safely applied. Review the unchanged ${artifactLabel} and the owner decision.`
-              : latestRevisionRun
-                ? humanOwnedFindings.length
-                  ? "The AI pass is complete. Remaining items require an accountable owner's decision."
-                  : `Automated fixes are applied and the revised ${artifactLabel} has been rechecked.`
-                : revisionRequired || humanOwnedFindings.length
-                  ? "The open findings require human judgment, so the agent has stopped safely."
-                  : approvalReady || approved
-                    ? "The review found no safe automated changes to apply."
-                    : project.hasQualityReport
-                      ? openFindings.length
-                        ? "The review is complete. Remaining items require human judgment or a manual BRD edit."
-                        : "The review found no safe automated changes to apply."
-                      : "Standing by for the quality review results.";
+      : approved
+        ? `The signed-off ${artifactLabel} is complete and ready to download.`
+        : revisionAvailable
+          ? `Ready to fix ${revisionFindingIds.length} finding${revisionFindingIds.length === 1 ? "" : "s"} in one controlled pass.`
+          : approvalReady
+            ? `The Quality Guide gates are complete. ${artifactLabel} approval is ready for the named reviewer.`
+            : citationRepairReady
+              ? `${uncitedRequirements.length} reviewed source link${uncitedRequirements.length === 1 ? " is" : "s are"} ready to attach before approval.`
+              : latestRevisionRun?.status === "Needs review"
+                ? `The proposed edit could not be safely applied. Review the unchanged ${artifactLabel} and the owner decision.`
+                : latestRevisionRun
+                  ? humanOwnedFindings.length
+                    ? "The AI pass is complete. Remaining items require an accountable owner's decision."
+                    : `Automated fixes are applied and the revised ${artifactLabel} has been rechecked.`
+                  : revisionRequired || humanOwnedFindings.length
+                    ? "The open findings require human judgment, so the agent has stopped safely."
+                    : approvalReady || approved
+                      ? "The review found no safe automated changes to apply."
+                      : project.hasQualityReport
+                        ? openFindings.length
+                          ? "The review is complete. Remaining items require human judgment or a manual BRD edit."
+                          : "The review found no safe automated changes to apply."
+                        : "Standing by for the quality review results.";
 
   function editTarget(finding: FindingItem) {
     const requirement = finding.requirement
@@ -5840,7 +5842,17 @@ function QualityReviewScreen({
               </div>
             ) : null}
           </div>
-          {revisionAvailable ? (
+          {approved ? (
+            downstreamDeliveryEnabled ? (
+              <Button onClick={() => onNavigate("jira-backlog")}>
+                Open epics & stories
+              </Button>
+            ) : (
+              <Button icon="download" onClick={() => onNavigate("exports")}>
+                Download signed-off {artifactLabel}
+              </Button>
+            )
+          ) : revisionAvailable ? (
             <Button
               variant="primary"
               icon="sparkle"
@@ -5897,24 +5909,23 @@ function QualityReviewScreen({
             </Button>
           ) : project.state === "HUMAN_REVIEW" ? (
             <Button
-              onClick={() =>
-                document
-                  .querySelector(".quality-breakdown")
-                  ?.scrollIntoView({ behavior: "smooth", block: "start" })
-              }
+              data-testid="review-approval-requirements"
+              onClick={() => {
+                const details =
+                  document.querySelector<HTMLDetailsElement>(
+                    ".quality-breakdown",
+                  );
+                if (details) {
+                  details.open = true;
+                  details.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start",
+                  });
+                }
+              }}
             >
               Review approval requirements
             </Button>
-          ) : approved ? (
-            downstreamDeliveryEnabled ? (
-              <Button onClick={() => onNavigate("jira-backlog")}>
-                Open epics & stories
-              </Button>
-            ) : (
-              <Button icon="download" onClick={() => onNavigate("exports")}>
-                Download signed-off {artifactLabel}
-              </Button>
-            )
           ) : null}
         </div>
       </Card>

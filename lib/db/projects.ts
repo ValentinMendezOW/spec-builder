@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { CanonicalProjectSchema, type CanonicalProject } from "@/lib/schemas";
+import { calculateQualityReport } from "@/lib/validation";
 import { prisma } from "./client";
 
 function asJson(value: unknown): Prisma.InputJsonValue {
@@ -320,7 +321,18 @@ export async function getProject(
     throw Object.assign(new Error(`Project ${identifier} was not found.`), {
       code: "NOT_FOUND",
     });
-  return CanonicalProjectSchema.parse(record.snapshot);
+  const project = CanonicalProjectSchema.parse(record.snapshot);
+  if (
+    project.prd &&
+    project.prd.status !== "Approved" &&
+    project.qualityReport
+  ) {
+    project.qualityReport = calculateQualityReport(
+      project,
+      project.reviewFindings,
+    );
+  }
+  return project;
 }
 
 export async function listProjects(): Promise<

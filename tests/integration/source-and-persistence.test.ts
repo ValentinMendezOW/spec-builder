@@ -3,7 +3,7 @@ import { createDemoProject } from "@/fixtures/demo-project";
 import { POST as addSource } from "@/app/api/projects/[projectId]/sources/route";
 import { executeProjectAction } from "@/lib/api/project-service";
 import { prisma } from "@/lib/db/client";
-import { persistProjectSnapshot } from "@/lib/db/projects";
+import { getProject, persistProjectSnapshot } from "@/lib/db/projects";
 import {
   ingestPastedText,
   ingestUpload,
@@ -290,6 +290,59 @@ describe.sequential("source ingestion and persisted workflow", () => {
       }),
     );
     expect(confirmed.workflowRuns.at(-1)?.state).toBe("HUMAN_REVIEW");
+  });
+
+  it("refreshes draft quality scoring after a human-first review order", async () => {
+    const project = createDemoProject();
+    const run = project.workflowRuns.at(-1);
+    if (!run || !project.prd || !project.qualityReport) {
+      throw new Error("Human-first review fixture is incomplete.");
+    }
+    run.state = "HUMAN_REVIEW";
+    project.prd.status = "Human review required";
+    project.prd.approval = null;
+    project.reviewFindings = project.reviewFindings.map((finding, index) => ({
+      ...finding,
+      status: index === 0 ? ("Overridden" as const) : ("Resolved" as const),
+    }));
+    const sourceReference = project.prd.requirements
+      .flatMap((requirement) => requirement.sourceReferences)
+      .at(0);
+    if (!sourceReference) {
+      throw new Error("Human-first review source fixture is incomplete.");
+    }
+    for (const requirement of project.prd.requirements) {
+      requirement.sourceReferences = [structuredClone(sourceReference)];
+      const criterion = requirement.acceptanceCriteria[0];
+      if (criterion) {
+        criterion.statement =
+          "The requested business outcome is visible and recorded for the reviewed application.";
+        criterion.given = "Given a reviewed application";
+        criterion.when = "When the business outcome is requested";
+        criterion.then = null;
+      }
+    }
+    project.qualityReport.compositePercent = 72;
+    project.qualityReport.approvalAllowed = false;
+    await persistProjectSnapshot(project, "demo");
+
+    const refreshed = await getProject("demo");
+    expect(refreshed.qualityReport?.compositePercent).toBeGreaterThanOrEqual(
+      75,
+    );
+    expect(refreshed.qualityReport?.approvalAllowed).toBe(true);
+    const approved = await executeProjectAction(
+      "demo",
+      "APPROVE_PRD",
+      {
+        confirmed: true,
+        version: refreshed.prd?.version,
+        actorId: "business-analyst",
+        actorDisplayName: "Business Analyst",
+      },
+      { demoMode: true },
+    );
+    expect(approved.workflowRuns.at(-1)?.state).toBe("APPROVED");
   });
 
   it("attaches a reviewed source in place so the BRD can proceed to approval", async () => {

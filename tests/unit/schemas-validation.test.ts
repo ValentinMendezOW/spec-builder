@@ -369,4 +369,31 @@ describe("deterministic validation", () => {
     expect(empty.compositePercent).toBe(0);
     expect(empty.approvalAllowed).toBe(false);
   });
+
+  it("counts concrete passive-voice acceptance criteria as testable", () => {
+    const project = createDemoProject();
+    const requirement = project.prd?.requirements[0];
+    const criterion = requirement?.acceptanceCriteria[0];
+    if (!project.prd || !requirement || !criterion) {
+      throw new Error("Quality metric fixture is incomplete.");
+    }
+    for (const item of project.prd.requirements) {
+      item.acceptanceCriteria = [];
+    }
+    requirement.acceptanceCriteria = [
+      {
+        ...criterion,
+        statement:
+          "The same dossier identifier is returned for a resumed authenticated application.",
+        given: "Given an authenticated applicant resumes an application",
+        when: "When the existing dossier is retrieved",
+        then: null,
+      },
+    ];
+
+    const metric = calculateQualityReport(project).metrics.find(
+      (item) => item.metricId === "requirement-testability",
+    );
+    expect(metric?.numerator).toBe(1);
+  });
 });

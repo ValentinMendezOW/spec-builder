@@ -80,11 +80,9 @@ export function calculateQualityReport(
   const testable = prd.requirements.filter((requirement) =>
     requirement.acceptanceCriteria.some(
       (criterion) =>
-        criterion.statement.length >= 40 &&
-        ((criterion.given !== null &&
-          criterion.when !== null &&
-          criterion.then !== null) ||
-          /\b(?:must|then|verify|returns?|records?)\b/i.test(
+        criterion.statement.trim().length >= 40 &&
+        ((criterion.given?.trim() && criterion.when?.trim()) ||
+          /\b(?:must|shall|then|verify|returns?|records?)\b/i.test(
             criterion.statement,
           )),
     ),
