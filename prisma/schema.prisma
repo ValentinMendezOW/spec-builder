@@ -1,0 +1,298 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// User-controlled and model-produced documents remain data. Application code
+// validates every JSON string against the canonical Zod contracts before use.
+model Project {
+  id        String   @id
+  slug      String   @unique
+  name      String
+  state     String   @default("DRAFT_INTAKE")
+  snapshot  Json
+  isDemo    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sources          SourceDocument[]
+  runs             WorkflowRun[]
+  versions         ArtifactVersion[]
+  usage            ModelUsage[]
+  approvals        Approval[]
+  jiraPublications JiraPublication[]
+  auditEvents      AuditEvent[]
+}
+
+model SourceDocument {
+  id                String   @id
+  projectId         String
+  originalName      String
+  sanitizedName     String
+  mimeType          String
+  extension         String
+  sourceType        String
+  authority         String
+  checksumSha256    String
+  byteSize          Int
+  extractionStatus  String   @default("PENDING")
+  extractionWarning String?
+  shortPreview      String
+  included          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  project Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  chunks  SourceChunk[]
+
+  @@index([projectId, included])
+  @@index([projectId, checksumSha256])
+}
+
+model SourceChunk {
+  id             String   @id
+  documentId     String
+  ordinal        Int
+  stableKey      String   @unique
+  content        String
+  pageNumber     Int?
+  sectionHeading String?
+  included       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  document SourceDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, ordinal])
+  @@index([documentId, included])
+}
+
+model WorkflowRun {
+  id             String    @id
+  projectId      String
+  kind           String
+  state          String
+  correlationId  String    @unique
+  provider       String
+  promptVersion  String?
+  isMock         Boolean   @default(true)
+  revisionLoops  Int       @default(0)
+  startedAt      DateTime  @default(now())
+  finishedAt     DateTime?
+  failureCode    String?
+  failureMessage String?
+
+  project          Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  transitions      WorkflowTransition[]
+  versions         ArtifactVersion[]
+  usage            ModelUsage[]
+  jiraPublications JiraPublication[]
+  auditEvents      AuditEvent[]
+
+  @@index([projectId, startedAt])
+}
+
+model WorkflowTransition {
+  id                 String   @id
+  runId              String
+  sequence           Int
+  previousState      String?
+  newState           String
+  actorType          String
+  actorId            String?
+  actorDisplayName   String?
+  reason             String
+  artifactVersionId  String?
+  modelCallId        String?
+  createdAt          DateTime @default(now())
+
+  run             WorkflowRun     @relation(fields: [runId], references: [id], onDelete: Cascade)
+  artifactVersion ArtifactVersion? @relation(fields: [artifactVersionId], references: [id], onDelete: SetNull)
+  modelCall       ModelUsage?      @relation(fields: [modelCallId], references: [id], onDelete: SetNull)
+
+  @@unique([runId, sequence])
+  @@index([artifactVersionId])
+  @@index([modelCallId])
+}
+
+// Snapshots are append-only by service policy. PRD, approved PRD, Jira export,
+// quality report, and human-save snapshots all retain their canonical payload.
+model ArtifactVersion {
+  id                String   @id
+  projectId         String
+  runId             String?
+  previousVersionId String?
+  artifactType      String
+  version           String
+  status            String
+  canonicalJson     String
+  contentSha256     String
+  actorType         String
+  actorId           String?
+  actorDisplayName  String?
+  changeReason      String
+  promptVersion     String?
+  model             String?
+  createdAt         DateTime @default(now())
+
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  run             WorkflowRun?     @relation(fields: [runId], references: [id], onDelete: SetNull)
+  previousVersion ArtifactVersion? @relation("VersionHistory", fields: [previousVersionId], references: [id], onDelete: SetNull)
+  nextVersions    ArtifactVersion[] @relation("VersionHistory")
+  transitions    WorkflowTransition[]
+  approvals      Approval[]
+  jiraPublications JiraPublication[]
+  auditEvents    AuditEvent[]
+
+  @@unique([projectId, artifactType, version])
+  @@index([projectId, artifactType, createdAt])
+  @@index([runId])
+}
+
+model PromptVersion {
+  id          String   @id
+  name        String
+  version     String
+  sha256      String
+  path        String
+  activatedAt DateTime @default(now())
+  retiredAt   DateTime?
+
+  @@unique([name, version])
+}
+
+model ModelUsage {
+  id                String    @id
+  projectId         String
+  runId             String
+  workflowStep      String
+  provider          String
+  model             String
+  promptVersion     String
+  startedAt         DateTime  @default(now())
+  finishedAt        DateTime?
+  latencyMs         Int
+  inputTokens       Int?
+  cachedInputTokens Int?
+  outputTokens      Int?
+  reasoningTokens   Int?
+  totalTokens       Int?
+  retryCount        Int       @default(0)
+  outcome           String
+  errorCode         String?
+  estimatedCostMicros Int?
+  currency          String?
+  pricingVersion    String?
+  simulated         Boolean   @default(false)
+
+  project     Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  run         WorkflowRun          @relation(fields: [runId], references: [id], onDelete: Cascade)
+  transitions WorkflowTransition[]
+  auditEvents AuditEvent[]
+
+  @@index([projectId, startedAt])
+  @@index([runId, workflowStep])
+}
+
+model Approval {
+  id               String    @id
+  projectId        String
+  artifactVersionId String
+  approvalType     String
+  status           String
+  actorType        String
+  actorId          String
+  actorDisplayName String
+  decisionReason   String?
+  createdAt        DateTime  @default(now())
+  revokedAt        DateTime?
+
+  project         Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  artifactVersion ArtifactVersion @relation(fields: [artifactVersionId], references: [id], onDelete: Cascade)
+  jiraPublications JiraPublication[]
+
+  @@index([projectId, createdAt])
+  @@index([artifactVersionId])
+}
+
+model JiraPublication {
+  id                 String    @id
+  projectId          String
+  runId              String?
+  artifactVersionId  String
+  approvalId         String?
+  idempotencyKey     String    @unique
+  mode               String
+  status             String
+  targetBaseUrl      String?
+  targetProjectKey   String
+  payloadSha256      String
+  itemCount          Int
+  requestedBy        String
+  confirmedBy        String?
+  attemptedAt        DateTime  @default(now())
+  completedAt        DateTime?
+  errorSummary       String?
+
+  project         Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  run             WorkflowRun?    @relation(fields: [runId], references: [id], onDelete: SetNull)
+  artifactVersion ArtifactVersion @relation(fields: [artifactVersionId], references: [id], onDelete: Cascade)
+  approval        Approval?        @relation(fields: [approvalId], references: [id], onDelete: SetNull)
+  items           JiraPublicationItem[]
+
+  @@index([projectId, attemptedAt])
+  @@index([artifactVersionId])
+}
+
+model JiraPublicationItem {
+  id                String    @id
+  publicationId     String
+  temporaryId       String
+  workType          String
+  parentTemporaryId String?
+  requestSha256     String
+  outcome           String
+  jiraId            String?
+  jiraKey           String?
+  attemptCount      Int       @default(0)
+  errorCode         String?
+  errorMessage      String?
+  attemptedAt       DateTime?
+
+  publication JiraPublication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+
+  @@unique([publicationId, temporaryId])
+  @@index([publicationId, outcome])
+}
+
+// AuditEvent is append-only by service policy. metadataJson must contain only
+// identifiers and redacted metadata, never raw source text or credentials.
+model AuditEvent {
+  id                       String   @id
+  projectId                String
+  runId                    String?
+  eventType                String
+  previousState            String?
+  newState                 String?
+  actorType                String
+  actorId                  String?
+  actorDisplayName         String?
+  reason                   String
+  relatedArtifactVersionId String?
+  modelCallId              String?
+  correlationId            String
+  metadataJson             String?
+  occurredAt               DateTime @default(now())
+
+  project                Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  run                    WorkflowRun?     @relation(fields: [runId], references: [id], onDelete: SetNull)
+  relatedArtifactVersion ArtifactVersion? @relation(fields: [relatedArtifactVersionId], references: [id], onDelete: SetNull)
+  modelCall              ModelUsage?      @relation(fields: [modelCallId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, occurredAt])
+  @@index([runId, occurredAt])
+  @@index([correlationId])
+}

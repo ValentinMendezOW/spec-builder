@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: bbva-specbuilder
+    runtime: docker
+    plan: starter
+    numInstances: 1
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    disk:
+      name: specbuilder-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: DEMO_MODE
+        value: "false"
+      - key: SEED_DEMO
+        value: "true"
+      - key: DATABASE_URL
+        value: file:/data/specbuilder.db
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-5.4-mini
+      - key: OPENAI_REVIEW_MODEL
+        value: gpt-5.6-terra
+      - key: MODEL_TIMEOUT_MS
+        value: "120000"
+      - key: MODEL_MAX_INPUT_CHARS
+        value: "200000"
+      - key: MAX_UPLOAD_BYTES
+        value: "10485760"
+      - key: NEXT_PUBLIC_ENABLE_DOWNSTREAM_DELIVERY
+        value: "false"
+      - key: JIRA_WRITE_ENABLED
+        value: "false"

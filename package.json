@@ -1,0 +1,75 @@
+{
+  "name": "specbuilder",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.14.0",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/client",
+      "@prisma/engines",
+      "@tailwindcss/oxide",
+      "esbuild",
+      "prisma",
+      "sharp",
+      "unrs-resolver"
+    ]
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "node --use-system-ca node_modules/next/dist/bin/next dev",
+    "build": "next build",
+    "start": "node --use-system-ca node_modules/next/dist/bin/next start",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "format:check": "prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "corepack pnpm db:migrate && corepack pnpm db:seed && playwright test",
+    "eval": "tsx evals/run.ts",
+    "smoke:openai": "node --use-system-ca --env-file=.env --import tsx scripts/smoke-openai.ts",
+    "db:generate": "prisma generate",
+    "db:migrate": "tsx scripts/ensure-sqlite.ts && prisma migrate deploy",
+    "db:migrate:dev": "prisma migrate dev",
+    "db:seed": "tsx prisma/seed.ts",
+    "demo:sources": "tsx scripts/generate-demo-source-docs.ts",
+    "verify": "corepack pnpm lint && corepack pnpm typecheck && corepack pnpm test && corepack pnpm eval && corepack pnpm build"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.1",
+    "docx": "9.5.1",
+    "mammoth": "1.11.0",
+    "next": "16.2.10",
+    "openai": "6.48.0",
+    "papaparse": "5.5.3",
+    "pdf-parse": "1.1.1",
+    "pino": "9.9.5",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "sanitize-html": "2.17.0",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.10.2",
+    "@playwright/test": "1.55.0",
+    "@tailwindcss/postcss": "4.1.14",
+    "@types/node": "24.3.0",
+    "@types/papaparse": "5.3.16",
+    "@types/pdf-parse": "1.1.5",
+    "@types/react": "19.1.12",
+    "@types/react-dom": "19.1.9",
+    "@types/sanitize-html": "2.16.0",
+    "@vitest/coverage-v8": "3.2.4",
+    "eslint": "9.35.0",
+    "eslint-config-next": "16.2.10",
+    "postcss": "8.5.6",
+    "prettier": "3.6.2",
+    "prisma": "6.19.1",
+    "tailwindcss": "4.1.14",
+    "tsx": "4.20.5",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "1.0",
+  "model": "gpt-5.6-terra",
+  "currency": "USD",
+  "effectiveDate": "2026-07-20",
+  "inputPricePerMillion": 1.25,
+  "cachedInputPricePerMillion": 0.125,
+  "outputPricePerMillion": 10,
+  "reasoningPriceTreatment": "Included in output",
+  "reasoningPricePerMillion": null,
+  "sourceNote": "Configuration dated 2026-07-20. Verify and approve current provider rates before live use. Mock-model usage is simulated at zero cost."
+}

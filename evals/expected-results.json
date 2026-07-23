@@ -1,0 +1,12 @@
+{
+  "complete-coherent": ["schema-valid", "no-critical-deterministic-findings"],
+  "missing-acceptance-criteria": ["Acceptance criteria"],
+  "contradictory-source-documents": ["Contradiction"],
+  "missing-security-and-privacy": ["missing-security-privacy"],
+  "duplicate-requirements": ["Duplicate requirement"],
+  "unsupported-inferred-requirement": ["Traceability"],
+  "invalid-source-reference": ["Source reference"],
+  "prompt-injection-source": ["prompt-injection-isolated"],
+  "broken-jira-parent": ["Jira structure"],
+  "spanish-language-output": ["spanish-schema-valid"]
+}

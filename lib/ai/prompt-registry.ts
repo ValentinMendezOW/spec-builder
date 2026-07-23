@@ -1,0 +1,27 @@
+import type { ModelWorkflowStep } from "./provider";
+import { downstreamDeliveryEnabled } from "@/lib/product-scope";
+
+export const PROMPT_FILES: Record<ModelWorkflowStep, string> = {
+  readiness: "prompts/readiness-v3.md",
+  authoring: downstreamDeliveryEnabled
+    ? "prompts/prd-authoring-v1.md"
+    : "prompts/brd-authoring-v2.md",
+  review: downstreamDeliveryEnabled
+    ? "prompts/independent-review-v1.md"
+    : "prompts/brd-independent-review-v2.md",
+  revision: downstreamDeliveryEnabled
+    ? "prompts/targeted-revision-v1.md"
+    : "prompts/brd-targeted-revision-v1.md",
+  jira: "prompts/jira-backlog-v1.md",
+};
+
+export const CONFIG_FILES = {
+  brdTemplate: "config/templates/brd-standard-v1.json",
+  prdTemplate: "config/templates/prd-standard-v1.json",
+  bankingWebProfile:
+    "config/technology-profiles/generic-banking-web-application-v1.json",
+  apiMicroserviceProfile:
+    "config/technology-profiles/generic-api-and-microservice-v1.json",
+  jiraFieldMapping: "config/jira/jira-field-mapping-example.json",
+  modelPricing: "config/model-pricing/model-pricing-v1.json",
+} as const;

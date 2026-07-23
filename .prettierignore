@@ -1,0 +1,7 @@
+.next/
+artifacts/
+coverage/
+node_modules/
+initial_prompt.md
+pnpm-lock.yaml
+prisma/migrations/

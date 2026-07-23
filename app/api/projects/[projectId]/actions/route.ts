@@ -1,0 +1,120 @@
+import { z } from "zod";
+import {
+  assertTrustedJsonMutation,
+  correlationId,
+  ok,
+  routeError,
+} from "@/lib/api/http";
+import { PrdEditPayloadSchema } from "@/lib/api/prd-edit-schema";
+import { executeProjectAction, publicProject } from "@/lib/api/project-service";
+
+const EmptyPayloadSchema = z.object({}).strict();
+const ActionRequestSchema = z.discriminatedUnion("action", [
+  z
+    .object({
+      action: z.enum([
+        "RUN_READINESS",
+        "GENERATE_PRD",
+        "RUN_REVIEW",
+        "GENERATE_JIRA",
+        "RESET_DEMO",
+      ]),
+      payload: EmptyPayloadSchema.default({}),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("ANSWER_CLARIFICATION"),
+      payload: z
+        .object({
+          questionId: z.string().min(1).max(160),
+          answer: z.string().min(1).max(4_000).optional(),
+          response: z.string().min(1).max(4_000).optional(),
+          disposition: z
+            .enum([
+              "Answered",
+              "Deferred",
+              "Not applicable",
+              "Continue with assumption",
+            ])
+            .optional(),
+          actorId: z.string().min(1).max(160).optional(),
+          actorDisplayName: z.string().min(1).max(200).optional(),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("APPLY_REVISION"),
+      payload: z
+        .object({
+          findingIds: z.array(z.string().min(1).max(160)).max(100).default([]),
+        })
+        .strict()
+        .default({ findingIds: [] }),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("SAVE_PRD"),
+      payload: PrdEditPayloadSchema,
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("APPROVE_PRD"),
+      payload: z
+        .object({
+          version: z.string().min(1).max(40),
+          confirmed: z.literal(true),
+          approvalRationale: z.string().trim().min(10).max(4_000).optional(),
+          actorId: z.string().min(1).max(160).optional(),
+          actorDisplayName: z.string().min(1).max(200).optional(),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("JIRA_DRY_RUN"),
+      payload: z
+        .object({ confirm: z.boolean().optional() })
+        .strict()
+        .default({}),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("OVERRIDE_BLOCKER"),
+      payload: z
+        .object({
+          rationale: z.string().trim().min(10).max(4_000),
+          findingId: z.string().min(1).max(160).optional(),
+          findingIds: z.array(z.string().min(1).max(160)).max(100).optional(),
+          actorId: z.string().min(1).max(160).optional(),
+          actorDisplayName: z.string().min(1).max(200).optional(),
+        })
+        .strict(),
+    })
+    .strict(),
+]);
+type Context = { params: Promise<{ projectId: string }> };
+
+export async function POST(request: Request, context: Context) {
+  const id = correlationId(request);
+  try {
+    assertTrustedJsonMutation(request);
+    const { projectId } = await context.params;
+    const body = ActionRequestSchema.parse(await request.json());
+    const project = await executeProjectAction(
+      projectId,
+      body.action,
+      body.payload,
+      { correlationId: id },
+    );
+    return ok(publicProject(project), id);
+  } catch (error) {
+    return routeError(error, id);
+  }
+}

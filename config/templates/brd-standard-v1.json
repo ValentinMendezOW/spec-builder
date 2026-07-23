@@ -1,0 +1,165 @@
+{
+  "schemaVersion": "1.0",
+  "templateId": "brd-standard-v1",
+  "name": "BBVA business requirements document",
+  "version": "1.0.0",
+  "description": "Pilot BRD template focused on business outcomes, traceable requirements, controls, and human sign-off.",
+  "supportedLanguages": ["en", "es"],
+  "sectionRequirementLevels": ["required", "recommended", "optional"],
+  "sections": [
+    {
+      "id": "document-control-and-version",
+      "order": 1,
+      "title": "Document control and version history",
+      "requirementLevel": "required",
+      "guidance": "Record project, version, status, language, template, owners, named reviewer, and change history."
+    },
+    {
+      "id": "executive-summary",
+      "order": 2,
+      "title": "Executive summary",
+      "requirementLevel": "required",
+      "guidance": "Summarize the business need, intended outcome, affected groups, scope, and material uncertainty."
+    },
+    {
+      "id": "business-problem-and-rationale",
+      "order": 3,
+      "title": "Business problem and rationale",
+      "requirementLevel": "required",
+      "guidance": "Describe the observable business problem, supporting evidence, and why it matters without prescribing a design."
+    },
+    {
+      "id": "objectives-and-success-measures",
+      "order": 4,
+      "title": "Business objectives and success measures",
+      "requirementLevel": "required",
+      "guidance": "Define measurable outcomes and distinguish business value from delivery output."
+    },
+    {
+      "id": "scope",
+      "order": 5,
+      "title": "In-scope business capabilities",
+      "requirementLevel": "required",
+      "guidance": "Bound the included capabilities, channels, populations, products, and two pilot integrations."
+    },
+    {
+      "id": "out-of-scope",
+      "order": 6,
+      "title": "Out-of-scope items",
+      "requirementLevel": "required",
+      "guidance": "State excluded capabilities, populations, integrations, downstream design, architecture documents, code, epics, and stories."
+    },
+    {
+      "id": "stakeholders-and-signoff",
+      "order": 7,
+      "title": "Stakeholders, owners, and sign-off",
+      "requirementLevel": "required",
+      "guidance": "Name business owners, BA or SME reviewer, decision rights, and approval responsibilities."
+    },
+    {
+      "id": "business-actors",
+      "order": 8,
+      "title": "Business actors and customer segments",
+      "requirementLevel": "recommended",
+      "guidance": "Describe relevant actors, customer groups, needs, and accessibility considerations using source-backed terms."
+    },
+    {
+      "id": "current-state",
+      "order": 9,
+      "title": "Current-state process and pain points",
+      "requirementLevel": "recommended",
+      "guidance": "Describe the current business process, handoffs, systems touched, and evidence-backed pain points."
+    },
+    {
+      "id": "business-process-journeys",
+      "order": 10,
+      "title": "Business process journeys",
+      "requirementLevel": "recommended",
+      "guidance": "Describe the main and exception business flows with entry conditions, outcomes, and linked requirements."
+    },
+    {
+      "id": "business-requirements",
+      "order": 11,
+      "title": "Business and functional requirements",
+      "requirementLevel": "required",
+      "guidance": "Provide atomic, testable, source-backed requirements with stable IDs, owners, priority, and acceptance criteria."
+    },
+    {
+      "id": "business-rules",
+      "order": 12,
+      "title": "Business rules",
+      "requirementLevel": "required",
+      "guidance": "Record source-backed rules, decision tables, exceptions, and accountable owners."
+    },
+    {
+      "id": "service-requirements",
+      "order": 13,
+      "title": "Business service and non-functional requirements",
+      "requirementLevel": "required",
+      "guidance": "Capture measurable availability, response, recovery, accessibility, support, and monitoring needs without choosing a target design."
+    },
+    {
+      "id": "data-requirements",
+      "order": 14,
+      "title": "Data requirements",
+      "requirementLevel": "required",
+      "guidance": "Define business data, ownership, classification, quality, lineage, retention, deletion, and evidence needs."
+    },
+    {
+      "id": "systems-and-integrations",
+      "order": 15,
+      "title": "Systems and integration context",
+      "requirementLevel": "required",
+      "guidance": "Identify the two in-scope systems or repositories, intended read or write actions, owners, interfaces, permissions, and test environments."
+    },
+    {
+      "id": "security-privacy-regulatory-controls",
+      "order": 16,
+      "title": "Security, privacy, regulatory, and control requirements",
+      "requirementLevel": "required",
+      "guidance": "Record non-negotiable obligations with source evidence and accountable human owners without claiming compliance."
+    },
+    {
+      "id": "dependencies-and-constraints",
+      "order": 17,
+      "title": "Dependencies and constraints",
+      "requirementLevel": "required",
+      "guidance": "List owned dependencies, access needs, schedule or policy constraints, dates, status, and impact."
+    },
+    {
+      "id": "risks-and-mitigations",
+      "order": 18,
+      "title": "Risks and mitigations",
+      "requirementLevel": "required",
+      "guidance": "Describe probability, impact, mitigation, owner, status, and residual risk."
+    },
+    {
+      "id": "business-acceptance-criteria",
+      "order": 19,
+      "title": "Business acceptance criteria",
+      "requirementLevel": "required",
+      "guidance": "State observable acceptance criteria, Quality Guide threshold, control sign-offs, and operating-readiness conditions."
+    },
+    {
+      "id": "assumptions-open-questions-decisions",
+      "order": 20,
+      "title": "Assumptions, open questions, and decision log",
+      "requirementLevel": "required",
+      "guidance": "Track unresolved facts, owners, due dates, dispositions, human decisions, alternatives, and rationale."
+    },
+    {
+      "id": "glossary",
+      "order": 21,
+      "title": "Glossary",
+      "requirementLevel": "recommended",
+      "guidance": "Define bank-specific terms and acronyms present in the approved sources."
+    },
+    {
+      "id": "source-traceability-appendix",
+      "order": 22,
+      "title": "Source and traceability appendix",
+      "requirementLevel": "required",
+      "guidance": "List sources, authority, extraction limitations, stable passages, and requirement-to-source mappings."
+    }
+  ]
+}

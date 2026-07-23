@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "1.0",
+  "profileId": "generic-api-and-microservice-v1",
+  "name": "Generic API and Microservice",
+  "version": "1.0.0",
+  "status": "active",
+  "governanceRequirements": "Architecture, security, privacy, and control review",
+  "frontendStyle": "No frontend is assumed; consumer experience and developer documentation are treated as API requirements.",
+  "backendStyle": "Small stateless service with one owned domain boundary. Split services only where independent ownership or lifecycle justifies the operational cost.",
+  "apiConventions": [
+    "Contract-first versioned HTTPS JSON APIs",
+    "Machine-readable schemas and compatible change policy",
+    "Bounded request sizes, timeouts, rate limits, and consistent errors",
+    "Idempotency keys for retryable writes"
+  ],
+  "dataStores": [
+    "Service-owned relational store when durable state is required",
+    "No direct cross-service database access",
+    "Documented backup, recovery, retention, and deletion behavior"
+  ],
+  "messaging": [
+    "Durable messaging only for justified asynchronous workflows",
+    "Explicit event ownership, schema versioning, retry bounds, deduplication, and dead-letter handling"
+  ],
+  "hosting": "Managed container platform with resource limits, workload identity, private connectivity where required, and controlled egress.",
+  "authentication": "Short-lived workload or user tokens issued by an approved identity provider; authorize each operation and audience.",
+  "logging": "Structured metadata-only logs with correlation IDs and redaction; payload logging is disabled by default.",
+  "observability": [
+    "Service-level indicators for availability, latency, errors, and dependency health",
+    "Distributed trace propagation",
+    "Capacity signals, alert ownership, and dependency runbooks"
+  ],
+  "securityExpectations": [
+    "Least-privilege identities and network paths",
+    "Input validation, output encoding, and explicit egress allowlists",
+    "Abuse-case and threat-model review",
+    "Dependency and container scanning in production",
+    "Data and control decisions approved by accountable reviewers"
+  ],
+  "deploymentConventions": [
+    "Automated contract, unit, integration, and security checks",
+    "Immutable images and signed provenance where supported",
+    "Progressive rollout with health gates",
+    "Tested rollback, backup, and disaster-recovery procedures"
+  ]
+}

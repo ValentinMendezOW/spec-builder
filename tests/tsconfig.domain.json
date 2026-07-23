@@ -1,0 +1,25 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "plugins": []
+  },
+  "include": [
+    "../lib/ai/**/*.ts",
+    "../lib/exports/**/*.ts",
+    "../lib/jira/**/*.ts",
+    "../lib/observability/**/*.ts",
+    "../lib/schemas/**/*.ts",
+    "../lib/security/**/*.ts",
+    "../lib/validation/**/*.ts",
+    "../lib/workflow/**/*.ts",
+    "../fixtures/**/*.ts",
+    "../types/**/*.d.ts",
+    "./unit/ai-security-pricing.test.ts",
+    "./unit/jira-exports.test.ts",
+    "./unit/schemas-validation.test.ts",
+    "./unit/workflow.test.ts",
+    "./integration/demo-domain-flow.test.ts"
+  ],
+  "exclude": ["../node_modules"]
+}

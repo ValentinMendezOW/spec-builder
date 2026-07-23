@@ -1,0 +1,118 @@
+{
+  "schemaVersion": "1.0",
+  "mappingId": "jira-cloud-generic-example",
+  "version": "1.0.0",
+  "status": "example",
+  "validationNote": "Validate Jira field IDs, issue types, allowed values, and parent relationships against create metadata before publication.",
+  "hierarchy": {
+    "parentType": "Epic",
+    "childType": "Story",
+    "parentField": "parent"
+  },
+  "workTypeValues": {
+    "epic": "Epic",
+    "story": "Story"
+  },
+  "columns": [
+    {
+      "key": "externalId",
+      "header": "Work item ID",
+      "required": true,
+      "jiraField": null
+    },
+    {
+      "key": "workType",
+      "header": "Work type",
+      "required": true,
+      "jiraField": "issuetype"
+    },
+    {
+      "key": "parentExternalId",
+      "header": "Parent",
+      "required": false,
+      "jiraField": "parent"
+    },
+    {
+      "key": "summary",
+      "header": "Summary",
+      "required": true,
+      "jiraField": "summary"
+    },
+    {
+      "key": "description",
+      "header": "Description",
+      "required": true,
+      "jiraField": "description"
+    },
+    {
+      "key": "priority",
+      "header": "Priority",
+      "required": false,
+      "jiraField": "priority"
+    },
+    {
+      "key": "component",
+      "header": "Component",
+      "required": false,
+      "jiraField": "components"
+    },
+    {
+      "key": "labels",
+      "header": "Labels",
+      "required": true,
+      "jiraField": "labels"
+    },
+    {
+      "key": "acceptanceCriteria",
+      "header": "Acceptance Criteria",
+      "required": false,
+      "jiraField": null
+    },
+    {
+      "key": "sourceRequirementIds",
+      "header": "Source Requirement IDs",
+      "required": true,
+      "jiraField": null
+    },
+    {
+      "key": "dependencies",
+      "header": "Dependencies",
+      "required": false,
+      "jiraField": null
+    },
+    {
+      "key": "nonFunctionalRequirements",
+      "header": "Non-functional Requirements",
+      "required": false,
+      "jiraField": null
+    },
+    {
+      "key": "openQuestions",
+      "header": "Open Questions",
+      "required": false,
+      "jiraField": null
+    },
+    {
+      "key": "reviewStatus",
+      "header": "AI Review Status",
+      "required": true,
+      "jiraField": null
+    }
+  ],
+  "descriptionFallbacks": {
+    "acceptanceCriteria": true,
+    "sourceRequirementIds": true,
+    "dependencies": true,
+    "nonFunctionalRequirements": true,
+    "openQuestions": true,
+    "reviewStatus": true
+  },
+  "requiredGeneratedLabels": ["ai-generated", "human-review-required"],
+  "publication": {
+    "maxBatchSize": 50,
+    "createParentsBeforeChildren": true,
+    "validateCreateMetadata": true,
+    "useAtlassianDocumentFormatForMultilineFields": true,
+    "transitionAfterCreation": false
+  }
+}

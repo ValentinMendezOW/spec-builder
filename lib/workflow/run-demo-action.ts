@@ -1,0 +1,837 @@
+import { randomUUID } from "node:crypto";
+import { createDemoProject } from "@/fixtures/demo-project";
+import {
+  activeTemplateId,
+  artifactLabel,
+  downstreamDeliveryEnabled,
+  visibleArtifactTitle,
+} from "@/lib/product-scope";
+import {
+  CanonicalProjectSchema,
+  type Approval,
+  type CanonicalProject,
+  type ModelReviewResponse,
+  type PRDDocument,
+  type ReadinessAnalysis,
+  type TargetedRevisionResponse,
+  type WorkflowState,
+} from "@/lib/schemas";
+import {
+  calculateQualityReport,
+  validateCanonicalProject,
+} from "@/lib/validation";
+import { configuredBrdReviewer, evaluatePrdApproval } from "./approval-policy";
+import { isEligibleForTargetedRevision } from "./revision-policy";
+import { transitionWorkflow } from "./state-machine";
+
+export const DEMO_ACTIONS = [
+  "analyze-readiness",
+  "answer-clarification",
+  "generate-prd",
+  "run-validation",
+  "run-review",
+  "revise-prd",
+  "request-human-review",
+  "approve-prd",
+  "export",
+  "jira-dry-run",
+] as const;
+
+export type DemoAction = (typeof DEMO_ACTIONS)[number];
+
+export type DemoActionInput = {
+  questionId?: string;
+  response?: string;
+  disposition?:
+    | "Answered"
+    | "Deferred"
+    | "Not applicable"
+    | "Continue with assumption";
+  actorId?: string;
+  actorDisplayName?: string;
+  approvalRationale?: string;
+  modelActorId?: string;
+  modelCallId?: string;
+  correlationId?: string;
+  readiness?: ReadinessAnalysis;
+  prd?: PRDDocument;
+  review?: ModelReviewResponse;
+  revision?: TargetedRevisionResponse;
+};
+
+function nextTimestamp(project: CanonicalProject): string {
+  const last =
+    project.auditEvents.at(-1)?.timestamp ?? project.metadata.updatedAt;
+  const lastTime = Date.parse(last);
+  if (!project.metadata.demoMode) {
+    return new Date(Math.max(Date.now(), lastTime + 1)).toISOString();
+  }
+  return new Date(lastTime + 60_000).toISOString();
+}
+
+function setState(
+  project: CanonicalProject,
+  newState: WorkflowState,
+  reason: string,
+  actorType: "Human" | "System" | "Model" = "System",
+  actorId = "demo-system",
+  modelCallId: string | null = null,
+  correlationId?: string,
+): void {
+  const runIndex = project.workflowRuns.length - 1;
+  const run = project.workflowRuns[runIndex];
+  if (!run) throw new Error("A workflow run is required.");
+  const timestamp = nextTimestamp(project);
+  const result = transitionWorkflow(run, {
+    newState,
+    timestamp,
+    actorType,
+    actorId,
+    reason,
+    relatedArtifactVersion: project.prd?.version ?? null,
+    modelCallId,
+    correlationId:
+      correlationId ??
+      `${run.runId}-corr-${String(run.transitions.length + 1).padStart(3, "0")}`,
+  });
+  project.workflowRuns[runIndex] = result.run;
+  project.auditEvents.push(result.auditEvent);
+  project.metadata.updatedAt = timestamp;
+}
+
+function analyzeReadiness(
+  project: CanonicalProject,
+  input: DemoActionInput,
+): void {
+  const readiness =
+    input.readiness ??
+    (project.metadata.demoMode && !project.readiness
+      ? createDemoProject().readiness
+      : null);
+  if (readiness) {
+    project.readiness = structuredClone(readiness);
+    project.readiness.projectId = project.metadata.projectId;
+    if (!downstreamDeliveryEnabled) {
+      project.readiness.clarificationQuestions =
+        project.readiness.clarificationQuestions.slice(0, 2);
+    }
+    project.readiness.analyzedAt = nextTimestamp(project);
+    for (const question of project.readiness.clarificationQuestions)
+      question.projectId = project.metadata.projectId;
+    project.clarificationQuestions = structuredClone(
+      project.readiness.clarificationQuestions,
+    );
+  }
+  setState(
+    project,
+    "READINESS_ANALYZED",
+    input.readiness
+      ? "Completed structured live-model readiness analysis."
+      : "Completed deterministic demo readiness analysis.",
+    "Model",
+    input.modelActorId ?? "mock-model",
+    input.modelCallId ?? null,
+    input.correlationId,
+  );
+  if ((project.readiness?.criticalBlockers.length ?? 0) > 0) {
+    setState(
+      project,
+      "BLOCKED",
+      "Readiness analysis found a Critical blocker.",
+      "System",
+      "demo-system",
+      null,
+      input.correlationId,
+    );
+  } else if (
+    project.clarificationQuestions.some(
+      (question) => question.status === "Open",
+    )
+  ) {
+    setState(
+      project,
+      "CLARIFICATION_REQUIRED",
+      "Targeted clarification is required before generation.",
+      "System",
+      "demo-system",
+      null,
+      input.correlationId,
+    );
+  } else {
+    setState(
+      project,
+      "READY_TO_GENERATE",
+      "Readiness gaps are acknowledged and generation can proceed.",
+      "System",
+      "demo-system",
+      null,
+      input.correlationId,
+    );
+  }
+}
+
+function answerClarification(
+  project: CanonicalProject,
+  input: DemoActionInput,
+): void {
+  const question = input.questionId
+    ? project.clarificationQuestions.find(
+        (candidate) => candidate.questionId === input.questionId,
+      )
+    : project.clarificationQuestions.find(
+        (candidate) => candidate.status === "Open",
+      );
+  if (!question)
+    throw new Error("No matching clarification question was found.");
+  if (question.status !== "Open" && question.status !== "Deferred")
+    throw new Error(
+      `Clarification ${question.questionId} is already ${question.status}.`,
+    );
+
+  const disposition = input.disposition ?? "Continue with assumption";
+  const timestamp = nextTimestamp(project);
+  const response =
+    input.response ??
+    "Proceed with the documented human response and keep any remaining gap visible.";
+  const existingAnswer = project.clarificationAnswers.find(
+    (answer) => answer.questionId === question.questionId,
+  );
+  const answer = {
+    answerId: `answer-${question.questionId}`,
+    questionId: question.questionId,
+    disposition,
+    response,
+    answeredBy: input.actorDisplayName ?? "Demo Product Owner",
+    answeredAt: timestamp,
+  };
+  if (existingAnswer) Object.assign(existingAnswer, answer);
+  else project.clarificationAnswers.push(answer);
+  question.status =
+    disposition === "Answered" || disposition === "Continue with assumption"
+      ? "Answered"
+      : disposition;
+
+  if (question.questionId === "cq-retention" && project.prd) {
+    const openQuestion = project.prd.openQuestions.find(
+      (candidate) => candidate.openQuestionId === "oq-retention",
+    );
+    if (openQuestion) {
+      openQuestion.status = "Answered";
+      openQuestion.answer = response;
+    }
+    const requirement = project.prd.requirements.find(
+      (candidate) => candidate.requirementId === "REQ-DAT-002",
+    );
+    if (requirement && disposition === "Answered") {
+      requirement.status = "Confirmed";
+      requirement.openQuestions = requirement.openQuestions.filter(
+        (id) => id !== "oq-retention",
+      );
+      requirement.confidenceLabel = "Medium";
+    }
+  }
+
+  const noOpenQuestions = !project.clarificationQuestions.some(
+    (candidate) => candidate.status === "Open",
+  );
+  const criticalQuestions = project.clarificationQuestions.filter(
+    (candidate) => candidate.priority === "Critical",
+  );
+  const criticalQuestionsAnswered =
+    criticalQuestions.length > 0 &&
+    criticalQuestions.every((candidate) =>
+      project.clarificationAnswers.some(
+        (answer) =>
+          answer.questionId === candidate.questionId &&
+          answer.disposition === "Answered",
+      ),
+    );
+  const currentState = project.workflowRuns.at(-1)?.state;
+  if (
+    noOpenQuestions &&
+    (currentState !== "BLOCKED" || criticalQuestionsAnswered) &&
+    currentState !== "READY_TO_GENERATE"
+  ) {
+    setState(
+      project,
+      "READY_TO_GENERATE",
+      criticalQuestionsAnswered
+        ? "A human answered every Critical readiness question."
+        : "All readiness questions were answered or explicitly deferred.",
+      "Human",
+      input.actorId ?? "demo-product-owner",
+    );
+  }
+}
+
+function rebaseDemoPrdSources(
+  project: CanonicalProject,
+  prd: PRDDocument,
+): void {
+  const source = project.sources.find(
+    (candidate) => candidate.included && candidate.chunks.length > 0,
+  );
+  const chunk = source?.chunks[0];
+  const reference =
+    source && chunk
+      ? {
+          documentId: source.documentId,
+          chunkId: chunk.chunkId,
+          pageNumber: chunk.pageNumber,
+          sectionHeading: chunk.sectionHeading,
+          shortEvidenceSnippet: chunk.text.trim().slice(0, 200),
+          sourceAuthority: source.authority,
+        }
+      : null;
+  const citedArtifacts = [
+    ...prd.sections,
+    ...prd.objectives,
+    ...prd.userJourneys,
+    ...prd.dependencies,
+    ...prd.decisions,
+    ...prd.requirements,
+  ];
+  for (const artifact of citedArtifacts) {
+    artifact.sourceReferences = reference ? [structuredClone(reference)] : [];
+  }
+  if (!reference) {
+    for (const requirement of prd.requirements) requirement.inference = true;
+  }
+  prd.sourceAppendix = project.sources
+    .filter((candidate) => candidate.included)
+    .map((candidate) => candidate.documentId);
+}
+
+function generatePrd(project: CanonicalProject, input: DemoActionInput): void {
+  const seededDemoPrd =
+    !input.prd && !project.prd && project.metadata.demoMode
+      ? createDemoProject().prd
+      : null;
+  if (input.prd) project.prd = structuredClone(input.prd);
+  else if (seededDemoPrd) project.prd = structuredClone(seededDemoPrd);
+  if (!project.prd)
+    throw new Error("The deterministic demo PRD fixture is unavailable.");
+  project.prd.projectId = project.metadata.projectId;
+  project.prd.title = visibleArtifactTitle(project.prd.title);
+  project.prd.templateId = activeTemplateId;
+  if (!downstreamDeliveryEnabled && !input.prd) {
+    project.prd.promptVersion = "brd-authoring-v2";
+  }
+  if (!input.prd && project.metadata.demoMode) {
+    rebaseDemoPrdSources(project, project.prd);
+    project.prd.updatedAt = nextTimestamp(project);
+  }
+  setState(
+    project,
+    "GENERATING",
+    "Started structured PRD generation.",
+    "System",
+    "demo-system",
+    null,
+    input.correlationId,
+  );
+  setState(
+    project,
+    "GENERATED",
+    input.prd
+      ? "Validated and saved the live-model canonical PRD draft."
+      : "Validated and saved canonical PRD version 0.1.",
+    "Model",
+    input.modelActorId ?? "mock-model",
+    input.modelCallId ?? null,
+    input.correlationId,
+  );
+  if (input.prd || seededDemoPrd) {
+    project.prdVersions.push({
+      versionId: input.prd
+        ? `prd-version-${project.prd.version}-${input.modelCallId ?? "live"}`
+        : `prd-version-${project.prd.version}-${project.workflowRuns.at(-1)?.runId ?? "demo"}`,
+      projectId: project.metadata.projectId,
+      version: project.prd.version,
+      timestamp: project.prd.updatedAt,
+      actor: input.prd
+        ? (input.modelActorId ?? "OpenAIModelProvider")
+        : "MockModelProvider",
+      changeReason: input.prd
+        ? "Initial structured live-model PRD draft"
+        : "Initial deterministic demo generation",
+      promptVersion: project.prd.promptVersion,
+      model: input.prd ? (input.modelActorId ?? null) : "mock-specbuilder-v1",
+      relatedRunId: project.workflowRuns.at(-1)?.runId ?? "run-live",
+      previousVersionId: project.prdVersions.at(-1)?.versionId ?? null,
+      snapshot: structuredClone(project.prd),
+    });
+  }
+}
+
+function runValidation(
+  project: CanonicalProject,
+  input: DemoActionInput = {},
+): void {
+  setState(
+    project,
+    "DETERMINISTIC_VALIDATION",
+    "Ran deterministic trust-boundary validation.",
+    "System",
+    "demo-system",
+    null,
+    input.correlationId,
+  );
+  const findings = validateCanonicalProject(project);
+  const existing = new Set(
+    project.reviewFindings.map((finding) => finding.findingId),
+  );
+  project.reviewFindings.push(
+    ...findings.filter((finding) => !existing.has(finding.findingId)),
+  );
+  project.qualityReport = calculateQualityReport(
+    project,
+    project.reviewFindings,
+  );
+}
+
+function runReview(project: CanonicalProject, input: DemoActionInput): void {
+  if (input.review) {
+    project.reviewFindings = [
+      ...project.reviewFindings.filter(
+        (finding) => finding.source !== "Model review",
+      ),
+      ...structuredClone(input.review.findings),
+    ];
+    project.qualityReport = calculateQualityReport(
+      project,
+      project.reviewFindings,
+    );
+  } else if (
+    project.metadata.demoMode &&
+    !project.reviewFindings.some((finding) => finding.source === "Model review")
+  ) {
+    const seededFindings = createDemoProject().reviewFindings.filter(
+      (finding) =>
+        finding.findingId === "finding-weak-ac" ||
+        finding.findingId === "finding-retention-conflict",
+    );
+    project.reviewFindings.push(...structuredClone(seededFindings));
+    project.qualityReport = calculateQualityReport(
+      project,
+      project.reviewFindings,
+    );
+  }
+  setState(
+    project,
+    "MODEL_REVIEW",
+    input.review
+      ? "Completed independent structured live-model review."
+      : "Completed independent review using the deterministic mock reviewer.",
+    "Model",
+    input.modelActorId ?? "mock-review-model",
+    input.modelCallId ?? null,
+    input.correlationId,
+  );
+  const fixable = project.reviewFindings.some(isEligibleForTargetedRevision);
+  setState(
+    project,
+    fixable ? "REVISION_REQUIRED" : "HUMAN_REVIEW",
+    fixable
+      ? "Targeted revision can address one or more findings."
+      : "No automatic revision is required.",
+    "System",
+    "demo-system",
+    null,
+    input.correlationId,
+  );
+}
+
+function revisePrd(project: CanonicalProject, input: DemoActionInput): void {
+  if (!project.prd) throw new Error("A PRD is required for revision.");
+  const run = project.workflowRuns.at(-1);
+  if (!run) throw new Error("A workflow run is required.");
+  if (run.revisionCount >= 2) {
+    for (const finding of project.reviewFindings) {
+      if (isEligibleForTargetedRevision(finding)) {
+        finding.humanJudgmentRequired = true;
+      }
+    }
+    setState(
+      project,
+      "HUMAN_REVIEW",
+      "The two-pass AI revision limit was reached. Remaining items were escalated for an explicit human decision.",
+    );
+    project.qualityReport = calculateQualityReport(
+      project,
+      project.reviewFindings,
+    );
+    return;
+  }
+  if (input.revision) {
+    const previousPrd = project.prd;
+    const previousVersion = Number(
+      previousPrd.version.replace("-approved", ""),
+    );
+    setState(
+      project,
+      "REVISING",
+      "Applied a targeted structured live-model revision.",
+      "Model",
+      input.modelActorId ?? "openai-model",
+      input.modelCallId ?? null,
+      input.correlationId,
+    );
+    project.prd = structuredClone(input.revision.revisedPrd);
+    project.prd.documentId = previousPrd.documentId;
+    project.prd.projectId = project.metadata.projectId;
+    project.prd.version = (
+      Number.isFinite(previousVersion) ? previousVersion + 0.1 : 0.2
+    ).toFixed(1);
+    project.prd.status = "Human review required";
+    project.prd.approval = null;
+    project.prd.updatedAt = nextTimestamp(project);
+    for (const requirement of project.prd.requirements) {
+      requirement.humanApprovalStatus = "Not approved";
+    }
+    for (const section of project.prd.sections) {
+      if (section.status === "Approved") section.status = "Complete";
+    }
+    const existingChanges = new Set(
+      project.prd.changeLog.map((change) => change.changeId),
+    );
+    project.prd.changeLog.push(
+      ...structuredClone(input.revision.changes).filter(
+        (change) => !existingChanges.has(change.changeId),
+      ),
+    );
+    const addressed = new Set(
+      input.revision.changes.flatMap((change) => change.findingIdsAddressed),
+    );
+    const unresolved = new Set(input.revision.unresolvedFindingIds);
+    for (const finding of project.reviewFindings) {
+      if (
+        addressed.has(finding.findingId) &&
+        !unresolved.has(finding.findingId) &&
+        !finding.humanJudgmentRequired
+      ) {
+        finding.status = "Resolved";
+      }
+    }
+    const deterministicFindings = validateCanonicalProject(project);
+    project.reviewFindings = [
+      ...project.reviewFindings.filter(
+        (finding) => finding.source !== "Deterministic",
+      ),
+      ...deterministicFindings,
+    ];
+    for (const finding of project.reviewFindings) {
+      if (isEligibleForTargetedRevision(finding)) {
+        finding.humanJudgmentRequired = true;
+      }
+    }
+    const revisedRun = project.workflowRuns.at(-1);
+    if (!revisedRun)
+      throw new Error("A workflow run is required after revision.");
+    revisedRun.revisionCount += 1;
+    project.prdVersions.push({
+      versionId: `prd-version-${project.prd.version}-${input.modelCallId ?? "live"}`,
+      projectId: project.metadata.projectId,
+      version: project.prd.version,
+      timestamp: project.prd.updatedAt,
+      actor: input.modelActorId ?? "OpenAIModelProvider",
+      changeReason: "Targeted structured live-model revision",
+      promptVersion: project.prd.promptVersion,
+      model: input.modelActorId ?? null,
+      relatedRunId: revisedRun.runId,
+      previousVersionId: project.prdVersions.at(-1)?.versionId ?? null,
+      snapshot: structuredClone(project.prd),
+    });
+    setState(
+      project,
+      "FINAL_VALIDATION",
+      "Re-ran deterministic checks after the live-model revision.",
+      "System",
+      "demo-system",
+      null,
+      input.correlationId,
+    );
+    project.qualityReport = calculateQualityReport(
+      project,
+      project.reviewFindings,
+    );
+    const remainingFixable = project.reviewFindings.some(
+      isEligibleForTargetedRevision,
+    );
+    setState(
+      project,
+      remainingFixable ? "REVISION_REQUIRED" : "HUMAN_REVIEW",
+      remainingFixable
+        ? "One or more safe AI remediations remain available."
+        : "Automatic checks are complete; human review and approval are required.",
+      "System",
+      "demo-system",
+      null,
+      input.correlationId,
+    );
+    return;
+  }
+  setState(
+    project,
+    "REVISING",
+    "Applied a targeted revision to the pilot-channel acceptance criterion.",
+    "Model",
+    "mock-model",
+  );
+  const criterion = project.prd.requirements
+    .find((requirement) => requirement.requirementId === "REQ-FUN-003")
+    ?.acceptanceCriteria.find(
+      (candidate) => candidate.criterionId === "AC-FUN-003-01",
+    );
+  if (criterion) {
+    const before = criterion.statement;
+    criterion.statement =
+      "Given an authenticated eligible applicant with an existing dossier, when the applicant resumes through the mobile app or Web PyME, then the same dossier_id and current document statuses are returned without requesting an eligible verified document again.";
+    criterion.given =
+      "An authenticated eligible applicant with an existing dossier";
+    criterion.when = "The applicant resumes through the mobile app or Web PyME";
+    criterion.then =
+      "The same dossier_id and document statuses are returned without a duplicate eligible upload";
+    criterion.reviewStatus = "Reviewed";
+    project.prd.changeLog.push({
+      changeId: "change-weak-ac-001",
+      before,
+      after: criterion.statement,
+      reason:
+        "Make the acceptance criterion observable and testable without expanding channel scope.",
+      findingIdsAddressed: ["finding-weak-ac"],
+      requirementIdMapping: { "REQ-FUN-003": ["REQ-FUN-003"] },
+    });
+  }
+  const finding = project.reviewFindings.find(
+    (candidate) => candidate.findingId === "finding-weak-ac",
+  );
+  if (finding) finding.status = "Resolved";
+  project.prd.version = "0.2";
+  project.prd.updatedAt = nextTimestamp(project);
+  const revisedRun = project.workflowRuns.at(-1);
+  if (!revisedRun)
+    throw new Error("A workflow run is required after revision.");
+  revisedRun.revisionCount += 1;
+  project.prdVersions.push({
+    versionId: `prd-version-0.2-${project.metadata.projectId}`,
+    projectId: project.metadata.projectId,
+    version: "0.2",
+    timestamp: project.prd.updatedAt,
+    actor: "MockModelProvider",
+    changeReason: "Targeted acceptance-criteria revision",
+    promptVersion: "targeted-revision-v1",
+    model: "mock-specbuilder-v1",
+    relatedRunId: revisedRun.runId,
+    previousVersionId: project.prdVersions.at(-1)?.versionId ?? null,
+    snapshot: structuredClone(project.prd),
+  });
+  setState(
+    project,
+    "FINAL_VALIDATION",
+    "Re-ran deterministic checks after targeted revision.",
+  );
+  project.qualityReport = calculateQualityReport(
+    project,
+    project.reviewFindings,
+  );
+  const remainingFixable = project.reviewFindings.some(
+    isEligibleForTargetedRevision,
+  );
+  setState(
+    project,
+    remainingFixable ? "REVISION_REQUIRED" : "HUMAN_REVIEW",
+    remainingFixable
+      ? "One or more safe AI remediations remain available."
+      : "Automatic checks are complete; human review and approval are required.",
+  );
+}
+
+function requestHumanReview(
+  project: CanonicalProject,
+  input: DemoActionInput,
+): void {
+  setState(
+    project,
+    "HUMAN_REVIEW",
+    "A human reviewer must resolve or accept remaining judgment calls.",
+    "System",
+    "demo-system",
+    null,
+    input.correlationId,
+  );
+}
+
+function approvePrd(project: CanonicalProject, input: DemoActionInput): void {
+  if (!project.prd) throw new Error("A PRD is required for approval.");
+  const criticalValidation = validateCanonicalProject(project).filter(
+    (finding) => finding.severity === "Critical" && finding.status === "Open",
+  );
+  if (criticalValidation.length) {
+    throw new Error(
+      `Approval is waiting on ${criticalValidation.length} required ${artifactLabel} check${criticalValidation.length === 1 ? "" : "s"}. Use the Quality review actions to resolve them before sign-off.`,
+    );
+  }
+  const decision = evaluatePrdApproval(project);
+  if (!decision.allowed) throw new Error(decision.reasons.join(" "));
+  const timestamp = nextTimestamp(project);
+  const configuredReviewer = configuredBrdReviewer(project);
+  const actorDisplayName =
+    (!downstreamDeliveryEnabled ? configuredReviewer : undefined) ??
+    input.actorDisplayName ??
+    "Demo Product Owner";
+  const approval: Approval = {
+    approvalId: project.metadata.demoMode
+      ? `approval-prd-${project.metadata.projectId}`
+      : `approval-prd-${randomUUID()}`,
+    projectId: project.metadata.projectId,
+    artifactType: "PRD",
+    artifactId: project.prd.documentId,
+    status: "Approved",
+    actorType: "Human",
+    actorId:
+      input.actorId ??
+      actorDisplayName.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
+    actorDisplayName,
+    persona: downstreamDeliveryEnabled ? "Product Owner" : "Business Analyst",
+    rationale:
+      input.approvalRationale ??
+      `The named reviewer confirmed the ${artifactLabel} meets the Domain Quality Guide, is grounded in BBVA-specific sources, and retains visible owner decisions.`,
+    approvedAt: timestamp,
+  };
+  project.approvals.push(approval);
+  project.prd.approval = approval;
+  project.prd.status = "Approved";
+  project.prd.version = "1.0-approved";
+  project.prd.updatedAt = timestamp;
+  for (const section of project.prd.sections) {
+    if (section.content.trim()) section.status = "Approved";
+  }
+  for (const requirement of project.prd.requirements) {
+    if (requirement.status !== "Rejected") {
+      requirement.status = "Confirmed";
+      requirement.reviewStatus = "Reviewed";
+      requirement.humanApprovalStatus = "Approved";
+      for (const criterion of requirement.acceptanceCriteria) {
+        criterion.reviewStatus = "Reviewed";
+      }
+    }
+  }
+  for (const finding of project.reviewFindings) {
+    if (finding.status === "Open") finding.status = "Accepted";
+  }
+  for (const item of project.jiraWorkItems) {
+    const requirements = item.sourceRequirementIds.map((id) =>
+      project.prd?.requirements.find(
+        (requirement) => requirement.requirementId === id,
+      ),
+    );
+    if (
+      requirements.every(
+        (requirement) => requirement?.humanApprovalStatus === "Approved",
+      )
+    ) {
+      item.humanApprovalStatus = "Approved";
+    }
+  }
+  project.qualityReport = calculateQualityReport(
+    project,
+    project.reviewFindings,
+  );
+  project.prdVersions.push({
+    versionId: project.metadata.demoMode
+      ? `prd-version-1.0-approved-${project.metadata.projectId}`
+      : `prd-version-approved-${randomUUID()}`,
+    projectId: project.metadata.projectId,
+    version: "1.0-approved",
+    timestamp,
+    actor: approval.actorDisplayName,
+    changeReason: approval.rationale,
+    promptVersion: null,
+    model: null,
+    relatedRunId: project.workflowRuns.at(-1)?.runId ?? "run-demo-001",
+    previousVersionId: project.prdVersions.at(-1)?.versionId ?? null,
+    snapshot: structuredClone(project.prd),
+  });
+  setState(
+    project,
+    "APPROVED",
+    `${approval.actorDisplayName} explicitly signed off ${artifactLabel} version 1.0.`,
+    "Human",
+    approval.actorId,
+  );
+}
+
+function markExported(project: CanonicalProject): void {
+  setState(
+    project,
+    "EXPORTED",
+    "Generated exports from the approved canonical PRD.",
+    "Human",
+    "demo-business-analyst",
+  );
+}
+
+function markJiraDryRun(project: CanonicalProject): void {
+  if (project.workflowRuns.at(-1)?.state === "JIRA_DRY_RUN") return;
+  const jiraBlockers = validateCanonicalProject(project).filter(
+    (finding) =>
+      finding.severity === "Critical" && finding.category === "Jira structure",
+  );
+  if (jiraBlockers.length) {
+    throw new Error(
+      `Jira dry run failed: ${jiraBlockers
+        .map((finding) => finding.explanation)
+        .join(" ")}`,
+    );
+  }
+  if (project.workflowRuns.at(-1)?.state === "APPROVED") markExported(project);
+  for (const item of project.jiraWorkItems)
+    item.publicationStatus = "Dry run valid";
+  setState(
+    project,
+    "JIRA_DRY_RUN",
+    "Validated parent-first Jira payload without an external write.",
+  );
+}
+
+export function runDemoAction(
+  current: CanonicalProject,
+  action: DemoAction,
+  input: DemoActionInput = {},
+): CanonicalProject {
+  const project = structuredClone(current);
+  switch (action) {
+    case "analyze-readiness":
+      analyzeReadiness(project, input);
+      break;
+    case "answer-clarification":
+      answerClarification(project, input);
+      break;
+    case "generate-prd":
+      generatePrd(project, input);
+      break;
+    case "run-validation":
+      runValidation(project, input);
+      break;
+    case "run-review":
+      runReview(project, input);
+      break;
+    case "revise-prd":
+      revisePrd(project, input);
+      break;
+    case "request-human-review":
+      requestHumanReview(project, input);
+      break;
+    case "approve-prd":
+      approvePrd(project, input);
+      break;
+    case "export":
+      markExported(project);
+      break;
+    case "jira-dry-run":
+      markJiraDryRun(project);
+      break;
+  }
+  return CanonicalProjectSchema.parse(project);
+}

@@ -1,0 +1,193 @@
+{
+  "schemaVersion": "1.0",
+  "templateId": "prd-standard-v1",
+  "name": "Standard product requirements document",
+  "version": "1.0.0",
+  "description": "Configurable 26-section PRD for the SpecBuilder proof of concept.",
+  "supportedLanguages": ["en", "es"],
+  "sectionRequirementLevels": ["required", "recommended", "optional"],
+  "sections": [
+    {
+      "id": "document-metadata-and-version",
+      "order": 1,
+      "title": "Document metadata and version",
+      "requirementLevel": "required",
+      "guidance": "Record project, document version, date, status, owners, language, template, and technology profile."
+    },
+    {
+      "id": "executive-summary",
+      "order": 2,
+      "title": "Executive summary",
+      "requirementLevel": "required",
+      "guidance": "Summarize the objective, intended users, scope, expected outcome, and material uncertainty without claiming approval."
+    },
+    {
+      "id": "problem-statement",
+      "order": 3,
+      "title": "Problem statement",
+      "requirementLevel": "required",
+      "guidance": "Describe the observable problem, affected groups, and evidence. Keep proposed solutions separate."
+    },
+    {
+      "id": "opportunity-and-business-rationale",
+      "order": 4,
+      "title": "Opportunity and business rationale",
+      "requirementLevel": "recommended",
+      "guidance": "Explain why the work matters and identify source-backed benefits or explicitly inferred hypotheses."
+    },
+    {
+      "id": "objectives-and-measurable-outcomes",
+      "order": 5,
+      "title": "Objectives and measurable outcomes",
+      "requirementLevel": "required",
+      "guidance": "Define measurable, time-bounded outcomes and distinguish product outcomes from delivery outputs."
+    },
+    {
+      "id": "non-goals",
+      "order": 6,
+      "title": "Non-goals",
+      "requirementLevel": "required",
+      "guidance": "State outcomes this initiative deliberately does not pursue."
+    },
+    {
+      "id": "in-scope-items",
+      "order": 7,
+      "title": "In-scope items",
+      "requirementLevel": "required",
+      "guidance": "List bounded capabilities and populations included in the release."
+    },
+    {
+      "id": "out-of-scope-items",
+      "order": 8,
+      "title": "Out-of-scope items",
+      "requirementLevel": "required",
+      "guidance": "List excluded capabilities, channels, populations, and integrations."
+    },
+    {
+      "id": "stakeholders-and-responsibilities",
+      "order": 9,
+      "title": "Stakeholders and responsibilities",
+      "requirementLevel": "required",
+      "guidance": "Name roles, decision rights, review responsibilities, and unresolved ownership."
+    },
+    {
+      "id": "personas-or-user-groups",
+      "order": 10,
+      "title": "Personas or user groups",
+      "requirementLevel": "recommended",
+      "guidance": "Describe relevant user groups, goals, needs, and accessibility considerations without inventing research."
+    },
+    {
+      "id": "user-journeys",
+      "order": 11,
+      "title": "User journeys",
+      "requirementLevel": "recommended",
+      "guidance": "Describe the main and exception flows with entry conditions, steps, outcomes, and linked requirements."
+    },
+    {
+      "id": "assumptions",
+      "order": 12,
+      "title": "Assumptions",
+      "requirementLevel": "required",
+      "guidance": "List assumptions explicitly, identify their owner, and state how each will be confirmed."
+    },
+    {
+      "id": "constraints",
+      "order": 13,
+      "title": "Constraints",
+      "requirementLevel": "required",
+      "guidance": "Record verified legal, policy, schedule, platform, data, and operational constraints."
+    },
+    {
+      "id": "functional-requirements",
+      "order": 14,
+      "title": "Functional requirements",
+      "requirementLevel": "required",
+      "guidance": "Provide atomic, testable capabilities with stable IDs, priorities, evidence or inference markers, and acceptance criteria."
+    },
+    {
+      "id": "non-functional-requirements",
+      "order": 15,
+      "title": "Non-functional requirements",
+      "requirementLevel": "required",
+      "guidance": "Cover measurable performance, availability, resilience, scalability, usability, accessibility, maintainability, and support needs."
+    },
+    {
+      "id": "data-requirements",
+      "order": 16,
+      "title": "Data requirements",
+      "requirementLevel": "required",
+      "guidance": "Define data inputs, outputs, ownership, classification, quality, lineage, retention, deletion, and migration expectations."
+    },
+    {
+      "id": "integration-requirements",
+      "order": 17,
+      "title": "Integration requirements",
+      "requirementLevel": "required",
+      "guidance": "Identify systems, interfaces, contracts, failure handling, ownership, and unresolved dependencies."
+    },
+    {
+      "id": "architecture-and-technology-context",
+      "order": 18,
+      "title": "Architecture and technology context",
+      "requirementLevel": "recommended",
+      "guidance": "Summarize approved project context and the selected technology profile."
+    },
+    {
+      "id": "security-privacy-and-control-requirements",
+      "order": 19,
+      "title": "Security, privacy, and control requirements",
+      "requirementLevel": "required",
+      "guidance": "Record access, audit, privacy, threat, control, segregation, and review needs with accountable human owners."
+    },
+    {
+      "id": "dependencies",
+      "order": 20,
+      "title": "Dependencies",
+      "requirementLevel": "required",
+      "guidance": "List internal and external dependencies, owners, dates, status, and impact."
+    },
+    {
+      "id": "risks-and-mitigations",
+      "order": 21,
+      "title": "Risks and mitigations",
+      "requirementLevel": "required",
+      "guidance": "Describe probability, impact, mitigation, owner, status, and residual risk."
+    },
+    {
+      "id": "acceptance-and-release-criteria",
+      "order": 22,
+      "title": "Acceptance and release criteria",
+      "requirementLevel": "required",
+      "guidance": "State product acceptance, operational readiness, control sign-off, rollback, and release gates."
+    },
+    {
+      "id": "open-questions",
+      "order": 23,
+      "title": "Open questions",
+      "requirementLevel": "required",
+      "guidance": "Track unresolved questions, priority, owner, due date, affected content, and disposition."
+    },
+    {
+      "id": "decision-log",
+      "order": 24,
+      "title": "Decision log",
+      "requirementLevel": "required",
+      "guidance": "Record decisions made by humans, alternatives, rationale, date, approver, and affected requirements."
+    },
+    {
+      "id": "glossary",
+      "order": 25,
+      "title": "Glossary",
+      "requirementLevel": "optional",
+      "guidance": "Define domain terms and acronyms that are present in the sources or confirmed by a reviewer."
+    },
+    {
+      "id": "source-appendix",
+      "order": 26,
+      "title": "Source appendix",
+      "requirementLevel": "required",
+      "guidance": "List included and excluded sources, authority, checksum, extraction limitations, and stable chunk references."
+    }
+  ]
+}

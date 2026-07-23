@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "1.0",
+  "profileId": "generic-banking-web-application-v1",
+  "name": "Generic Banking Web Application",
+  "version": "1.0.0",
+  "status": "active",
+  "governanceRequirements": "Architecture, security, privacy, and control review",
+  "frontendStyle": "Accessible responsive web application with server-rendered entry points and progressively enhanced interactions.",
+  "backendStyle": "Stateless application services with explicit domain boundaries and server-side integration adapters.",
+  "apiConventions": [
+    "Versioned HTTPS JSON APIs",
+    "Schema validation at every trust boundary",
+    "Correlation IDs and consistent structured errors",
+    "Idempotency keys for retryable writes"
+  ],
+  "dataStores": [
+    "Relational system of record selected through architecture review",
+    "Encryption in transit and at rest",
+    "Documented retention and deletion controls"
+  ],
+  "messaging": [
+    "Use event messaging only when asynchronous delivery is justified",
+    "Define delivery, ordering, replay, and dead-letter behavior before adoption"
+  ],
+  "hosting": "Managed container or application platform selected through the target organization's architecture process.",
+  "authentication": "Enterprise identity federation with strong authentication and short-lived sessions; no credentials in browser storage.",
+  "logging": "Structured, redacted application and audit logs; never log customer document content, secrets, or tokens.",
+  "observability": [
+    "Health, latency, error-rate, saturation, and dependency telemetry",
+    "Correlation across browser, application, and integration calls",
+    "Alert ownership and actionable runbooks"
+  ],
+  "securityExpectations": [
+    "Least privilege and role-based authorization",
+    "Threat modeling and secure code review",
+    "Data classification, minimization, and privacy assessment",
+    "Dependency, container, and uploaded-file scanning in production",
+    "Human approval for material control decisions"
+  ],
+  "deploymentConventions": [
+    "Automated test and security gates",
+    "Environment-specific secret management",
+    "Immutable build artifacts",
+    "Rollback and recovery procedures tested before release"
+  ]
+}
