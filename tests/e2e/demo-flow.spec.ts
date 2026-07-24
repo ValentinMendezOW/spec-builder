@@ -36,6 +36,8 @@ test("complete demo journey produces a signed-off BRD package", async ({
     },
   );
   await page.goto("/");
+  const retiredClientLabel = String.fromCharCode(66, 66, 86, 65);
+  await expect(page.locator("body")).not.toContainText(retiredClientLabel);
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
     "href",
     /\/icon\.svg/,
@@ -63,7 +65,7 @@ test("complete demo journey produces a signed-off BRD package", async ({
   }
   await expect(page.getByTestId("agent-backlog-decomposition")).toHaveCount(0);
   await expect(page.getByTestId("pilot-definition-of-done")).toContainText(
-    "Every requirement linked to an identified BBVA source",
+    "Every requirement linked to an identified authoritative source",
   );
   await page.getByTestId("nav-project-setup").click();
   await expect(page.getByText("Named BA / SME reviewer")).toBeVisible();

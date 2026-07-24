@@ -6,9 +6,12 @@ import "./globals.css";
 const title = "SpecBuilder | AI-assisted BRD workspace";
 const description =
   "Turn source documents and code into traceable, review-ready BRDs with AI-guided stakeholder Q&A, automated quality checks, and mandatory human sign-off.";
+const metadataBase = new URL(
+  process.env.RENDER_EXTERNAL_URL ?? "http://localhost:3000",
+);
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://bbva-specbuilder.onrender.com"),
+  metadataBase,
   title,
   description,
   openGraph: {

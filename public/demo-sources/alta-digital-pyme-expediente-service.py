@@ -47,7 +47,7 @@ class DocumentRecord:
 
 
 class IdentityHubClient(Protocol):
-    """Read-only lookup of the canonical BBVA party key."""
+    """Read-only lookup of the canonical party key."""
 
     def resolve_party_key(self, authenticated_subject: str) -> str: ...
 

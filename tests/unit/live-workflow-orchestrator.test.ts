@@ -222,8 +222,8 @@ describe("live workflow orchestration", () => {
     project = await runLiveModelAction(project, "generate-prd", provider);
     expect(project.prd?.status).toBe("Draft");
     expect(project.prd?.approval).toBeNull();
-    expect(project.prd?.promptVersion).toBe("brd-authoring-v2");
-    expect(project.modelUsage.at(-1)?.promptVersion).toBe("brd-authoring-v2");
+    expect(project.prd?.promptVersion).toBe("brd-authoring-v3");
+    expect(project.modelUsage.at(-1)?.promptVersion).toBe("brd-authoring-v3");
     expect(
       project.prd?.requirements.every(
         (requirement) => requirement.humanApprovalStatus === "Not approved",
@@ -467,7 +467,7 @@ describe("live workflow orchestration", () => {
     }
     const before = criterion.statement;
     criterion.statement =
-      "Given a supported BBVA digital channel, when consent is submitted, then the recorded choice and evidence are confirmed.";
+      "Given a supported digital channel, when consent is submitted, then the recorded choice and evidence are confirmed.";
     target.sourceReferences = [
       { ...sourceReference, chunkId: "missing-revision-chunk" },
     ];
@@ -568,7 +568,7 @@ describe("live workflow orchestration", () => {
     }
     const before = criterion.statement;
     criterion.statement =
-      "Given a supported BBVA digital channel, when consent is submitted, then the recorded choice and evidence are confirmed.";
+      "Given a supported digital channel, when consent is submitted, then the recorded choice and evidence are confirmed.";
 
     const result = await runLiveModelAction(
       project,

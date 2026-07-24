@@ -315,7 +315,7 @@ function generatePrd(project: CanonicalProject, input: DemoActionInput): void {
   project.prd.title = visibleArtifactTitle(project.prd.title);
   project.prd.templateId = activeTemplateId;
   if (!downstreamDeliveryEnabled && !input.prd) {
-    project.prd.promptVersion = "brd-authoring-v2";
+    project.prd.promptVersion = "brd-authoring-v3";
   }
   if (!input.prd && project.metadata.demoMode) {
     rebaseDemoPrdSources(project, project.prd);
@@ -696,7 +696,7 @@ function approvePrd(project: CanonicalProject, input: DemoActionInput): void {
     persona: downstreamDeliveryEnabled ? "Product Owner" : "Business Analyst",
     rationale:
       input.approvalRationale ??
-      `The named reviewer confirmed the ${artifactLabel} meets the Domain Quality Guide, is grounded in BBVA-specific sources, and retains visible owner decisions.`,
+      `The named reviewer confirmed the ${artifactLabel} meets the Domain Quality Guide, is grounded in identified authoritative sources, and retains visible owner decisions.`,
     approvedAt: timestamp,
   };
   project.approvals.push(approval);

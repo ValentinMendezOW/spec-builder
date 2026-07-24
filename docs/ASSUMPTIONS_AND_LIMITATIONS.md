@@ -32,7 +32,7 @@
 
 ## Explicitly out of scope
 
-Fine-tuning; training on historical BBVA data; autonomous stakeholder decisions, approval, sprint planning, or control design; Confluence integration; enterprise OCR; full Word collaboration; full two-way Jira synchronization; Jira Data Center writes; enterprise SSO; production malware scanning; a vector database or multi-agent platform; and deployment into BBVA infrastructure.
+Fine-tuning; training on historical client data; autonomous stakeholder decisions, approval, sprint planning, or control design; Confluence integration; enterprise OCR; full Word collaboration; full two-way Jira synchronization; Jira Data Center writes; enterprise SSO; production malware scanning; a vector database or multi-agent platform; and deployment into client infrastructure.
 
 ## Production decisions still required
 

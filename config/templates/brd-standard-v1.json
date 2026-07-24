@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "templateId": "brd-standard-v1",
-  "name": "BBVA business requirements document",
+  "name": "Standard business requirements document",
   "version": "1.0.0",
   "description": "Pilot BRD template focused on business outcomes, traceable requirements, controls, and human sign-off.",
   "supportedLanguages": ["en", "es"],

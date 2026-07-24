@@ -64,6 +64,22 @@ describe("canonical schemas", () => {
     }
   });
 
+  it("keeps the demo data and BRD prompts client-neutral", () => {
+    const retiredClientLabel = String.fromCharCode(66, 66, 86, 65);
+    expect(JSON.stringify(DEMO_PROJECT).toLowerCase()).not.toContain(
+      retiredClientLabel.toLowerCase(),
+    );
+    for (const promptPath of [
+      "prompts/brd-authoring-v3.md",
+      "prompts/brd-independent-review-v3.md",
+      "prompts/retired-client-prompt-removed.md",
+    ]) {
+      expect(readFileSync(promptPath, "utf8").toLowerCase()).not.toContain(
+        retiredClientLabel.toLowerCase(),
+      );
+    }
+  });
+
   it("seeds the specific source pack at the ingestion boundary", () => {
     const starter = createDemoStarterProject();
     expect(starter.metadata.businessOwner).toContain("Francisco Mendoza");

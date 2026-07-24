@@ -34,8 +34,8 @@ describe("product scope flag", () => {
       "Business onboarding BRD",
     );
     expect(promptRegistry.PROMPT_FILES).toMatchObject({
-      authoring: "prompts/brd-authoring-v2.md",
-      review: "prompts/brd-independent-review-v2.md",
+      authoring: "prompts/brd-authoring-v3.md",
+      review: "prompts/brd-independent-review-v3.md",
       revision: "prompts/brd-targeted-revision-v1.md",
     });
     expect(promptRegistry.CONFIG_FILES.brdTemplate).toBe(

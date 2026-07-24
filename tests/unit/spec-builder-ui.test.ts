@@ -155,17 +155,17 @@ describe("SpecBuilder quality normalization", () => {
 
   it("presents the compatibility PRD object as a BRD with ordered section content", () => {
     const project = normalizeProject({
-      metadata: { projectId: "bbva-demo", name: "BBVA onboarding" },
+      metadata: { projectId: "onboarding-demo", name: "Digital onboarding" },
       prd: {
         version: "0.1",
-        title: "BBVA Digital Onboarding PRD",
+        title: "Digital Onboarding PRD",
         sections: [
           {
             sectionId: "scope",
             title: "Scope",
             order: 1,
             status: "Draft",
-            content: "BBVA Mexico retail mobile onboarding is in scope.",
+            content: "Retail mobile onboarding is in scope.",
             requirementIds: ["REQ-FUN-001"],
           },
           {
@@ -173,19 +173,19 @@ describe("SpecBuilder quality normalization", () => {
             title: "Executive summary",
             order: 0,
             status: "Complete",
-            content: "Create a compliant BBVA onboarding journey.",
+            content: "Create a compliant onboarding journey.",
             requirementIds: [],
           },
         ],
       },
     });
 
-    expect(project.prdTitle).toBe("BBVA Digital Onboarding BRD");
+    expect(project.prdTitle).toBe("Digital Onboarding BRD");
     expect(project.prdSections.map((section) => section.title)).toEqual([
       "Executive summary",
       "Scope",
     ]);
-    expect(project.prdSections[1]?.content).toContain("BBVA Mexico");
+    expect(project.prdSections[1]?.content).toContain("Retail mobile");
   });
 
   it("keeps extracted source sections available to the in-app viewer", () => {

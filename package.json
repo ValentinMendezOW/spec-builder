@@ -31,7 +31,7 @@
     "eval": "tsx evals/run.ts",
     "smoke:openai": "node --use-system-ca --env-file=.env --import tsx scripts/smoke-openai.ts",
     "db:generate": "prisma generate",
-    "db:migrate": "tsx scripts/ensure-sqlite.ts && prisma migrate deploy",
+    "db:migrate": "tsx scripts/ensure-sqlite.ts && prisma migrate deploy && tsx scripts/neutralize-legacy-client-label.ts",
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
     "demo:sources": "tsx scripts/generate-demo-source-docs.ts",

@@ -446,7 +446,8 @@ const demoProject: DemoProject = {
       label: "Bank-specific language",
       numerator: 9,
       denominator: 10,
-      calculation: "Requirements grounded in BBVA sources ÷ total requirements",
+      calculation:
+        "Requirements grounded in identified sources ÷ total requirements",
       status: "Attention",
     },
   ],
@@ -2355,8 +2356,8 @@ function ApprovalDialog({
           />
           <span>
             I confirm this draft meets the Domain Quality Guide, is grounded in
-            BBVA-specific sources, and has been reviewed for open assumptions
-            and acceptance criteria.
+            organization-approved sources, and has been reviewed for open
+            assumptions and acceptance criteria.
           </span>
         </label>
         <div className="modal-actions">
@@ -2672,7 +2673,7 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
           </li>
           <li>
             <Icon name="check" size={16} /> Every requirement linked to an
-            identified BBVA source
+            identified authoritative source
           </li>
           <li>
             <Icon name="check" size={16} /> Bank-specific language confirmed by
@@ -2961,7 +2962,7 @@ function ProjectSetupScreen({ busy, onCreateProject }: ScreenProps) {
                 <span>{artifactLabel} template</span>
                 <select name="template" defaultValue={activeTemplateId}>
                   <option value={activeTemplateId}>
-                    BBVA business requirements template v1
+                    Standard business requirements template v1
                   </option>
                 </select>
                 <small>
@@ -3267,7 +3268,7 @@ function SourcesScreen({
       <ScreenHeader
         eyebrow="Build · Step 2 of 4"
         title="Source library"
-        description={`Upload the BBVA evidence used to build and trace this ${artifactLabel}.`}
+        description={`Upload the evidence used to build and trace this ${artifactLabel}.`}
         actions={
           <>
             {canChangeSources ? (

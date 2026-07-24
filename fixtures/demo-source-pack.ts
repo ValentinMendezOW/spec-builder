@@ -54,7 +54,7 @@ export const DEMO_SOURCE_PACK = [
           },
           {
             kind: "paragraph",
-            text: "The pilot covers the BBVA mobile app for sole proprietors and Web PyME for legal representatives. A branch-assisted handoff is desirable, but the team has not decided whether it belongs in the first pilot. Credit decisioning, customer due-diligence policy design, and selection of document-analysis vendors are outside this product brief.",
+            text: "The pilot covers the mobile banking app for sole proprietors and Web PyME for legal representatives. A branch-assisted handoff is desirable, but the team has not decided whether it belongs in the first pilot. Credit decisioning, customer due-diligence policy design, and selection of document-analysis vendors are outside this product brief.",
           },
         ],
       },
@@ -430,8 +430,7 @@ export const DEMO_SOURCE_PACK = [
     sourceType: "Workshop note",
     authority: "Supporting",
     title: "Expediente Único: Pilot Operations Plan",
-    subtitle:
-      "Acceptance scenarios, operating model, and go-live gates",
+    subtitle: "Acceptance scenarios, operating model, and go-live gates",
     preparedBy: "Sofia Herrera, Operations Lead",
     preparedFor: "Francisco Mendoza and pilot working team",
     date: "20 July 2026",

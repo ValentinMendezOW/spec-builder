@@ -835,7 +835,7 @@ function createPrd(): PRDDocument {
     projectId: PROJECT_ID,
     title: visibleArtifactTitle(
       downstreamDeliveryEnabled
-        ? "BBVA México Digital Onboarding Consent Management PRD"
+        ? "Digital Onboarding Consent Management PRD"
         : "Alta Digital PyME: Expediente Unico BRD",
     ),
     version: "0.1",
@@ -844,7 +844,7 @@ function createPrd(): PRDDocument {
     templateId: activeTemplateId,
     promptVersion: downstreamDeliveryEnabled
       ? "prd-authoring-v1"
-      : "brd-authoring-v2",
+      : "brd-authoring-v3",
     generatedBy: "MockModelProvider (deterministic demo)",
     createdAt: "2026-01-15T15:20:00.000Z",
     updatedAt: "2026-01-15T15:20:00.000Z",
@@ -1025,11 +1025,11 @@ const baseProject: CanonicalProject = {
   schemaVersion: "1.0",
   metadata: {
     projectId: PROJECT_ID,
-    name: "BBVA México Digital Onboarding Consent Management",
-    product: "BBVA México Retail Digital Onboarding",
-    businessDomain: "BBVA México retail banking onboarding",
-    businessOwner: "BBVA México Digital Sales Owner",
-    productOwner: "BBVA México Digital Onboarding Product Owner",
+    name: "Digital Onboarding Consent Management",
+    product: "Retail Digital Onboarding",
+    businessDomain: "Retail banking onboarding",
+    businessOwner: "Digital Sales Owner",
+    productOwner: "Digital Onboarding Product Owner",
     targetAudience: [
       "Product owners",
       "Business analysts",
@@ -1044,7 +1044,7 @@ const baseProject: CanonicalProject = {
     jiraHierarchyPreference: "Epic > Story > Subtask",
     riskClassification: "High",
     notes:
-      "Use BBVA México terminology consistently. Open scope and lifecycle decisions require explicit owner confirmation.",
+      "Use supplied domain terminology consistently. Open scope and lifecycle decisions require explicit owner confirmation.",
     demoMode: true,
     createdAt: CREATED_AT,
     updatedAt: "2026-01-15T15:20:00.000Z",
@@ -1134,7 +1134,7 @@ const baseProject: CanonicalProject = {
       questionId: "cq-performance",
       disposition: "Deferred",
       response: "Continue with a visible gap; do not invent a target.",
-      answeredBy: "BBVA México Product Owner (demo)",
+      answeredBy: "Product Owner (demo)",
       answeredAt: "2026-01-15T15:12:00.000Z",
     },
     {
@@ -1143,7 +1143,7 @@ const baseProject: CanonicalProject = {
       disposition: "Deferred",
       response:
         "Treat web and mobile as confirmed; assisted channels remain unresolved.",
-      answeredBy: "BBVA México Product Owner (demo)",
+      answeredBy: "Product Owner (demo)",
       answeredAt: "2026-01-15T15:13:00.000Z",
     },
   ],
@@ -1158,7 +1158,7 @@ const baseProject: CanonicalProject = {
       changeReason: "Initial deterministic demo generation",
       promptVersion: downstreamDeliveryEnabled
         ? "prd-authoring-v1"
-        : "brd-authoring-v2",
+        : "brd-authoring-v3",
       model: "mock-specbuilder-v1",
       relatedRunId: RUN_ID,
       previousVersionId: null,
@@ -1530,9 +1530,9 @@ const baseProject: CanonicalProject = {
         ]
       : [
           "authoring",
-          "brd-authoring-v2",
-          "prompts/brd-authoring-v2.md",
-          "eb761230f2c0301af5cf20fe8d2b9d78b84ecc2680d59a94e6253d7b019ada87",
+          "brd-authoring-v3",
+          "prompts/brd-authoring-v3.md",
+          "fda320f9f871c58f67a23825c8b277c2110c58b5ec995084384f0fb26ec5d048",
         ],
     downstreamDeliveryEnabled
       ? [
@@ -1543,9 +1543,9 @@ const baseProject: CanonicalProject = {
         ]
       : [
           "review",
-          "brd-independent-review-v2",
-          "prompts/brd-independent-review-v2.md",
-          "183e05a8a2abdae1e0a821231b5172a037e215a725c4234fe47bdc9a67311557",
+          "brd-independent-review-v3",
+          "prompts/brd-independent-review-v3.md",
+          "299f3a3808473c76b241dccfd737404039ac22449567bd5c740a8f6e33bd6d1c",
         ],
     downstreamDeliveryEnabled
       ? [
@@ -1609,7 +1609,7 @@ const baseProject: CanonicalProject = {
       model: "mock-specbuilder-v1",
       promptVersion: downstreamDeliveryEnabled
         ? "prd-authoring-v1"
-        : "brd-authoring-v2",
+        : "brd-authoring-v3",
       startedAt: "2026-01-15T15:19:57.200Z",
       latencyMs: 2800,
       inputTokens: 4860,

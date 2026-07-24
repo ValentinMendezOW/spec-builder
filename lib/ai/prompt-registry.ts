@@ -5,10 +5,10 @@ export const PROMPT_FILES: Record<ModelWorkflowStep, string> = {
   readiness: "prompts/readiness-v3.md",
   authoring: downstreamDeliveryEnabled
     ? "prompts/prd-authoring-v1.md"
-    : "prompts/brd-authoring-v2.md",
+    : "prompts/brd-authoring-v3.md",
   review: downstreamDeliveryEnabled
     ? "prompts/independent-review-v1.md"
-    : "prompts/brd-independent-review-v2.md",
+    : "prompts/brd-independent-review-v3.md",
   revision: downstreamDeliveryEnabled
     ? "prompts/targeted-revision-v1.md"
     : "prompts/brd-targeted-revision-v1.md",

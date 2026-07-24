@@ -17,7 +17,7 @@ Do not stop after planning. Create the plan in the repository and then execute i
 
 Do not ask questions unless a missing credential makes a specific external integration impossible. Missing credentials must never block the local proof of concept: implement a complete demo mode and document the optional integration.
 
-Use demo data only. Do not include real BBVA customer information, employee information, credentials, confidential architecture, proprietary logos, or other sensitive data.
+Use demo data only. Do not include real customer information, employee information, credentials, confidential architecture, proprietary logos, or other sensitive data.
 
 ---
 
@@ -1331,7 +1331,7 @@ Use:
 - Source-citation chips
 - Clear warning styling for inferred and conflicting content
 
-Do not use a BBVA logo or copy a proprietary visual identity.
+Do not use a client logo or copy a proprietary visual identity.
 
 Avoid:
 
@@ -1452,7 +1452,7 @@ Create docs/API.md with:
 Do not allow these items to derail the core build:
 
 - Fine-tuning
-- Training on historical BBVA data
+- Training on historical client data
 - Autonomous stakeholder decisions
 - Autonomous approval
 - Autonomous sprint planning
@@ -1466,7 +1466,7 @@ Do not allow these items to derail the core build:
 - A vector database cluster
 - A general multi-agent platform
 - Test Plan Generator implementation
-- Production deployment into BBVA infrastructure
+- Production deployment into client infrastructure
 
 However, keep clear extension points and document how the POC could evolve.
 

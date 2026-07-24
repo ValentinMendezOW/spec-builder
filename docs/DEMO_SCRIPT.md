@@ -55,7 +55,7 @@ Point out the configured threshold and 100% requirement-to-source target.
 
 ## 5:00-5:50 - Named reviewer sign-off
 
-Return to **BRD workspace** and click **Sign off this version**. The dialog identifies **Mariana Lopez, Domain SME**, displays the score and threshold, and asks for the BBVA-specificity attestation.
+Return to **BRD workspace** and click **Sign off this version**. The dialog identifies **Mariana Lopez, Domain SME**, displays the score and threshold, and asks for the domain-specificity attestation.
 
 Say: "Sign-off is a named human action. It locks this reviewed version and records the signer, rationale, timestamp, and audit event."
 
