@@ -24,6 +24,11 @@ export async function readWorkspaceAsset(
         path.join(process.cwd(), "prompts/readiness-semantic-repair-v1.md"),
         "utf8",
       );
+    case "prompts/readiness-semantic-repair-v2.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/readiness-semantic-repair-v2.md"),
+        "utf8",
+      );
     case "prompts/brd-authoring-v3.md":
       return readFile(
         path.join(process.cwd(), "prompts/brd-authoring-v3.md"),

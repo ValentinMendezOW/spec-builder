@@ -2,31 +2,145 @@ import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { runSyntheticWorkflowSmoke } from "@/scripts/smoke-live-workflow";
+import {
+  runSyntheticWorkflowSmoke,
+  syntheticSmokeProject,
+  syntheticQuestionAnswer,
+  SYNTHETIC_POLICY_VERSION,
+} from "@/scripts/smoke-live-workflow";
 import { CanonicalProjectSchema } from "@/lib/schemas";
 import { MockModelProvider } from "@/lib/ai";
 import { createDemoProject } from "@/fixtures/demo-project";
 
 describe("isolated deployment smoke harness", () => {
-  it("blocks two schema-valid responses with nonliteral evidence before later steps or artifacts", async () => {
+  it("keeps handcrafted role answers complete, source-grounded and within the canonical input limit", () => {
+    const project = syntheticSmokeProject();
+    const sourceText = project.sources
+      .flatMap((source) => source.chunks.map((chunk) => chunk.text))
+      .join("\n");
+    expect(SYNTHETIC_POLICY_VERSION).toBe("2.0.0");
+    expect(project.sources[0]?.filename).toBe("synthetic-smoke-policy-v2.md");
+    const responses = new Set<string>();
+    for (const stakeholder of project.stakeholderInputs) {
+      for (const purpose of [
+        "Source gap",
+        "Problem challenge",
+        "Scope",
+        "Stakeholder input",
+        "Contradiction",
+      ] as const) {
+        const response = syntheticQuestionAnswer({
+          targetRole: stakeholder.targetRole,
+          purpose,
+        });
+        expect(response.length).toBeLessThanOrEqual(4_000);
+        // All factual paragraphs after the purpose-specific introduction are exact authored source passages.
+        expect(
+          response
+            .split("\n")
+            .slice(1)
+            .every((paragraph) => sourceText.includes(paragraph)),
+        ).toBe(true);
+      }
+      responses.add(stakeholder.response);
+    }
+    expect(responses.size).toBe(4);
+    expect(project.approvals).toEqual([]);
+  });
+
+  it("leaves newly raised consistency questions authoritative rather than auto-answering them to reach authoring", async () => {
+    const root = await mkdtemp(
+      path.join(os.tmpdir(), "spec-smoke-consultation-"),
+    );
+    const readiness = structuredClone(createDemoProject().readiness!);
+    readiness.criticalBlockers = [];
+    readiness.contradictions = [];
+    const baseQuestion = {
+      ...readiness.clarificationQuestions[0]!,
+      stakeholderId: null,
+      sourceReferences: [],
+      status: "Open" as const,
+    };
+    const provider = new MockModelProvider((request) => {
+      if (request.schemaName === "clarification_answer_suggestion")
+        return {
+          suggestion:
+            "The supplied synthetic policy describes the owner's retry identity and scope.",
+          basis: "Proposed assumption",
+          rationale:
+            "The accountable contributor must explicitly review the draft answer.",
+          sourceReferences: [],
+        };
+      return {
+        ...readiness,
+        projectId: request.projectId,
+        clarificationQuestions: [
+          {
+            ...baseQuestion,
+            projectId: request.projectId,
+            questionId:
+              request.schemaName === "intake_consistency_analysis"
+                ? "cq-new-unresolved-conflict"
+                : "cq-initial-owner-input",
+            priority: "Critical",
+            purpose:
+              request.schemaName === "intake_consistency_analysis"
+                ? "Contradiction"
+                : "Scope",
+          },
+        ],
+      };
+    });
+    try {
+      const summary = await runSyntheticWorkflowSmoke({
+        offline: true,
+        archiveRoot: root,
+        provider,
+      });
+      expect(summary).toMatchObject({
+        status: "needs_clarification",
+        calls: 3,
+        approvals: 0,
+        exportAllowed: false,
+        databaseWrites: 0,
+        externalWrites: 0,
+      });
+      expect(
+        summary.metrics.some((metric) => metric.workflowStep === "authoring"),
+      ).toBe(false);
+      const project = CanonicalProjectSchema.parse(
+        JSON.parse(
+          await readFile(
+            path.join(root, summary.runId, "canonical-output.json"),
+            "utf8",
+          ),
+        ),
+      );
+      expect(project.workflowRuns.at(-1)?.state).toBe("CLARIFICATION_REQUIRED");
+      expect(
+        project.clarificationQuestions.some(
+          (question) =>
+            question.purpose === "Contradiction" &&
+            question.priority === "Critical" &&
+            question.status === "Open",
+        ),
+      ).toBe(true);
+      expect(project.prd).toBeNull();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("blocks nonliteral readiness and an unknown correction handle before later steps or artifacts", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "spec-smoke-rejected-"));
     const provider = new MockModelProvider((request) => {
       const input = JSON.parse(request.input);
-      if (request.schemaName === "readiness_semantic_repair")
+      if (request.schemaName === "readiness_evidence_repair_v2")
         return {
-          corrections: input.rejectedReadiness.clarificationQuestions.map(
-            (
-              question: {
-                questionId: string;
-                stakeholderId: null;
-                sourceReferences: unknown[];
-              },
-              questionIndex: number,
-            ) => ({
+          corrections: input.questions.map(
+            (_question: unknown, questionIndex: number) => ({
               questionIndex,
-              questionId: question.questionId,
-              stakeholderId: null,
-              sourceReferences: question.sourceReferences,
+              referenceHandles: ["evidence-fabricated"],
             }),
           ),
         };
