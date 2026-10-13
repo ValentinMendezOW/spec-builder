@@ -1,3 +1,4 @@
+import { assertCanonicalExportApproval } from "@/lib/workflow/export-approval";
 import type { CanonicalProject } from "@/lib/schemas";
 import {
   activeTemplateId,
@@ -47,6 +48,7 @@ export async function generateCanonicalExports(
   project: CanonicalProject,
   exportedAt: string,
 ): Promise<GeneratedExport[]> {
+  assertCanonicalExportApproval(project);
   const prd = project.prd;
   if (!prd)
     throw new Error(

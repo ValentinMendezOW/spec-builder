@@ -4,6 +4,7 @@ import type {
   QualityReport,
   ReviewFinding,
 } from "@/lib/schemas";
+import { calculateSectionQuality } from "@/lib/validation/section-quality";
 import { downstreamDeliveryEnabled } from "@/lib/product-scope";
 
 function metric(
@@ -59,6 +60,7 @@ export function calculateQualityReport(
       compositePercent: 0,
       approvalAllowed: false,
       jiraReady: false,
+      sectionScores: [],
     };
   }
 
@@ -298,5 +300,6 @@ export function calculateQualityReport(
       openCritical.length === 0 &&
       (downstreamDeliveryEnabled || brdApprovalAllowed),
     jiraReady,
+    sectionScores: calculateSectionQuality(project, findings),
   };
 }

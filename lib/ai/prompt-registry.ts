@@ -2,7 +2,7 @@ import type { ModelWorkflowStep } from "./provider";
 import { downstreamDeliveryEnabled } from "@/lib/product-scope";
 
 export const PROMPT_FILES: Record<ModelWorkflowStep, string> = {
-  readiness: "prompts/readiness-v3.md",
+  readiness: "prompts/readiness-v4.md",
   authoring: downstreamDeliveryEnabled
     ? "prompts/prd-authoring-v1.md"
     : "prompts/brd-authoring-v3.md",

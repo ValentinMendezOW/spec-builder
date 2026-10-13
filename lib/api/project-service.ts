@@ -14,7 +14,12 @@ import {
 } from "@/lib/db/projects";
 import { convertPrdToJira } from "@/lib/jira";
 import { assertDownstreamDeliveryEnabled } from "@/lib/product-scope";
-import { type CanonicalProject, CanonicalProjectSchema } from "@/lib/schemas";
+import {
+  type CanonicalProject,
+  type SectionQualityScore,
+  CanonicalProjectSchema,
+  SectionQualityScoreSchema,
+} from "@/lib/schemas";
 import {
   calculateQualityReport,
   validateCanonicalProject,
@@ -27,10 +32,31 @@ import {
   transitionWorkflow,
 } from "@/lib/workflow";
 
+import { startNewVersion } from "@/lib/workflow/start-new-version";
+import { nextDraftVersion } from "@/lib/workflow/artifact-versions";
+import { evaluateCanonicalExportApproval } from "@/lib/workflow/export-approval";
+import { ClarificationPayloadSchema } from "@/lib/api/intake-payloads";
+import { checkIntakeConsistency } from "@/lib/ai/intake-consistency";
+import { calculateSectionQuality } from "@/lib/validation/section-quality";
+import {
+  recordDraftFeedback,
+  saveStakeholderInput,
+} from "@/lib/workflow/intake-mutations";
+
 const actionMap: Record<
   string,
-  DemoAction | "manual-edit" | "generate-jira" | "override" | "reset"
+  | DemoAction
+  | "manual-edit"
+  | "generate-jira"
+  | "override"
+  | "reset"
+  | "save-stakeholder"
+  | "record-feedback"
+  | "start-version"
 > = {
+  SAVE_STAKEHOLDER: "save-stakeholder",
+  RECORD_FEEDBACK: "record-feedback",
+  START_NEW_VERSION: "start-version",
   RUN_READINESS: "analyze-readiness",
   ANSWER_CLARIFICATION: "answer-clarification",
   GENERATE_PRD: "generate-prd",
@@ -82,6 +108,10 @@ function resetProject(demoMode: boolean): CanonicalProject {
   project.readiness = null;
   project.clarificationQuestions = [];
   project.clarificationAnswers = [];
+  project.stakeholderInputs = [];
+  project.draftFeedback = [];
+  project.intakeConsistency = null;
+  project.intakeArchives = [];
   project.prd = null;
   project.prdVersions = [];
   project.reviewFindings = [];
@@ -121,11 +151,18 @@ function resetProject(demoMode: boolean): CanonicalProject {
   return CanonicalProjectSchema.parse(project);
 }
 
-function recordModelFailure(
+export function recordModelFailure(
   project: CanonicalProject,
   error: LiveModelCallError,
   requestCorrelationId?: string,
 ): void {
+  if (
+    error.promptRecord &&
+    !project.promptVersions.some(
+      (record) => record.promptId === error.promptRecord?.promptId,
+    )
+  )
+    project.promptVersions.push(error.promptRecord);
   project.modelUsage.push(error.usage);
   const run = project.workflowRuns.at(-1);
   if (!run) return;
@@ -365,10 +402,7 @@ function manualEdit(
     throw requestError("The manual edit must change the PRD content.");
   }
   const timestamp = new Date().toISOString();
-  const numericVersions = next.prdVersions
-    .map((version) => Number(version.version))
-    .filter(Number.isFinite);
-  const version = (Math.max(0.1, ...numericVersions) + 0.1).toFixed(1);
+  const version = nextDraftVersion(next);
   next.prd.version = version;
   next.prd.updatedAt = timestamp;
   const findingIdsAddressed = next.reviewFindings
@@ -613,11 +647,25 @@ function overrideBlocker(
 
 export function publicProject(
   project: CanonicalProject,
-): CanonicalProject & Record<string, unknown> {
+): CanonicalProject & { draftSectionScores: SectionQualityScore[] } & Record<
+    string,
+    unknown
+  > {
   const state = project.workflowRuns.at(-1)?.state ?? "DRAFT_INTAKE";
   const demoMode = runtimeDemoMode();
+  const draftSectionScores = SectionQualityScoreSchema.array().parse(
+    calculateSectionQuality(project),
+  );
   return {
     ...project,
+    draftSectionScores,
+    currentExportApproval: evaluateCanonicalExportApproval(project),
+    qualityReport: project.qualityReport
+      ? {
+          ...project.qualityReport,
+          sectionScores: draftSectionScores,
+        }
+      : null,
     metadata: { ...project.metadata, demoMode },
     id: project.metadata.projectId,
     projectId: project.metadata.projectId,
@@ -645,8 +693,43 @@ async function executeProjectActionUnlocked(
   }
   let current = await getProject(identifier);
   current.metadata.demoMode = demoMode;
+  if (
+    mapped === "generate-prd" &&
+    current.stakeholderInputs.length &&
+    !current.prd
+  ) {
+    try {
+      current = await checkIntakeConsistency(
+        current,
+        demoMode
+          ? undefined
+          : (options.modelProvider ?? OpenAIModelProvider.fromEnv()),
+        options.correlationId,
+      );
+    } catch (error) {
+      if (error instanceof LiveModelCallError) {
+        recordModelFailure(current, error, options.correlationId);
+        await persistProjectSnapshot(
+          current,
+          identifier === "demo" ? "demo" : undefined,
+        );
+      }
+      throw error;
+    }
+    if (current.workflowRuns.at(-1)?.state === "CLARIFICATION_REQUIRED")
+      return persistProjectSnapshot(
+        current,
+        identifier === "demo" ? "demo" : undefined,
+      );
+  }
   let next: CanonicalProject;
-  if (mapped === "manual-edit") next = manualEdit(current, payload);
+  if (mapped === "start-version")
+    next = startNewVersion(current, payload, options.correlationId);
+  else if (mapped === "save-stakeholder")
+    next = saveStakeholderInput(current, payload, options.correlationId);
+  else if (mapped === "record-feedback")
+    next = recordDraftFeedback(current, payload, options.correlationId);
+  else if (mapped === "manual-edit") next = manualEdit(current, payload);
   else if (mapped === "override")
     next = overrideBlocker(current, payload, options.correlationId);
   else if (
@@ -676,6 +759,7 @@ async function executeProjectActionUnlocked(
       );
     }
     if (mapped === "answer-clarification") {
+      payload = ClarificationPayloadSchema.parse(payload);
       const questionAliases: Record<string, string> = {
         "CLR-001": "cq-retention",
         "CLR-002": "cq-channel",

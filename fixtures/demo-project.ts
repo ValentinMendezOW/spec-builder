@@ -1045,6 +1045,7 @@ const baseProject: CanonicalProject = {
     riskClassification: "High",
     notes:
       "Use supplied domain terminology consistently. Open scope and lifecycle decisions require explicit owner confirmation.",
+    scopeNotes: "",
     demoMode: true,
     createdAt: CREATED_AT,
     updatedAt: "2026-01-15T15:20:00.000Z",
@@ -1085,6 +1086,9 @@ const baseProject: CanonicalProject = {
         affectedSection: "Data requirements",
         affectedRequirementId: "REQ-DAT-002",
         targetRole: "Product Owner",
+        purpose: "Source gap",
+        stakeholderId: null,
+        sourceReferences: [],
         rationale:
           "The source pack defines the reuse period but leaves its trigger for an accountable human decision.",
         status: "Open",
@@ -1098,6 +1102,9 @@ const baseProject: CanonicalProject = {
         affectedSection: "Business service and non-functional requirements",
         affectedRequirementId: null,
         targetRole: "Architect",
+        purpose: "Source gap",
+        stakeholderId: null,
+        sourceReferences: [],
         rationale:
           "The architecture and controls source contains measurable pilot service targets that should be carried into the BRD.",
         status: "Deferred",
@@ -1111,6 +1118,9 @@ const baseProject: CanonicalProject = {
         affectedSection: "In-scope business capabilities",
         affectedRequirementId: "REQ-FUN-003",
         targetRole: "Product Owner",
+        purpose: "Source gap",
+        stakeholderId: null,
+        sourceReferences: [],
         rationale:
           "Mobile and Web PyME are confirmed, while branch-assisted handoff is disputed across the sources.",
         status: "Deferred",
@@ -1127,6 +1137,10 @@ const baseProject: CanonicalProject = {
     ],
     analyzedAt: "2026-01-15T15:10:00.000Z",
   },
+  stakeholderInputs: [],
+  draftFeedback: [],
+  intakeConsistency: null,
+  intakeArchives: [],
   clarificationQuestions: [],
   clarificationAnswers: [
     {
@@ -1233,6 +1247,7 @@ const baseProject: CanonicalProject = {
     },
   ],
   qualityReport: {
+    sectionScores: [],
     reportId: "quality-demo-001",
     projectId: PROJECT_ID,
     generatedAt: "2026-01-15T15:25:00.000Z",
@@ -1517,9 +1532,21 @@ const baseProject: CanonicalProject = {
   promptVersions: [
     [
       "readiness",
-      "readiness-v3",
-      "prompts/readiness-v3.md",
-      "067c9a7c19fe8716a74e411623244f040ce78c1aa4f851d4c6f2629ae1e7cac3",
+      "clarification-suggestion-v2",
+      "prompts/clarification-suggestion-v2.md",
+      "bfb7f41bac546212af71fd927b12e83e4949392f94f5b1b50e25d1e8dba9daac",
+    ],
+    [
+      "readiness",
+      "intake-consistency-v1",
+      "prompts/intake-consistency-v1.md",
+      "64bb128d0ad3ac29f2310f3f8ef0b80d7ca6c57756fca9d1607a65b506a0634d",
+    ],
+    [
+      "readiness",
+      "readiness-v4",
+      "prompts/readiness-v4.md",
+      "69cbdb20fc8287337650c607a0c2320deaff6d8e84996351b5fa2be1543fe8df",
     ],
     downstreamDeliveryEnabled
       ? [

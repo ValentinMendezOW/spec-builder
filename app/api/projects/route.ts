@@ -70,6 +70,7 @@ export async function POST(request: Request) {
     const project = createDemoProject();
     project.metadata = {
       ...input,
+      scopeNotes: "",
       projectId,
       demoMode,
       createdAt: now,

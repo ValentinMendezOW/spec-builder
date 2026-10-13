@@ -1,10 +1,13 @@
 .git
+.git.cloud-before-review
 .next
 node_modules
 coverage
 artifacts
 playwright-report
 test-results
+output
+.playwright-cli
 tsconfig.tsbuildinfo
 .runtime
 *.log

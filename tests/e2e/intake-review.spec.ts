@@ -1,0 +1,571 @@
+import { expect, test } from "@playwright/test";
+
+import type { CanonicalProject } from "@/lib/schemas";
+import { demoIntakeAnswer } from "@/tests/e2e/demo-intake";
+
+test.beforeEach(async ({ request }) => {
+  expect(
+    (
+      await request.post("/api/projects/demo/actions", {
+        data: { action: "RESET_DEMO", payload: {} },
+      })
+    ).ok(),
+  ).toBeTruthy();
+});
+
+test("voice capture requires transcript review and a separate human send", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    class SpeechRecognition {
+      lang = "en-US";
+      continuous = false;
+      interimResults = false;
+      onresult:
+        | ((event: {
+            results: Array<{ isFinal: boolean; 0: { transcript: string } }>;
+          }) => void)
+        | null = null;
+      onerror = null;
+      onend: (() => void) | null = null;
+      start() {
+        window.setTimeout(() => {
+          this.onresult?.({
+            results: [
+              {
+                isFinal: true,
+                0: {
+                  transcript:
+                    "Reduce onboarding delays across the agreed pilot journey.",
+                },
+              },
+            ],
+          });
+          this.onend?.();
+        }, 0);
+      }
+      stop() {
+        this.onend?.();
+      }
+      abort() {}
+    }
+    Object.defineProperty(window, "SpeechRecognition", {
+      value: SpeechRecognition,
+      configurable: true,
+    });
+  });
+  const actions: Array<{ action: string; payload: Record<string, unknown> }> =
+    [];
+  const project = {
+    metadata: {
+      projectId: "demo",
+      name: "Voice intake",
+      product: "Onboarding",
+      demoMode: true,
+    },
+    sources: [],
+    clarificationQuestions: [
+      {
+        questionId: "problem",
+        question: "Which underlying problem should this request solve?",
+        rationale: "Understand the desired outcome before choosing a feature.",
+        priority: "High",
+        targetRole: "Product Owner",
+        purpose: "Problem challenge",
+        status: "Open",
+      },
+    ],
+    clarificationAnswers: [],
+    workflowRuns: [{ state: "CLARIFICATION_REQUIRED" }],
+    prd: null,
+    qualityReport: null,
+    reviewFindings: [],
+  };
+  await page.route(/\/api\/projects\/demo$/, (route) =>
+    route.fulfill({ json: { data: project } }),
+  );
+  await page.route(/\/api\/projects\/demo\/actions$/, (route) => {
+    actions.push(route.request().postDataJSON());
+    return route.fulfill({
+      json: {
+        data: {
+          ...project,
+          clarificationQuestions: [
+            { ...project.clarificationQuestions[0], status: "Answered" },
+          ],
+          clarificationAnswers: [
+            {
+              answerId: "voice-answer",
+              questionId: "problem",
+              response: actions[0]?.payload.answer,
+              answeredBy: "Business Analyst",
+              disposition: "Answered",
+            },
+          ],
+          workflowRuns: [{ state: "READY_TO_GENERATE" }],
+        },
+      },
+    });
+  });
+  const response = await page.goto("/");
+  expect(response?.headers()["permissions-policy"]).toContain(
+    "microphone=(self)",
+  );
+  await page.getByTestId("nav-readiness").click();
+  const voice = page.locator(".agent-chat__composer .voice-input");
+  await voice.locator("summary").click();
+  await voice.getByRole("button", { name: "Start recording" }).click();
+  const transcript = voice.getByLabel("Review voice transcript");
+  await expect(transcript).toHaveValue(
+    "Reduce onboarding delays across the agreed pilot journey.",
+  );
+  expect(actions).toEqual([]);
+  await expect(page.getByTestId("chat-input")).toHaveValue("");
+  await transcript.fill(
+    "Reduce avoidable onboarding delays while retaining the compliance review.",
+  );
+  await voice.getByRole("button", { name: "Use reviewed transcript" }).click();
+  await expect(page.getByTestId("chat-input")).toHaveValue(
+    "Reduce avoidable onboarding delays while retaining the compliance review.",
+  );
+  expect(actions).toEqual([]);
+  await page.getByTestId("send-chat-answer").click();
+  await expect(page.getByTestId("chat-input")).toHaveCount(0);
+  expect(actions).toEqual([
+    {
+      action: "ANSWER_CLARIFICATION",
+      payload: {
+        questionId: "problem",
+        answer:
+          "Reduce avoidable onboarding delays while retaining the compliance review.",
+        disposition: "Answered",
+        actorId: "business-analyst",
+        actorDisplayName: "Business Analyst",
+      },
+    },
+  ]);
+});
+
+test("stakeholders can record input and open their tailored discovery questions", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByTestId("nav-project-setup").click();
+  await page
+    .locator('[name="projectName"]')
+    .fill(`Stakeholder discovery ${Date.now()}`);
+  await page.getByTestId("save-project-setup").click();
+  await expect(page.getByTestId("sources-screen")).toBeVisible();
+  await page.getByTestId("nav-readiness").click();
+  const checklist = page.getByTestId("stakeholder-checklist");
+  await checklist.locator(".stakeholder-add > summary").click();
+  await checklist
+    .getByLabel("Stakeholder name", { exact: true })
+    .fill("Ana Operations");
+  await checklist
+    .getByRole("combobox", { name: "Stakeholder role", exact: true })
+    .selectOption("Product Owner");
+  await checklist
+    .getByRole("button", { name: "Add stakeholder", exact: true })
+    .click();
+  const entry = checklist
+    .locator(".stakeholder-entry")
+    .filter({ hasText: "Ana Operations" });
+  await entry.locator(":scope > summary").click();
+  await entry.getByLabel("Contribution status").selectOption("Contributed");
+  await entry
+    .getByLabel("Stakeholder input", { exact: true })
+    .fill(
+      "Operations needs an accountable case owner and evidence of a measurable reduction in avoidable onboarding delays.",
+    );
+  await entry.getByRole("button", { name: "Save stakeholder input" }).click();
+  await expect(entry.locator(":scope > summary")).toContainText("Contributed");
+  const projectId = new URL(page.url()).searchParams.get("project");
+  expect(projectId).not.toBeNull();
+  const saved = (
+    await (await page.request.get(`/api/projects/${projectId}`)).json()
+  ).data as CanonicalProject;
+  expect(
+    saved.stakeholderInputs.find(
+      (stakeholder) => stakeholder.name === "Ana Operations",
+    ),
+  ).toMatchObject({
+    inputStatus: "Contributed",
+    targetRole: "Product Owner",
+    response:
+      "Operations needs an accountable case owner and evidence of a measurable reduction in avoidable onboarding delays.",
+  });
+  await page.getByTestId("run-readiness").click();
+  await expect(page.locator(".discovery-question-list")).toContainText(
+    "Problem challenge",
+  );
+  await expect(
+    checklist
+      .locator(".stakeholder-entry")
+      .filter({ hasText: "Ana Operations" }),
+  ).toContainText("Contributed");
+  await page.reload();
+  await page.getByTestId("nav-readiness").click();
+  await expect(page.getByTestId("stakeholder-checklist")).toContainText(
+    "Ana Operations",
+  );
+  await expect(page.getByTestId("stakeholder-checklist")).toContainText(
+    "Contributed",
+  );
+});
+
+test("saved versions show section diffs and dashboard review links target the exact requirement", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  await page.getByTestId("nav-sources").click();
+  await page.getByTestId("load-demo-source-pack").click();
+  await expect(page.getByTestId("load-demo-source-pack")).toContainText(
+    "source pack loaded",
+  );
+  const analyzedResponse = await request.post("/api/projects/demo/actions", {
+    data: { action: "RUN_READINESS", payload: {} },
+  });
+  expect(analyzedResponse.ok()).toBeTruthy();
+  const analyzed = (await analyzedResponse.json()).data as CanonicalProject;
+  for (const question of analyzed.clarificationQuestions.filter(
+    (question) => question.status === "Open" || question.status === "Deferred",
+  )) {
+    expect(
+      (
+        await request.post("/api/projects/demo/actions", {
+          data: {
+            action: "ANSWER_CLARIFICATION",
+            payload: {
+              questionId: question.questionId,
+              answer: demoIntakeAnswer(question),
+              disposition: "Answered",
+              actorId: "test-reviewer",
+              actorDisplayName: "Test reviewer",
+            },
+          },
+        })
+      ).ok(),
+    ).toBeTruthy();
+  }
+  const generatedResponse = await request.post("/api/projects/demo/actions", {
+    data: { action: "GENERATE_PRD", payload: {} },
+  });
+  expect(generatedResponse.ok()).toBeTruthy();
+  expect(
+    ((await generatedResponse.json()).data as CanonicalProject).prd,
+  ).not.toBeNull();
+  const original = (await (await request.get("/api/projects/demo")).json())
+    .data as CanonicalProject;
+  const section = original.prd!.sections[0]!;
+  const updatedContent = `${section.content}\n\nReviewer clarification: the pilot has an accountable operations owner.`;
+  expect(
+    (
+      await request.post("/api/projects/demo/actions", {
+        data: {
+          action: "SAVE_PRD",
+          payload: {
+            sectionId: section.sectionId,
+            content: updatedContent,
+            changeReason: "Clarify pilot accountability",
+          },
+        },
+      })
+    ).ok(),
+  ).toBeTruthy();
+  await page.goto("/");
+  await page.getByTestId("review-requirements").click();
+  const queue = page.getByTestId("dashboard-review-queue");
+  const first = queue.locator(".review-queue-list > li").first();
+  const requirementId = (await first.locator("h3").innerText()).split(
+    " · ",
+  )[0]!;
+  await first
+    .getByRole("button", { name: "Open requirement & sources" })
+    .click();
+  await expect(
+    page.locator(`[id="requirement-${requirementId}"]`),
+  ).toBeFocused();
+  const beforeRequirementEdit = (
+    await (await request.get("/api/projects/demo")).json()
+  ).data as CanonicalProject;
+  const originalRequirement = beforeRequirementEdit.prd!.requirements.find(
+    (requirement) => requirement.requirementId === requirementId,
+  )!;
+  await page.getByTestId(`edit-requirement-${requirementId}`).click();
+  const requirementEditor = page.getByTestId(
+    `requirement-editor-${requirementId}`,
+  );
+  const revisedDescription = `${originalRequirement.requirementStatement} Reviewer confirms the accountable operations owner is recorded with the case.`;
+  await requirementEditor
+    .getByLabel("Requirement description")
+    .fill(revisedDescription);
+  const requirementSaveResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith("/actions") &&
+      response.request().postDataJSON()?.action === "SAVE_PRD",
+  );
+  await requirementEditor
+    .getByRole("button", { name: "Save requirement", exact: true })
+    .click();
+  expect((await requirementSaveResponse).ok()).toBeTruthy();
+  await expect(requirementEditor).toHaveCount(0);
+  await expect(
+    page.locator(`[id="requirement-${requirementId}"]`),
+  ).toContainText(revisedDescription);
+  const afterRequirementEdit = (
+    await (await request.get("/api/projects/demo")).json()
+  ).data as CanonicalProject;
+  expect(afterRequirementEdit.prd!.version).not.toBe(
+    beforeRequirementEdit.prd!.version,
+  );
+  expect(afterRequirementEdit.prd!.status).toBe("Draft");
+  expect(afterRequirementEdit.prd!.approval).toBeNull();
+  expect(afterRequirementEdit.approvals).toEqual(
+    beforeRequirementEdit.approvals,
+  );
+  expect(
+    afterRequirementEdit.prd!.requirements.find(
+      (requirement) => requirement.requirementId === requirementId,
+    ),
+  ).toMatchObject({
+    requirementStatement: revisedDescription,
+    sourceReferences: originalRequirement.sourceReferences,
+    acceptanceCriteria: originalRequirement.acceptanceCriteria,
+  });
+  await page.getByTestId("nav-run-history").click();
+  const history = page.getByTestId("version-history");
+  const sectionEditVersion = afterRequirementEdit.prdVersions.find(
+    (version) => version.changeReason === "Clarify pilot accountability",
+  )!;
+  await page
+    .getByRole("combobox", { name: "Saved version", exact: true })
+    .selectOption(sectionEditVersion.versionId);
+  await expect(history).toContainText("Clarify pilot accountability");
+  const change = history
+    .locator(".version-change")
+    .filter({ hasText: section.title })
+    .first();
+  await change.locator("summary").click();
+  await expect(change).toContainText(section.content);
+  await expect(change).toContainText(
+    "Reviewer clarification: the pilot has an accountable operations owner.",
+  );
+  await history.locator(".version-history__snapshot > summary").click();
+  await expect(history.locator(".version-history__snapshot")).toContainText(
+    updatedContent,
+  );
+  await page.getByTestId("nav-prd-workspace").click();
+  const requirementSection = afterRequirementEdit.prd!.sections.find(
+    (candidate) => candidate.requirementIds.includes(requirementId),
+  )!;
+  await expect(
+    page.locator(`[id="prd-section-${requirementSection.sectionId}"]`),
+  ).toHaveClass(/prd-document-section--changed/);
+});
+
+test("switching questions clears suggestions and voice staging, and edited proposals need a human disposition", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    class SpeechRecognition {
+      lang = "en-US";
+      continuous = false;
+      interimResults = false;
+      onresult:
+        | ((event: {
+            results: Array<{ isFinal: boolean; 0: { transcript: string } }>;
+          }) => void)
+        | null = null;
+      onerror = null;
+      onend: (() => void) | null = null;
+      start() {
+        window.setTimeout(() => {
+          this.onresult?.({
+            results: [
+              {
+                isFinal: true,
+                0: {
+                  transcript: "Unconfirmed voice text for the first question.",
+                },
+              },
+            ],
+          });
+          this.onend?.();
+        }, 0);
+      }
+      stop() {
+        this.onend?.();
+      }
+      abort() {}
+    }
+    Object.defineProperty(window, "SpeechRecognition", {
+      value: SpeechRecognition,
+      configurable: true,
+    });
+  });
+  const actions: Array<{ action: string; payload: Record<string, unknown> }> =
+    [];
+  let project = {
+    metadata: {
+      projectId: "demo",
+      name: "Question isolation",
+      product: "Onboarding",
+      demoMode: true,
+    },
+    sources: [],
+    clarificationQuestions: [
+      {
+        questionId: "question-a",
+        question: "What business outcome should the pilot improve?",
+        rationale: "Confirm the problem before selecting a feature.",
+        priority: "High",
+        targetRole: "Product Owner",
+        purpose: "Problem challenge",
+        status: "Open",
+      },
+      {
+        questionId: "question-b",
+        question: "Which users belong to the agreed release?",
+        rationale: "Confirm the scope with the business owner.",
+        priority: "High",
+        targetRole: "Product Owner",
+        purpose: "Scope",
+        status: "Open",
+      },
+    ],
+    clarificationAnswers: [] as Array<{
+      answerId: string;
+      questionId: string;
+      response: string;
+      answeredBy: string;
+      disposition: string;
+    }>,
+    workflowRuns: [{ state: "CLARIFICATION_REQUIRED" }],
+    prd: null,
+    qualityReport: null,
+    reviewFindings: [],
+  };
+  await page.route(/\/api\/projects\/demo$/, (route) =>
+    route.fulfill({ json: { data: project } }),
+  );
+  await page.route("**/clarifications/suggest", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          suggestion:
+            "Proposed improvement: reduce avoidable repeated document uploads during onboarding.",
+          basis: "Proposed assumption",
+          sourceReferences: [],
+          humanReviewRequired: true,
+        },
+      },
+    }),
+  );
+  await page.route(/\/api\/projects\/demo\/actions$/, (route) => {
+    const action = route.request().postDataJSON() as {
+      action: string;
+      payload: Record<string, unknown>;
+    };
+    actions.push(action);
+    project = {
+      ...project,
+      clarificationQuestions: project.clarificationQuestions.map((question) =>
+        question.questionId === action.payload.questionId
+          ? { ...question, status: "Answered" }
+          : question,
+      ),
+      clarificationAnswers: [
+        ...project.clarificationAnswers,
+        {
+          answerId: `answer-${actions.length}`,
+          questionId: String(action.payload.questionId),
+          response: String(action.payload.answer),
+          answeredBy: "Business Analyst",
+          disposition: String(action.payload.disposition),
+        },
+      ],
+    };
+    return route.fulfill({ json: { data: project } });
+  });
+  await page.goto("/");
+  await page.getByTestId("nav-readiness").click();
+  await page.getByTestId("answer-questions-with-ai").click();
+  await expect(page.getByTestId("chat-input")).toHaveValue(
+    /Proposed improvement/,
+  );
+  await expect(page.getByTestId("send-chat-answer")).toBeDisabled();
+  await page
+    .getByRole("combobox", { name: "Record this response as", exact: true })
+    .selectOption("Continue with assumption");
+  const firstVoice = page.locator(".agent-chat__composer .voice-input");
+  await firstVoice.locator("summary").click();
+  await firstVoice.getByRole("button", { name: "Start recording" }).click();
+  await expect(firstVoice.getByLabel("Review voice transcript")).toHaveValue(
+    "Unconfirmed voice text for the first question.",
+  );
+  await page.locator(".discovery-question-list > summary").click();
+  await page
+    .locator(".discovery-question-list")
+    .getByRole("button", {
+      name: "Which users belong to the agreed release?",
+      exact: true,
+    })
+    .click();
+  await expect(page.locator(".agent-chat__composer")).toHaveAttribute(
+    "data-question-id",
+    "question-b",
+  );
+  await expect(page.getByTestId("chat-input")).toHaveValue("");
+  await expect(
+    page.locator(".agent-chat__composer .ai-draft-note"),
+  ).toHaveCount(0);
+  const secondVoice = page.locator(".agent-chat__composer .voice-input");
+  await secondVoice.locator("summary").click();
+  await expect(secondVoice.getByLabel("Review voice transcript")).toHaveCount(
+    0,
+  );
+  expect(actions).toEqual([]);
+  await page
+    .getByTestId("chat-input")
+    .fill(
+      "The confirmed release serves mobile and Web PyME applicants in the agreed pilot.",
+    );
+  await page.getByTestId("send-chat-answer").click();
+  await expect(page.locator(".agent-chat__composer")).toHaveAttribute(
+    "data-question-id",
+    "question-a",
+  );
+  expect(actions[0]?.payload).toMatchObject({
+    questionId: "question-b",
+    disposition: "Answered",
+    answer:
+      "The confirmed release serves mobile and Web PyME applicants in the agreed pilot.",
+  });
+  await page.getByTestId("answer-questions-with-ai").click();
+  await expect(page.getByTestId("chat-input")).toHaveValue(
+    /Proposed improvement/,
+  );
+  await page
+    .getByRole("combobox", { name: "Record this response as", exact: true })
+    .selectOption("Continue with assumption");
+  await page
+    .getByTestId("chat-input")
+    .fill(
+      "The Product Owner confirmed that repeated document uploads are the problem and approved this measured improvement objective.",
+    );
+  await expect(page.getByTestId("send-chat-answer")).toBeDisabled();
+  await page
+    .getByRole("combobox", { name: "Record this response as", exact: true })
+    .selectOption("Answered");
+  await page.getByTestId("send-chat-answer").click();
+  await expect(page.getByTestId("chat-input")).toHaveCount(0);
+  expect(actions[1]?.payload).toMatchObject({
+    questionId: "question-a",
+    disposition: "Answered",
+    answer:
+      "The Product Owner confirmed that repeated document uploads are the problem and approved this measured improvement objective.",
+  });
+});

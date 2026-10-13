@@ -147,7 +147,7 @@ describe("workflow state policy", () => {
 
     project = runDemoAction(project, "analyze-readiness");
     expect(project.workflowRuns.at(-1)?.state).toBe("CLARIFICATION_REQUIRED");
-    expect(project.clarificationQuestions).toHaveLength(2);
+    expect(project.clarificationQuestions).toHaveLength(10);
     expect(
       project.clarificationQuestions.every(
         (question) => question.projectId === projectId,
@@ -157,6 +157,15 @@ describe("workflow state policy", () => {
     project = runDemoAction(project, "answer-clarification", {
       questionId: "cq-retention",
     });
+    for (const question of project.clarificationQuestions.filter(
+      (question) => question.status === "Open",
+    )) {
+      project = runDemoAction(project, "answer-clarification", {
+        questionId: question.questionId,
+        disposition: "Answered",
+        response: "The accountable contributor confirms this intake decision.",
+      });
+    }
     project = runDemoAction(project, "generate-prd");
     expect(project.workflowRuns.at(-1)?.state).toBe("GENERATED");
     expect(project.prd?.projectId).toBe(projectId);

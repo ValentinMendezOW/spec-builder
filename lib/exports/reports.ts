@@ -13,6 +13,7 @@ export function qualityReportForExport(report: QualityReport) {
     generatedAt: report.generatedAt,
     compositePercent: report.compositePercent,
     approvalAllowed: report.approvalAllowed,
+    sectionScores: report.sectionScores,
     metrics: report.metrics.filter(
       (metric) => !/\b(?:jira|epic|user stor(?:y|ies))\b/i.test(metric.label),
     ),

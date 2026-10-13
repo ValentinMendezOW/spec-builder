@@ -30,6 +30,6 @@ EXPOSE 3000
 VOLUME ["/data"]
 
 HEALTHCHECK --interval=10s --timeout=3s --start-period=45s --retries=10 \
-  CMD wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1
+  CMD wget -qO- "http://127.0.0.1:${PORT:-3000}/api/health" >/dev/null || exit 1
 
 CMD ["sh", "-c", "set -eu; pnpm db:migrate; if [ \"${SEED_DEMO:-false}\" = \"true\" ] && [ ! -f /data/.demo-seeded ]; then pnpm db:seed; touch /data/.demo-seeded; fi; exec pnpm start"]

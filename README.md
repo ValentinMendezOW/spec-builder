@@ -53,13 +53,15 @@ The seed creates the **Alta Digital PyME: Expediente Unico** project. The full d
 
 1. Open the demo project and inspect source authority, safe previews, and stable chunks.
 2. Run readiness analysis; review the retention conflict, ambiguous channel coverage, missing NFRs, and targeted questions.
-3. Answer a clarification or continue with an explicitly inferred assumption.
+3. Confirm the underlying problem and release scope, collect stakeholder contributions, and answer or explicitly disposition the targeted questions. Use voice or an AI answer suggestion as an editable starting point for a separately submitted human response.
 4. Generate the canonical BRD and inspect its requirement-to-source evidence.
 5. Run the Domain Quality Guide review, then apply a targeted AI revision.
 6. Resolve or explicitly record any human-owned decision before the named BA/SME signs off the exact version.
 7. Download the BRD, traceability, quality, metrics, and audit package.
 
 Use [the timed demo script](docs/DEMO_SCRIPT.md) for a client presentation.
+
+The [13 October workshop changes](docs/workshop-feedback.md) add full-draft and section feedback, quality ratings, actionable findings, and BRD version comparisons in Run history. Changed contributor context is checked for consistency before the first draft. Approval and export remain separate human decisions.
 
 ## Environment variables
 
@@ -98,7 +100,7 @@ pnpm lint             # ESLint
 pnpm typecheck        # strict TypeScript check
 pnpm test             # Vitest unit/integration tests
 pnpm test:coverage    # coverage report
-pnpm test:e2e         # Playwright end-to-end/accessibility tests
+pnpm test:e2e         # Playwright production end-to-end/accessibility tests; build first
 pnpm eval             # ten-case deterministic evaluation harness
 pnpm build            # production build
 pnpm verify           # lint, typecheck, tests, eval, and build (not E2E)
