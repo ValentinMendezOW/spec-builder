@@ -24,3 +24,28 @@ SMOKE_ARCHIVE_ROOT=/tmp/spec-smoke-private pnpm exec tsx scripts/smoke-live-work
 ```
 
 The Docker image includes scripts, `tsx`, canonical schemas and all configured prompt/configuration files. `/app` may be read-only to the image's `node` user. For a reviewed script downloaded after deployment, stage it in a private writable directory, verify its SHA-256 against the reviewed Git blob, and use symlinks to the existing `/app/{node_modules,lib,config,fixtures}` directories plus `/app/tsconfig.json`. Execute the staged script with `tsx --tsconfig <staging>/tsconfig.json` while keeping the working directory `/app`; do not replace application files or models. The private archive root can be selected with `SMOKE_ARCHIVE_ROOT`.
+
+## Resume an explicitly reviewed synthetic intake
+
+The ordinary harness intentionally stops when critical blockers remain. Its canned role facts never resolve a typed blocker, even when the associated question has an Answered response. `scripts/resume-synthetic-workflow.ts` is a separate opt-in continuation for a privately reviewed, archived policy-v2 synthetic run. It uses the actual blocker resolution, consistency, authoring and review functions; it never uses drafting overrides or creates a human document approval.
+
+Before running it, privately inspect the archived `synthetic-input.json` and `canonical-output.json`. Use the exported `validateSyntheticResumeInput` helper to parse and hydrate legacy blocker strings, and `buildAuthoredEvidenceCatalogue` to obtain the exact source hash and literal source passages. These helpers perform no model, database or account calls. Keep any inspection output in a mode0600 file inside a mode0700 directory. Each decision must specifically address its blocker and cite the supporting handcrafted policy. A plausible or unrelated literal passage is insufficient. If the policy does not contain the required decision, stop and author a separately reviewed synthetic policy revision for a fresh run; do not force this resume or fabricate support.
+
+The reviewed decision JSON has these exact fields:
+
+- `synthetic: true`, `fixtureVersion: "2.0.0"`, the exact archived `runId`, and the exact catalogue `sourceHash`.
+- `actor: {"actorId":"reviewed-synthetic-test-input","actorDisplayName":"Reviewed synthetic contributor fixture; not document approval"}`.
+- `decisions`: one or more entries containing the exact `blockerId` and current `inputFingerprint`, a human-authored `response` and `evidence` (10–4000 characters each), `confirmed: true`, and at least one canonical `sourceReferences` entry with a literal included-source quotation and exact metadata.
+
+There are no default decisions. The helper rejects user projects, changed policy/source/scope, injected historical answer content, mismatched run/source hashes, unknown or duplicate blocker IDs, stale fingerprints, nonliteral citations, and other actor identities before any provider call. An incomplete decision file leaves unreviewed blockers Open and makes zero calls. The entire file validates before any applied decision is retained in the new private output; the original archived files remain untouched.
+
+```sh
+cd /app
+pnpm exec tsx scripts/resume-synthetic-workflow.ts \
+  --source-archive /data/synthetic-workflow-smokes/REVIEWED_RUN_ID \
+  --decisions /data/private-synthetic-review/reviewed-decisions.json
+```
+
+The source directory must contain the original `synthetic-input.json` and `canonical-output.json`; the path placeholder above must be replaced with the actual reviewed run. Use `--offline` for a mock rehearsal. `SMOKE_RESUME_ARCHIVE_ROOT` optionally selects the new private archive root (default `/data/synthetic-workflow-resumes`). New output lives in a unique resume directory and records the original input hashes, reviewed decision file, source catalogue, exact requests/prompts/schemas, responses, prompt and schema hashes, usage, and final canonical snapshot. Modes remain0700/0600 and standard output contains safe summaries only.
+
+The continuation permits at most **three new workflow calls**: consistency, authoring, and independent review, with the existing SDK's at-most-one schema retry per call (**six HTTP requests maximum**). Normal output budgets are retained. If consistency raises any new question or blocker, it stays Open and the continuation stops before authoring; it never silently answers it. A completed continuation remains an unapproved synthetic draft, with zero application database and external writes and exports denied. Quality findings are reported separately; completion verifies the integration and reviewed synthetic intake, not universal model quality or human sign-off.

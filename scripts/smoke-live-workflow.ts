@@ -279,7 +279,9 @@ function reference(project: CanonicalProject, ordinal = 0) {
     sourceAuthority: source.authority,
   };
 }
-function offlineProvider(project: CanonicalProject): ModelProvider {
+export function syntheticOfflineProvider(
+  project: CanonicalProject,
+): ModelProvider {
   return new MockModelProvider((request) => {
     if (
       request.schemaName === "readiness_analysis" ||
@@ -432,7 +434,7 @@ export async function runSyntheticWorkflowSmoke(options: {
   const underlying =
     options.provider ??
     (options.offline
-      ? offlineProvider(project)
+      ? syntheticOfflineProvider(project)
       : OpenAIModelProvider.fromEnv());
   let calls = 0;
   const metrics: ModelUsage[] = [];
