@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { zodTextFormat } from "openai/helpers/zod";
+import { structuredOutputFormat } from "@/lib/ai/structured-output-format";
 import { syntheticSmokeProject } from "@/scripts/smoke-live-workflow";
 import { createDemoProject } from "@/fixtures/demo-project";
 import {
@@ -212,7 +212,7 @@ describe("editable suggestion evidence handles", () => {
         ...catalogue[0]!,
         handle: `evidence-${String(index + 1).padStart(4, "0")}`,
       }));
-      const schema = zodTextFormat(
+      const schema = structuredOutputFormat(
         ClarificationEvidenceSuggestionSchema.extend({
           referenceHandles: verifiedEvidenceHandleSchema(maximum, 998),
         }),

@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
-import { zodTextFormat } from "openai/helpers/zod";
+import { structuredOutputFormat } from "@/lib/ai/structured-output-format";
 import {
   OpenAIModelProvider,
   LiveModelCallError,
@@ -364,7 +364,10 @@ export async function resumeSyntheticWorkflow(options: {
           ...request,
           maxOutputTokens: Math.min(request.maxOutputTokens ?? budget, budget),
         };
-        const schema = zodTextFormat(request.schema, request.schemaName).schema;
+        const schema = structuredOutputFormat(
+          request.schema,
+          request.schemaName,
+        ).schema;
         await save(`${ordinal}-request.json`, {
           synthetic: true,
           projectId: request.projectId,

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { zodTextFormat } from "openai/helpers/zod";
+import { structuredOutputFormat } from "@/lib/ai/structured-output-format";
 import template from "@/config/templates/brd-standard-v1.json";
 import {
   MockModelProvider,
@@ -318,7 +318,7 @@ export function syntheticOfflineProvider(
         findings: [],
         summary: "Offline fixture validation only; no human approval.",
       };
-    if (request.schemaName !== "prd_document_evidence_v4")
+    if (request.schemaName !== "prd_document_evidence_v5")
       throw new Error("UNEXPECTED_SMOKE_STAGE");
     const requirements = rules.map((rule, index) => ({
       requirementId: `REQ-${rule.prefix}-${String(index + 1).padStart(3, "0")}`,
@@ -458,7 +458,10 @@ export async function runSyntheticWorkflowSmoke(options: {
         ...request,
         maxOutputTokens: Math.min(request.maxOutputTokens ?? budget, budget),
       };
-      const schema = zodTextFormat(request.schema, request.schemaName).schema;
+      const schema = structuredOutputFormat(
+        request.schema,
+        request.schemaName,
+      ).schema;
       await save(`${ordinal}-request.json`, {
         synthetic: true,
         projectId: request.projectId,

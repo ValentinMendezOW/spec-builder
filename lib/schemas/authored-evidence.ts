@@ -49,3 +49,42 @@ export type AuthoredEvidenceDocument = z.infer<
   typeof AuthoredEvidenceDocumentSchema
 >;
 export type AuthoredArtifactKind = z.infer<typeof AuthoredArtifactKindSchema>;
+
+const selection = {
+  referenceHandles: z.array(z.string().min(1).max(32)).max(12),
+};
+/** V5 makes every artifact's evidence selection mandatory at the schema boundary. */
+export const AuthoredEvidenceLeafDocumentSchema = PRDDocumentSchema.omit({
+  changeLog: true,
+  sourceAppendix: true,
+  approval: true,
+})
+  .extend({
+    sections: z
+      .array(
+        PRDSectionSchema.omit({ sourceReferences: true }).extend(selection),
+      )
+      .min(1),
+    objectives: z.array(
+      ObjectiveSchema.omit({ sourceReferences: true }).extend(selection),
+    ),
+    userJourneys: z.array(
+      UserJourneySchema.omit({ sourceReferences: true }).extend(selection),
+    ),
+    requirements: z
+      .array(
+        RequirementSchema.omit({ sourceReferences: true }).extend(selection),
+      )
+      .min(8)
+      .max(12),
+    dependencies: z.array(
+      DependencySchema.omit({ sourceReferences: true }).extend(selection),
+    ),
+    decisions: z.array(
+      DecisionSchema.omit({ sourceReferences: true }).extend(selection),
+    ),
+  })
+  .strict();
+export type AuthoredEvidenceLeafDocument = z.infer<
+  typeof AuthoredEvidenceLeafDocumentSchema
+>;

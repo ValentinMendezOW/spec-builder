@@ -243,9 +243,9 @@ describe("live workflow orchestration", () => {
     project = await runLiveModelAction(project, "generate-prd", provider);
     expect(project.prd?.status).toBe("Draft");
     expect(project.prd?.approval).toBeNull();
-    expect(project.prd?.promptVersion).toBe("brd-authoring-evidence-v4");
+    expect(project.prd?.promptVersion).toBe("brd-authoring-evidence-v5");
     expect(project.modelUsage.at(-1)?.promptVersion).toBe(
-      "brd-authoring-evidence-v4",
+      "brd-authoring-evidence-v5",
     );
     expect(
       project.prd?.requirements.every(
@@ -392,9 +392,7 @@ describe("live workflow orchestration", () => {
       const wire = authoredFixtureWire(createDemoProject().prd!, catalogue);
       const malicious = structuredClone(wire);
       if (kind === "unknown handle")
-        malicious.evidenceBindings[0]!.referenceHandles = [
-          "ev-fabricated-source",
-        ];
+        malicious.sections[0]!.referenceHandles = ["ev-fabricated-source"];
       else
         Object.assign(malicious.requirements[0]!, {
           sourceReferences: [{ shortEvidenceSnippet: "Invented evidence." }],

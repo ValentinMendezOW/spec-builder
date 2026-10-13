@@ -4,14 +4,14 @@ import { downstreamDeliveryEnabled } from "@/lib/product-scope";
 export const PROMPT_FILES: Record<ModelWorkflowStep, string> = {
   readiness: "prompts/readiness-v4.md",
   authoring: downstreamDeliveryEnabled
-    ? "prompts/prd-authoring-evidence-v2.md"
-    : "prompts/brd-authoring-evidence-v4.md",
+    ? "prompts/prd-authoring-evidence-v3.md"
+    : "prompts/brd-authoring-evidence-v5.md",
   review: downstreamDeliveryEnabled
     ? "prompts/independent-review-v1.md"
     : "prompts/brd-independent-review-v3.md",
   revision: downstreamDeliveryEnabled
-    ? "prompts/targeted-revision-evidence-v2.md"
-    : "prompts/brd-targeted-revision-evidence-v2.md",
+    ? "prompts/targeted-revision-evidence-v3.md"
+    : "prompts/brd-targeted-revision-evidence-v3.md",
   jira: "prompts/jira-backlog-v1.md",
 };
 

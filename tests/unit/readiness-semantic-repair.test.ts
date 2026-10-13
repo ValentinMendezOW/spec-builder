@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { zodTextFormat } from "openai/helpers/zod";
+import { structuredOutputFormat } from "@/lib/ai/structured-output-format";
 import {
   createDemoProject,
   createDemoStarterProject,
@@ -84,7 +84,7 @@ describe("one bounded readiness evidence-handle repair", () => {
           unknownStakeholders: 1,
         });
         const schema = JSON.stringify(
-          zodTextFormat(request.schema, request.schemaName).schema,
+          structuredOutputFormat(request.schema, request.schemaName).schema,
         );
         expect(schema).toContain("evidence-");
         expect(schema).not.toContain("documentId");

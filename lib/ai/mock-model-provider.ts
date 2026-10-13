@@ -88,7 +88,7 @@ export class MockModelProvider implements ModelProvider {
       // Existing canonical demo fixtures simulate choosing known evidence IDs.
       // The live provider never performs this fixture-only conversion.
       if (
-        ["prd_document_evidence_v4", "targeted_revision_evidence_v2"].includes(
+        ["prd_document_evidence_v5", "targeted_revision_evidence_v3"].includes(
           request.schemaName,
         )
       ) {
@@ -96,14 +96,40 @@ export class MockModelProvider implements ModelProvider {
           evidenceCatalogue: AuthoredEvidenceCatalogue;
         };
         const value = raw as Record<string, unknown>;
-        if (request.workflowStep === "authoring" && !value.evidenceBindings) {
+        const canonicalFixture = (document: Record<string, unknown>) =>
+          !Object.prototype.hasOwnProperty.call(document, "evidenceBindings") &&
+          Array.isArray(document.sections) &&
+          document.sections.some(
+            (section) =>
+              section &&
+              typeof section === "object" &&
+              "sourceReferences" in section,
+          ) &&
+          ![
+            "sections",
+            "objectives",
+            "userJourneys",
+            "requirements",
+            "dependencies",
+            "decisions",
+          ].some(
+            (kind) =>
+              Array.isArray(document[kind]) &&
+              document[kind].some(
+                (artifact: unknown) =>
+                  artifact &&
+                  typeof artifact === "object" &&
+                  "referenceHandles" in artifact,
+              ),
+          );
+        if (request.workflowStep === "authoring" && canonicalFixture(value)) {
           raw = authoredFixtureWire(
             PRDDocumentSchema.parse({ ...value, changeLog: [] }),
             evidenceCatalogue,
           );
         } else if (request.workflowStep === "revision") {
           const revised = value.revisedPrd as Record<string, unknown>;
-          if (!revised.evidenceBindings)
+          if (canonicalFixture(revised))
             raw = {
               ...value,
               revisedPrd: authoredFixtureWire(

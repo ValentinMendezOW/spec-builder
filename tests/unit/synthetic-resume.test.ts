@@ -9,7 +9,11 @@ import {
 } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type OpenAI from "openai";
+import { OpenAIModelProvider } from "@/lib/ai/openai-model-provider";
+import type { ModelProvider, ModelRequest } from "@/lib/ai/provider";
+import { evidenceHash } from "@/lib/ai/authored-evidence";
 import { createDemoProject } from "@/fixtures/demo-project";
 import { MockModelProvider } from "@/lib/ai";
 import { buildAuthoredEvidenceCatalogue } from "@/lib/ai/authored-evidence";
@@ -25,6 +29,7 @@ import {
   SYNTHETIC_POLICY_VERSION,
   syntheticQuestionAnswer,
   syntheticSmokeProject,
+  syntheticOfflineProvider,
 } from "@/scripts/smoke-live-workflow";
 
 async function archived() {
@@ -113,6 +118,102 @@ async function archived() {
 }
 
 describe("opt-in reviewed synthetic workflow resume", () => {
+  it("archives exactly the interned SDK schema used by actual provider transport with mandatory V5 leaves and no new calls", async () => {
+    const context = await archived();
+    try {
+      const offline = syntheticOfflineProvider(context.hydrated);
+      let activeRequest: ModelRequest<unknown>;
+      const create = vi.fn(async () => {
+        const result = await offline.generate(activeRequest);
+        if (!result.ok) throw new Error("OFFLINE_FIXTURE_FAILED");
+        const text = JSON.stringify(result.data);
+        return {
+          id: "synthetic-sdk-archive-response",
+          status: "completed",
+          output_text: text,
+          output: [
+            {
+              type: "message",
+              role: "assistant",
+              content: [{ type: "output_text", text, annotations: [] }],
+            },
+          ],
+          usage: { input_tokens: 50, output_tokens: 20, total_tokens: 70 },
+        };
+      });
+      const sdk = new OpenAIModelProvider({
+        model: "synthetic-archive-provider",
+        client: { responses: { create } } as unknown as OpenAI,
+      });
+      const replay: ModelProvider = {
+        name: "Offline SDK transport archive proof",
+        generate<T>(request: ModelRequest<T>) {
+          activeRequest = request;
+          return sdk.generate(request);
+        },
+      };
+      const summary = await resumeSyntheticWorkflow({
+        ...context.options,
+        provider: replay,
+      });
+      expect(summary).toMatchObject({
+        status: "completed",
+        calls: 3,
+        maximumCalls: 3,
+        approvals: 0,
+        exportAllowed: false,
+        databaseWrites: 0,
+        externalWrites: 0,
+      });
+      expect(create).toHaveBeenCalledTimes(3);
+      for (const [index, call] of create.mock.calls.entries()) {
+        const parameters = (
+          call as unknown as [
+            { text: { format: { schema: Record<string, unknown> } } },
+          ]
+        )[0];
+        const archivedRequest = JSON.parse(
+          await readFile(
+            path.join(
+              context.options.archiveRoot,
+              summary.resumeId,
+              `${index + 1}-request.json`,
+            ),
+            "utf8",
+          ),
+        );
+        expect(archivedRequest.outputSchema).toEqual(
+          parameters.text.format.schema,
+        );
+        expect(archivedRequest.hashes.outputSchema).toBe(
+          evidenceHash(parameters.text.format.schema),
+        );
+        if (index === 1) {
+          expect(archivedRequest.schemaName).toBe("prd_document_evidence_v5");
+          expect(archivedRequest.promptVersion).toBe(
+            "brd-authoring-evidence-v5",
+          );
+          expect(archivedRequest.outputSchema.properties).not.toHaveProperty(
+            "evidenceBindings",
+          );
+          for (const kind of [
+            "sections",
+            "objectives",
+            "userJourneys",
+            "requirements",
+            "dependencies",
+            "decisions",
+          ])
+            expect(
+              archivedRequest.outputSchema.properties[kind].items.required,
+            ).toContain("referenceHandles");
+        }
+      }
+    } finally {
+      await rm(context.root, { recursive: true, force: true });
+    }
+  });
+
   it("hydrates legacy blockers and completes actual resolution, consistency, authoring and review offline without changing the source archive or document authority", async () => {
     const context = await archived();
     try {

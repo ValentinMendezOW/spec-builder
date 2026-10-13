@@ -364,7 +364,7 @@ function recordEvidenceTransformation(
     modelCallId: usage.callId,
     correlationId: `${usage.callId}-evidence`,
     metadata: {
-      transformationVersion: "authored-evidence-v1",
+      transformationVersion: "authored-evidence-leaves-v2",
       sourceHash: catalogue.sourceHash,
       catalogueHash: evidenceHash(catalogue),
       wireOutputHash: evidenceHash(wireOutput),
@@ -1049,13 +1049,13 @@ export async function runLiveModelAction(
       project,
       provider,
       "authoring",
-      "prd_document_evidence_v4",
+      "prd_document_evidence_v5",
       authoredEvidenceSchema(evidenceCatalogue),
       undefined,
       {
         promptPath: downstreamDeliveryEnabled
-          ? "prompts/prd-authoring-evidence-v2.md"
-          : "prompts/brd-authoring-evidence-v4.md",
+          ? "prompts/prd-authoring-evidence-v3.md"
+          : "prompts/brd-authoring-evidence-v5.md",
         input: await authoredInput(project, "authoring", evidenceCatalogue),
       },
     );
@@ -1267,13 +1267,13 @@ export async function runLiveModelAction(
     project,
     provider,
     "revision",
-    "targeted_revision_evidence_v2",
+    "targeted_revision_evidence_v3",
     revisionSchema,
     findings,
     {
       promptPath: downstreamDeliveryEnabled
-        ? "prompts/targeted-revision-evidence-v2.md"
-        : "prompts/brd-targeted-revision-evidence-v2.md",
+        ? "prompts/targeted-revision-evidence-v3.md"
+        : "prompts/brd-targeted-revision-evidence-v3.md",
       input: await authoredInput(
         project,
         "revision",

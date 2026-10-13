@@ -1,11 +1,9 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { zodTextFormat } from "openai/helpers/zod";
 import {
   AuthoredArtifactKindSchema,
-  AuthoredEvidenceBindingSchema,
-  AuthoredEvidenceDocumentSchema,
-  type AuthoredEvidenceDocument,
+  AuthoredEvidenceLeafDocumentSchema,
+  type AuthoredEvidenceLeafDocument,
 } from "@/lib/schemas/authored-evidence";
 import {
   PRDDocumentSchema,
@@ -14,6 +12,7 @@ import {
   type SourceReference,
 } from "@/lib/schemas/canonical";
 import { isExactReadinessReference } from "@/lib/ai/readiness-semantics";
+import { structuredOutputFormat } from "@/lib/ai/structured-output-format";
 
 export type AuthoredEvidenceCatalogue = {
   projectId: string;
@@ -86,31 +85,6 @@ export function buildAuthoredEvidenceCatalogue(
   };
 }
 
-function enumValueCount(value: unknown): number {
-  if (Array.isArray(value))
-    return value.reduce((total, entry) => total + enumValueCount(entry), 0);
-  if (!value || typeof value !== "object") return 0;
-  return Object.entries(value).reduce(
-    (total, [key, entry]) =>
-      total +
-      (key === "enum" && Array.isArray(entry)
-        ? entry.length
-        : enumValueCount(entry)),
-    0,
-  );
-}
-
-function hasOversizedEnumStrings(value: unknown): boolean {
-  if (Array.isArray(value)) return value.some(hasOversizedEnumStrings);
-  if (!value || typeof value !== "object") return false;
-  return Object.entries(value).some(([key, entry]) =>
-    key === "enum" && Array.isArray(entry)
-      ? entry.length > 250 &&
-        entry.reduce((total, item) => total + String(item).length, 0) > 15_000
-      : hasOversizedEnumStrings(entry),
-  );
-}
-
 export function authoredEvidenceSchema(catalogue: AuthoredEvidenceCatalogue) {
   const handles = catalogue.choices.map((choice) => choice.handle);
   if (new Set(handles).size !== handles.length)
@@ -118,10 +92,42 @@ export function authoredEvidenceSchema(catalogue: AuthoredEvidenceCatalogue) {
   const referenceHandles = handles.length
     ? z.array(z.enum(handles as [string, ...string[]])).max(12)
     : z.array(z.string().min(1).max(32)).max(0);
-  const schema = AuthoredEvidenceDocumentSchema.extend({
-    evidenceBindings: z
-      .array(AuthoredEvidenceBindingSchema.extend({ referenceHandles }))
-      .max(300),
+  const schema = AuthoredEvidenceLeafDocumentSchema.extend({
+    sections: z
+      .array(
+        AuthoredEvidenceLeafDocumentSchema.shape.sections.element.extend({
+          referenceHandles,
+        }),
+      )
+      .min(1),
+    objectives: z.array(
+      AuthoredEvidenceLeafDocumentSchema.shape.objectives.element.extend({
+        referenceHandles,
+      }),
+    ),
+    userJourneys: z.array(
+      AuthoredEvidenceLeafDocumentSchema.shape.userJourneys.element.extend({
+        referenceHandles,
+      }),
+    ),
+    requirements: z
+      .array(
+        AuthoredEvidenceLeafDocumentSchema.shape.requirements.element.extend({
+          referenceHandles,
+        }),
+      )
+      .min(8)
+      .max(12),
+    dependencies: z.array(
+      AuthoredEvidenceLeafDocumentSchema.shape.dependencies.element.extend({
+        referenceHandles,
+      }),
+    ),
+    decisions: z.array(
+      AuthoredEvidenceLeafDocumentSchema.shape.decisions.element.extend({
+        referenceHandles,
+      }),
+    ),
   });
   assertAuthoredEnumBudget(schema);
   return schema;
@@ -129,19 +135,12 @@ export function authoredEvidenceSchema(catalogue: AuthoredEvidenceCatalogue) {
 
 /** Count the actual provider JSON schema, including all non-evidence enums. */
 export function assertAuthoredEnumBudget(schema: z.ZodType): void {
-  const providerSchema = zodTextFormat(schema, "authored_evidence").schema;
-  if (
-    enumValueCount(providerSchema) > 1_000 ||
-    hasOversizedEnumStrings(providerSchema)
-  )
-    throw new AuthoredEvidenceScopeError(
-      "The selected evidence exceeds the structured authoring schema limit. Reduce the selected source scope.",
-    );
+  structuredOutputFormat(schema, "authored_evidence");
 }
 
 export function expandAuthoredEvidence(
   project: CanonicalProject,
-  wire: AuthoredEvidenceDocument,
+  wire: AuthoredEvidenceLeafDocument,
   catalogue: AuthoredEvidenceCatalogue,
 ) {
   if (
@@ -154,29 +153,20 @@ export function expandAuthoredEvidence(
       "Authoring evidence no longer matches the selected source snapshot.",
     );
   const parsed = authoredEvidenceSchema(catalogue).parse(wire);
-  const { evidenceBindings, ...document } = structuredClone(parsed);
+  if (
+    AuthoredArtifactKindSchema.options.reduce(
+      (total, kind) => total + parsed[kind].length,
+      0,
+    ) > 300
+  )
+    throw new Error(
+      "The authored artifact count exceeds the bounded evidence scope.",
+    );
+  const document = structuredClone(parsed);
   const referencesByHandle = new Map(
     catalogue.choices.map((choice) => [choice.handle, choice.reference]),
   );
-  const bound = new Map<string, SourceReference[]>();
-  for (const binding of evidenceBindings) {
-    const key = `${binding.artifactKind}:${binding.artifactIndex}`;
-    if (
-      !document[binding.artifactKind][binding.artifactIndex] ||
-      bound.has(key) ||
-      new Set(binding.referenceHandles).size !== binding.referenceHandles.length
-    )
-      throw new Error(
-        "Authoring evidence bindings must be complete and unique.",
-      );
-    const references = binding.referenceHandles.map((handle) => {
-      const reference = referencesByHandle.get(handle);
-      if (!reference || !isExactReadinessReference(project, reference))
-        throw new Error("Authoring selected invalid or stale source evidence.");
-      return structuredClone(reference);
-    });
-    bound.set(key, references);
-  }
+  const usedReferences: SourceReference[] = [];
   const groups = Object.fromEntries(
     AuthoredArtifactKindSchema.options.map((kind) => {
       const artifacts = document[kind];
@@ -190,12 +180,18 @@ export function expandAuthoredEvidence(
         );
       return [
         kind,
-        artifacts.map((artifact, index) => {
-          const references = bound.get(`${kind}:${index}`);
-          if (!references)
-            throw new Error(
-              "Every authored artifact requires an explicit evidence binding.",
-            );
+        artifacts.map(({ referenceHandles, ...artifact }) => {
+          if (new Set(referenceHandles).size !== referenceHandles.length)
+            throw new Error("Authoring evidence selections must be unique.");
+          const references = referenceHandles.map((handle) => {
+            const reference = referencesByHandle.get(handle);
+            if (!reference || !isExactReadinessReference(project, reference))
+              throw new Error(
+                "Authoring selected invalid or stale source evidence.",
+              );
+            return structuredClone(reference);
+          });
+          usedReferences.push(...references);
           return {
             ...artifact,
             sourceReferences: references,
@@ -216,9 +212,7 @@ export function expandAuthoredEvidence(
     ...document,
     ...groups,
     sourceAppendix: [
-      ...new Set(
-        [...bound.values()].flat().map((reference) => reference.documentId),
-      ),
+      ...new Set(usedReferences.map((reference) => reference.documentId)),
     ],
     approval: null,
   });
@@ -228,7 +222,7 @@ export function expandAuthoredEvidence(
 export function authoredFixtureWire(
   document: z.infer<typeof PRDDocumentSchema>,
   catalogue: AuthoredEvidenceCatalogue,
-): AuthoredEvidenceDocument {
+): AuthoredEvidenceLeafDocument {
   const {
     changeLog: _log,
     sourceAppendix: _appendix,
@@ -238,11 +232,10 @@ export function authoredFixtureWire(
   void _log;
   void _appendix;
   void _approval;
-  const evidenceBindings: AuthoredEvidenceDocument["evidenceBindings"] = [];
   const groups = Object.fromEntries(
     AuthoredArtifactKindSchema.options.map((kind) => [
       kind,
-      draft[kind].map((artifact, artifactIndex) => {
+      draft[kind].map((artifact) => {
         const { sourceReferences, ...content } = artifact;
         const referenceHandles = sourceReferences.map((reference) => {
           const matchingChoices = catalogue.choices.filter(
@@ -267,18 +260,12 @@ export function authoredFixtureWire(
             );
           return choice.handle;
         });
-        evidenceBindings.push({
-          artifactKind: kind,
-          artifactIndex,
-          referenceHandles: [...new Set(referenceHandles)],
-        });
-        return content;
+        return { ...content, referenceHandles: [...new Set(referenceHandles)] };
       }),
     ]),
   );
-  return AuthoredEvidenceDocumentSchema.parse({
+  return AuthoredEvidenceLeafDocumentSchema.parse({
     ...draft,
     ...groups,
-    evidenceBindings,
   });
 }

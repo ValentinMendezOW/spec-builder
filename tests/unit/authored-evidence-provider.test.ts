@@ -64,11 +64,14 @@ describe("authored evidence through the real SDK parser", () => {
     expect(parameters.text.format).toMatchObject({
       type: "json_schema",
       strict: true,
-      name: "prd_document_evidence_v4",
+      name: "prd_document_evidence_v5",
     });
-    expect(parameters.text.format.schema.properties).toHaveProperty(
+    expect(parameters.text.format.schema.properties).not.toHaveProperty(
       "evidenceBindings",
     );
+    expect(
+      parameters.text.format.schema.properties.sections.items.required,
+    ).toContain("referenceHandles");
     expect(parameters.text.format.schema.properties).not.toHaveProperty(
       "approval",
     );
@@ -105,7 +108,7 @@ describe("authored evidence through the real SDK parser", () => {
 
   it("retains billed usage when unknown evidence is rejected and never applies the draft", async () => {
     const { project, wire } = readyFixture();
-    wire.evidenceBindings[0]!.referenceHandles = ["ev-fabricated"];
+    wire.sections[0]!.referenceHandles = ["ev-fabricated"];
     const create = vi.fn().mockResolvedValue(completed(wire));
     await expect(
       runLiveModelAction(project, "generate-prd", provider(create)),

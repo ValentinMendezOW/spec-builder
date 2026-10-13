@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { zodTextFormat } from "openai/helpers/zod";
+import { structuredOutputFormat } from "@/lib/ai/structured-output-format";
 import { createDemoProject } from "@/fixtures/demo-project";
 import {
   authoredEvidenceSchema,
@@ -51,8 +51,15 @@ describe("source-bound authored evidence", () => {
         ...new Set(
           catalogue.choices
             .filter((choice) =>
-              wire.evidenceBindings.some((row) =>
-                row.referenceHandles.includes(choice.handle),
+              [
+                ...wire.sections,
+                ...wire.objectives,
+                ...wire.userJourneys,
+                ...wire.requirements,
+                ...wire.dependencies,
+                ...wire.decisions,
+              ].some((artifact) =>
+                artifact.referenceHandles.includes(choice.handle),
               ),
             )
             .map((choice) => choice.reference.documentId),
@@ -64,10 +71,10 @@ describe("source-bound authored evidence", () => {
   it("rejects unknown handles, repeated selections and invented citation fields", () => {
     const { project, catalogue, wire } = fixture();
     const unknown = structuredClone(wire);
-    unknown.evidenceBindings[0]!.referenceHandles = ["ev-invented"];
+    unknown.sections[0]!.referenceHandles = ["ev-invented"];
     expect(() => expandAuthoredEvidence(project, unknown, catalogue)).toThrow();
     const repeated = structuredClone(wire);
-    repeated.evidenceBindings[0]!.referenceHandles = [
+    repeated.sections[0]!.referenceHandles = [
       catalogue.choices[0]!.handle,
       catalogue.choices[0]!.handle,
     ];
@@ -91,9 +98,7 @@ describe("source-bound authored evidence", () => {
 
   it("exposes a requirement without selected evidence as unresolved even if the model calls it confident", () => {
     const { project, catalogue, wire } = fixture();
-    wire.evidenceBindings.find(
-      (row) => row.artifactKind === "requirements" && row.artifactIndex === 0,
-    )!.referenceHandles = [];
+    wire.requirements[0]!.referenceHandles = [];
     wire.requirements[0]!.inference = false;
     wire.requirements[0]!.status = "Confirmed";
     wire.requirements[0]!.confidenceLabel = "High";
@@ -107,45 +112,37 @@ describe("source-bound authored evidence", () => {
     });
   });
 
-  it("rejects missing, duplicate, out-of-range binding rows and duplicate artifact IDs", () => {
+  it("requires every artifact's own evidence selection and rejects sparse legacy tables and duplicate artifact IDs", () => {
     const { project, catalogue, wire } = fixture();
-    expect(() =>
-      expandAuthoredEvidence(
-        project,
-        { ...wire, evidenceBindings: wire.evidenceBindings.slice(1) },
-        catalogue,
-      ),
-    ).toThrow("Every authored artifact");
-    expect(() =>
-      expandAuthoredEvidence(
-        project,
-        {
+    for (const kind of [
+      "sections",
+      "objectives",
+      "userJourneys",
+      "requirements",
+      "dependencies",
+      "decisions",
+    ] as const) {
+      if (!wire[kind].length) continue;
+      const missing = structuredClone(wire);
+      delete (missing[kind][0] as Record<string, unknown>).referenceHandles;
+      expect(authoredEvidenceSchema(catalogue).safeParse(missing).success).toBe(
+        false,
+      );
+      expect(() =>
+        expandAuthoredEvidence(project, missing, catalogue),
+      ).toThrow();
+    }
+    for (const legacyRows of [
+      [],
+      [{ artifactKind: "sections", artifactIndex: 0, referenceHandles: [] }],
+      [{ artifactKind: "sections", artifactIndex: 999, referenceHandles: [] }],
+    ])
+      expect(
+        authoredEvidenceSchema(catalogue).safeParse({
           ...wire,
-          evidenceBindings: [
-            ...wire.evidenceBindings,
-            wire.evidenceBindings[0]!,
-          ],
-        },
-        catalogue,
-      ),
-    ).toThrow("unique");
-    expect(() =>
-      expandAuthoredEvidence(
-        project,
-        {
-          ...wire,
-          evidenceBindings: [
-            ...wire.evidenceBindings,
-            {
-              artifactKind: "sections",
-              artifactIndex: 999,
-              referenceHandles: [],
-            },
-          ],
-        },
-        catalogue,
-      ),
-    ).toThrow("unique");
+          evidenceBindings: legacyRows,
+        }).success,
+      ).toBe(false);
     const duplicateId = structuredClone(wire);
     duplicateId.requirements[1]!.requirementId =
       duplicateId.requirements[0]!.requirementId;
@@ -179,6 +176,47 @@ describe("source-bound authored evidence", () => {
     );
   });
 
+  it("preserves the total 300-artifact bound and validates every leaf's private fields and unique ID", () => {
+    const { project, catalogue, wire } = fixture();
+    for (const kind of [
+      "sections",
+      "objectives",
+      "userJourneys",
+      "requirements",
+      "dependencies",
+      "decisions",
+    ] as const) {
+      if (!wire[kind].length) continue;
+      const free = structuredClone(wire);
+      Object.assign(free[kind][0]!, {
+        sourceReferences: [catalogue.choices[0]!.reference],
+      });
+      expect(authoredEvidenceSchema(catalogue).safeParse(free).success).toBe(
+        false,
+      );
+      const duplicate = structuredClone(wire);
+      if (duplicate[kind].length > 1) {
+        const idKey = Object.keys(duplicate[kind][0]!).find((key) =>
+          key.endsWith("Id"),
+        )!;
+        Object.assign(duplicate[kind][1]!, {
+          [idKey]: (duplicate[kind][0] as Record<string, unknown>)[idKey],
+        });
+        expect(() =>
+          expandAuthoredEvidence(project, duplicate, catalogue),
+        ).toThrow("IDs");
+      }
+    }
+    const oversized = structuredClone(wire);
+    oversized.sections = Array.from({ length: 301 }, (_, index) => ({
+      ...wire.sections[0]!,
+      sectionId: `section-boundary-${index}`,
+    }));
+    expect(() => expandAuthoredEvidence(project, oversized, catalogue)).toThrow(
+      "bounded evidence scope",
+    );
+  });
+
   it("retains the end of long chunks and fails excess scope without truncating choices", () => {
     const { project } = fixture();
     project.prd = null;
@@ -204,7 +242,7 @@ describe("source-bound authored evidence", () => {
 
   it("accounts for all enums in the actual provider schema, with one evidence enum", () => {
     const { catalogue } = fixture();
-    const schema = zodTextFormat(
+    const schema = structuredOutputFormat(
       authoredEvidenceSchema(catalogue),
       "synthetic_document",
     ).schema;
@@ -242,23 +280,36 @@ describe("source-bound authored evidence", () => {
     project.sources = [project.sources[0]!];
     const source = project.sources[0]!;
     source.chunks = Array.from({ length: 1_000 }, (_, index) => ({
-      ...source.chunks[0]!, chunkId: `boundary-chunk-${index}`, ordinal: index,
+      ...source.chunks[0]!,
+      chunkId: `boundary-chunk-${index}`,
+      ordinal: index,
       text: `Exact authoritative source passage ${index}.`,
     }));
-    for (const kind of ["sections", "objectives", "userJourneys", "requirements", "dependencies", "decisions"] as const)
+    for (const kind of [
+      "sections",
+      "objectives",
+      "userJourneys",
+      "requirements",
+      "dependencies",
+      "decisions",
+    ] as const)
       for (const artifact of project.prd![kind]) artifact.sourceReferences = [];
     const chunk = source.chunks[0]!;
-    project.prd!.requirements[0]!.sourceReferences = [{
-      sourceAuthority: source.authority,
-      shortEvidenceSnippet: chunk.text,
-      sectionHeading: chunk.sectionHeading,
-      pageNumber: chunk.pageNumber,
-      chunkId: chunk.chunkId,
-      documentId: source.documentId,
-    }];
+    project.prd!.requirements[0]!.sourceReferences = [
+      {
+        sourceAuthority: source.authority,
+        shortEvidenceSnippet: chunk.text,
+        sectionHeading: chunk.sectionHeading,
+        pageNumber: chunk.pageNumber,
+        chunkId: chunk.chunkId,
+        documentId: source.documentId,
+      },
+    ];
     const catalogue = buildAuthoredEvidenceCatalogue(project);
     expect(catalogue.choices).toHaveLength(1_000);
-    expect(new Set(catalogue.choices.map((choice) => choice.handle)).size).toBe(1_000);
+    expect(new Set(catalogue.choices.map((choice) => choice.handle)).size).toBe(
+      1_000,
+    );
   });
 
   it("rejects an oversized source scope before a model call or prompt mutation", async () => {

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import OpenAI from "openai";
-import { zodTextFormat } from "openai/helpers/zod";
+import { structuredOutputFormat } from "@/lib/ai/structured-output-format";
 import { parseResponse } from "openai/lib/ResponsesParser";
 import { ZodError } from "zod";
 import { UNTRUSTED_SOURCE_POLICY } from "@/lib/security";
@@ -99,6 +99,7 @@ export class OpenAIModelProvider implements ModelProvider {
       );
     }
 
+    const format = structuredOutputFormat(request.schema, request.schemaName);
     const client =
       this.#providedClient ??
       new OpenAI({
@@ -119,7 +120,7 @@ export class OpenAIModelProvider implements ModelProvider {
           model,
           instructions: `${request.systemPrompt}\n\n${UNTRUSTED_SOURCE_POLICY}${retryCount ? "\nThe previous response was malformed. Return only data satisfying the schema." : ""}`,
           input: request.input,
-          text: { format: zodTextFormat(request.schema, request.schemaName) },
+          text: { format },
           max_output_tokens: request.maxOutputTokens,
           store: false,
           metadata: {
