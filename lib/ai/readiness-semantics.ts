@@ -1,19 +1,38 @@
 import { z } from "zod";
+import { createHash } from "node:crypto";
 import {
+  ReadinessAnalysisSchema,
   SourceReferenceSchema,
   type CanonicalProject,
   type ReadinessAnalysis,
   type SourceReference,
 } from "@/lib/schemas";
 import {
-  ReadinessMetadataCorrectionSchema,
-  ReadinessSemanticRepairSchema,
-  type ReadinessSemanticRepair,
-} from "@/lib/schemas/readiness-repair";
+  ReadinessEvidenceCorrectionSchema,
+  ReadinessEvidenceRepairSchema,
+  type ReadinessEvidenceRepair,
+} from "@/lib/schemas/readiness-evidence-repair";
 import { validateSourceReference } from "@/lib/validation/deterministic-validator";
 
 export const READINESS_REPAIR_PROMPT =
-  "prompts/readiness-semantic-repair-v1.md";
+  "prompts/readiness-semantic-repair-v2.md";
+
+export const MAX_READINESS_EVIDENCE_CHOICES = 1_000;
+export type ReadinessEvidenceChoice = {
+  handle: string;
+  reference: SourceReference;
+};
+
+function referenceKey(reference: SourceReference): string {
+  return JSON.stringify([
+    reference.documentId,
+    reference.chunkId,
+    reference.pageNumber,
+    reference.sectionHeading,
+    reference.shortEvidenceSnippet,
+    reference.sourceAuthority,
+  ]);
+}
 
 /** Readiness metadata repair requires literal quotations and exact source metadata. */
 export function isExactReadinessReference(
@@ -97,31 +116,92 @@ export function exactReadinessReferenceCatalogue(
     .filter((reference) => isExactReadinessReference(project, reference));
 }
 
-export function readinessRepairSchema(project: CanonicalProject) {
-  const references = exactReadinessReferenceCatalogue(project);
-  const documentIds = [
-    ...new Set(references.map((reference) => reference.documentId)),
-  ];
-  const chunkIds = [
-    ...new Set(references.map((reference) => reference.chunkId)),
-  ];
-  const stakeholderIds = project.stakeholderInputs.map(
-    (entry) => entry.stakeholderId,
-  );
-  const referenceSchema = references.length
-    ? SourceReferenceSchema.extend({
-        documentId: z.enum(documentIds as [string, ...string[]]),
-        chunkId: z.enum(chunkIds as [string, ...string[]]),
-      })
-    : SourceReferenceSchema;
-  return ReadinessSemanticRepairSchema.extend({
+export function buildReadinessEvidenceCatalogue(
+  project: CanonicalProject,
+  original: ReadinessAnalysis,
+): ReadinessEvidenceChoice[] {
+  const references = new Map<string, SourceReference>();
+  const add = (reference: SourceReference) => {
+    if (!isExactReadinessReference(project, reference)) return;
+    const stored = SourceReferenceSchema.parse(reference);
+    references.set(referenceKey(stored), stored);
+    if (references.size > MAX_READINESS_EVIDENCE_CHOICES)
+      throw new Error(
+        "The selected evidence exceeds the bounded repair catalogue.",
+      );
+  };
+  exactReadinessReferenceCatalogue(project).forEach(add);
+  for (const question of original.clarificationQuestions) {
+    for (const reference of question.sourceReferences) {
+      if (isExactReadinessReference(project, reference)) add(reference);
+      // Preserve a supported original quotation even when its locator was invented.
+      for (const source of project.sources) {
+        if (!source.included || source.extractionStatus !== "Extracted")
+          continue;
+        for (const chunk of source.chunks) {
+          if (
+            !reference.shortEvidenceSnippet.trim() ||
+            !chunk.text.includes(reference.shortEvidenceSnippet)
+          )
+            continue;
+          add({
+            documentId: source.documentId,
+            chunkId: chunk.chunkId,
+            pageNumber: chunk.pageNumber,
+            sectionHeading: chunk.sectionHeading,
+            sourceAuthority: source.authority,
+            shortEvidenceSnippet: reference.shortEvidenceSnippet,
+          });
+        }
+      }
+    }
+  }
+  return [...references.values()].map((reference, index) => ({
+    handle: `evidence-${String(index + 1).padStart(4, "0")}`,
+    reference,
+  }));
+}
+
+export function requiredReadinessQuotationChoices(
+  project: CanonicalProject,
+  question: ReadinessAnalysis["clarificationQuestions"][number],
+  catalogue: readonly ReadinessEvidenceChoice[],
+) {
+  return [
+    ...new Set(
+      question.sourceReferences
+        .filter((reference) => !isExactReadinessReference(project, reference))
+        .map((reference) => reference.shortEvidenceSnippet),
+    ),
+  ]
+    .map((shortEvidenceSnippet) => ({
+      shortEvidenceSnippet,
+      referenceHandles: catalogue
+        .filter(
+          (choice) =>
+            choice.reference.shortEvidenceSnippet === shortEvidenceSnippet,
+        )
+        .map((choice) => choice.handle),
+    }))
+    .filter((choice) => choice.referenceHandles.length > 0);
+}
+
+export function readinessRepairSchema(
+  catalogue: readonly ReadinessEvidenceChoice[],
+) {
+  const handles = catalogue.map((choice) => choice.handle);
+  if (
+    handles.length > MAX_READINESS_EVIDENCE_CHOICES ||
+    new Set(handles).size !== handles.length
+  )
+    throw new Error("Repair evidence handles must be bounded and unique.");
+  return ReadinessEvidenceRepairSchema.extend({
     corrections: z
       .array(
-        ReadinessMetadataCorrectionSchema.extend({
-          stakeholderId: stakeholderIds.length
-            ? z.enum(stakeholderIds as [string, ...string[]]).nullable()
-            : z.null(),
-          sourceReferences: z.array(referenceSchema),
+        ReadinessEvidenceCorrectionSchema.extend({
+          referenceHandles: handles.length
+            ? z.array(z.enum(handles as [string, ...string[]])).max(12)
+            : z.array(z.string().min(1).max(32)).max(0),
         }),
       )
       .max(12),
@@ -131,96 +211,102 @@ export function readinessRepairSchema(project: CanonicalProject) {
 export function applyReadinessMetadataRepair(
   project: CanonicalProject,
   original: ReadinessAnalysis,
-  repair: ReadinessSemanticRepair,
+  repair: ReadinessEvidenceRepair,
+  suppliedCatalogue?: ReadinessEvidenceChoice[],
 ): ReadinessAnalysis {
+  const catalogue = buildReadinessEvidenceCatalogue(project, original);
+  if (
+    suppliedCatalogue &&
+    JSON.stringify(suppliedCatalogue) !== JSON.stringify(catalogue)
+  )
+    throw new Error(
+      "Evidence catalogue no longer matches the current selected-source scope.",
+    );
+  const parsed = readinessRepairSchema(catalogue).parse(repair);
   const next = structuredClone(original);
-  if (repair.corrections.length !== original.clarificationQuestions.length)
+  if (parsed.corrections.length !== original.clarificationQuestions.length)
     throw new Error(
       "Every original clarification must retain its metadata row.",
     );
   const indices = new Set<number>();
-  for (const correction of repair.corrections) {
+  const choices = new Map(
+    catalogue.map((choice) => [choice.handle, choice.reference]),
+  );
+  const originalIds = new Set(
+    original.clarificationQuestions.map((question) => question.questionId),
+  );
+  for (const correction of parsed.corrections) {
     const question = next.clarificationQuestions[correction.questionIndex];
     if (!question || indices.has(correction.questionIndex))
       throw new Error(
         "Clarification correction indices must be complete and unique.",
       );
     indices.add(correction.questionIndex);
-    const hasUniqueId =
-      original.clarificationQuestions.filter(
-        (entry) => entry.questionId === question.questionId,
-      ).length === 1;
-    if (hasUniqueId && correction.questionId !== question.questionId)
-      throw new Error(
-        "An already unique clarification ID cannot change during metadata repair.",
-      );
-    const hasKnownOwner =
-      question.stakeholderId === null ||
-      project.stakeholderInputs.some(
-        (entry) => entry.stakeholderId === question.stakeholderId,
-      );
-    if (hasKnownOwner && correction.stakeholderId !== question.stakeholderId)
-      throw new Error(
-        "An existing stakeholder assignment cannot change during metadata repair.",
-      );
-    // Existing valid evidence must not disappear during a metadata repair.
+    if (
+      new Set(correction.referenceHandles).size !==
+      correction.referenceHandles.length
+    )
+      throw new Error("A correction cannot repeat an evidence handle.");
     const validOriginal = question.sourceReferences.filter((reference) =>
       isExactReadinessReference(project, reference),
     );
-    if (
-      validOriginal.some(
-        (reference) =>
-          !correction.sourceReferences.some(
-            (candidate) =>
-              JSON.stringify(candidate) === JSON.stringify(reference),
-          ),
-      )
-    )
-      throw new Error("A metadata repair cannot remove valid source evidence.");
-    // A mistyped identifier must be corrected when its literal evidence is present.
-    // Only references whose snippets have no supplied support may disappear.
-    for (const reference of question.sourceReferences) {
-      const supportingChunks = project.sources
-        .filter(
-          (source) =>
-            source.included && source.extractionStatus === "Extracted",
-        )
-        .flatMap((source) =>
-          source.chunks
-            .filter(
-              (chunk) =>
-                reference.shortEvidenceSnippet.trim() &&
-                chunk.text.includes(reference.shortEvidenceSnippet),
-            )
-            .map((chunk) => ({
-              documentId: source.documentId,
-              chunkId: chunk.chunkId,
-            })),
+    const selected = correction.referenceHandles.map((handle) => {
+      const reference = choices.get(handle);
+      if (!reference || !isExactReadinessReference(project, reference))
+        throw new Error(
+          "Evidence handle is unknown or no longer matches its selected source.",
         );
+      return reference;
+    });
+    const merged = [
+      ...new Map(
+        [...validOriginal, ...selected].map((reference) => [
+          referenceKey(reference),
+          reference,
+        ]),
+      ).values(),
+    ];
+    for (const required of requiredReadinessQuotationChoices(
+      project,
+      question,
+      catalogue,
+    )) {
       if (
-        supportingChunks.length &&
-        !correction.sourceReferences.some(
-          (candidate) =>
-            isExactReadinessReference(project, candidate) &&
-            candidate.shortEvidenceSnippet === reference.shortEvidenceSnippet &&
-            supportingChunks.some(
-              (chunk) =>
-                candidate.documentId === chunk.documentId &&
-                candidate.chunkId === chunk.chunkId,
-            ),
+        !merged.some(
+          (reference) =>
+            reference.shortEvidenceSnippet === required.shortEvidenceSnippet,
         )
       )
         throw new Error(
           "Supported evidence needs corrected source metadata rather than removal.",
         );
     }
-    question.questionId = correction.questionId;
-    question.stakeholderId = correction.stakeholderId;
-    question.sourceReferences = structuredClone(correction.sourceReferences);
+    if (
+      original.clarificationQuestions.filter(
+        (entry) => entry.questionId === question.questionId,
+      ).length > 1
+    ) {
+      const base = `cq-repaired-${createHash("sha256").update(`${project.metadata.projectId}:${original.analysisId}:${correction.questionIndex}:${question.questionId}`).digest("hex").slice(0, 40)}`;
+      let id = base;
+      for (let suffix = 1; originalIds.has(id) && suffix <= 12; suffix++)
+        id = `${base}-${suffix}`;
+      if (originalIds.has(id))
+        throw new Error("A repaired question ID must be unique.");
+      question.questionId = id;
+      originalIds.add(id);
+    }
+    if (
+      question.stakeholderId &&
+      !project.stakeholderInputs.some(
+        (entry) => entry.stakeholderId === question.stakeholderId,
+      )
+    )
+      question.stakeholderId = null;
+    question.sourceReferences = structuredClone(merged);
   }
   if (hasReadinessSemanticIssues(readinessSemanticIssues(project, next)))
     throw new Error(
       "Repaired readiness still fails exact semantic validation.",
     );
-  return next;
+  return ReadinessAnalysisSchema.parse(next);
 }

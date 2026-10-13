@@ -18,6 +18,7 @@ import {
   CanonicalProjectSchema,
   PRDDocumentSchema,
   type CanonicalProject,
+  type ClarificationQuestion,
   type ModelUsage,
   type RequirementCategory,
 } from "@/lib/schemas";
@@ -27,6 +28,7 @@ import { UNTRUSTED_SOURCE_POLICY } from "@/lib/security/prompt-isolation";
 
 const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex");
+export const SYNTHETIC_POLICY_VERSION = "2.0.0";
 const rules: {
   category: RequirementCategory;
   prefix: string;
@@ -36,65 +38,121 @@ const rules: {
     category: "Functional",
     prefix: "FUN",
     statement:
-      "The synthetic web solution must create one request identifier for each submitted synthetic request.",
+      "The synthetic web solution must create one request identifier per owner and idempotency key while that mapping exists, returning the same identifier for a same-description replay and HTTP 409 for a changed description within that mapping lifetime.",
   },
   {
     category: "Functional",
     prefix: "FUN",
     statement:
-      "The synthetic web solution must retrieve the same request and status when its owner resumes work using that request identifier.",
+      "The synthetic web solution must return the assigned owner's stored request and Open or Closed status, and allow only that owner to close an Open request with an immutable UTC closedAt timestamp.",
   },
   {
     category: "Data",
     prefix: "DAT",
     statement:
-      "The synthetic web solution must delete synthetic request descriptions 30 days after the request is closed.",
+      "The synthetic web solution must delete request descriptions and idempotency mappings at closedAt plus 30 days UTC, return HTTP 410 for an owner's expired request, and delete remaining request metadata at closedAt plus 90 days UTC.",
   },
   {
     category: "Integration",
     prefix: "INT",
     statement:
-      "The synthetic web solution must validate the sandbox archive JSON response and show a retryable error when that interface is unavailable.",
+      "The synthetic web solution must validate both read-only sandbox interface contracts, fail closed when the identity directory is unavailable, and return a retryable HTTP 503 with a correlation identifier when the archive response is unavailable or invalid.",
   },
   {
     category: "Non-functional",
     prefix: "NFR",
     statement:
-      "The synthetic web solution must meet a synthetic retrieval target of P95 at or below 1.5 seconds and monthly availability of 99.9 percent.",
+      "The synthetic web solution must meet a synthetic retrieval target of P95 at or below 1.5 seconds at 100 concurrent sandbox clients and 10 reads per second, monthly availability of 99.9 percent including planned outages, recovery within 60 minutes, and zero loss of acknowledged requests.",
   },
   {
     category: "Security",
     prefix: "SEC",
     statement:
-      "The synthetic web solution must permit request owners to access only their assigned synthetic requests and reject unauthorized reads.",
+      "The synthetic web solution must permit OWNER_A and OWNER_B to read or close only their assigned requests, return HTTP 404 for another owner's identifier, and permit OPS_A to see incident metadata only.",
   },
   {
     category: "Privacy",
     prefix: "PRV",
     statement:
-      "The synthetic web solution must reject real personal identifiers and credentials from this sandbox's request descriptions.",
+      "The synthetic web solution must accept only the exact descriptions 'Synthetic request A' and 'Synthetic request B' and reject every other description or extra input field with HTTP 400 before persistence, echoing or logging.",
   },
   {
     category: "Operational",
     prefix: "OPS",
     statement:
-      "The synthetic web solution must route failed sandbox archive retrievals to the synthetic operations owner for follow-up.",
+      "The synthetic web solution must create one metadata-only incident for the first archive failure per request in a ten-minute window and assign it to Synthetic Business Analyst for acknowledgment within 15 minutes.",
   },
   {
     category: "Observability",
     prefix: "OBS",
     statement:
-      "The synthetic web solution must record request identifier, status, timestamp and correlation identifier without logging request descriptions or secrets.",
+      "The synthetic web solution must record request identifier, status, UTC event time and correlation identifier without descriptions or secrets, and delete each audit event 90 days after its event time.",
   },
   {
     category: "Accessibility",
     prefix: "ACC",
     statement:
-      "The synthetic web solution must support keyboard navigation with labelled form fields and readable validation errors.",
+      "The synthetic web solution must let keyboard-only users create, resume and close a request with labelled controls, visible focus, and a screen-reader announced error that names the affected field.",
   },
 ];
 const context =
-  "This is fully synthetic deployment smoke data, with no real people, customers, policies or credentials. The synthetic business problem is duplicate request records and repeated submission of descriptions. The synthetic baseline is 20 duplicates per 100 requests; the sandbox target is at most 5 per 100. This test covers web-only create/retrieve, a dummy archive interface, synthetic role access, operating controls and accessibility. Mobile, payments, real personal data, external writes and human approval are excluded. Business Analyst maps the workflow; Product Owner owns scope; Architect owns interfaces; Risk or Control Reviewer owns these synthetic controls. These sandbox rules are the complete test policy, not legal or regulatory claims. The fixture requests a concise BRD with all required template sections, valid citations, ten atomic requirements and observable criteria. No real compliance or sign-off is claimed.";
+  "This is handcrafted synthetic sandbox policy, with no real people, customers, credentials or legal claims. Its business problem is duplicate records created when an owner retries a timed-out submission. A 100-submission fixture contains 80 distinct owner/key pairs and 20 exact replays: the current naive process creates 100 records, including 20 duplicates. The target is at most five duplicates per 100 submissions; the chosen idempotency contract produces 80 records and zero replay duplicates. Training alone was rejected because it cannot prevent a network retry. The sandbox covers web-only create, resume and close, two read-only mock integrations, synthetic access, retention, operations and accessibility. Mobile, payments, free text, real identity federation, external connector writes, target architecture and code delivery are excluded. Human document approval is excluded from smoke execution only; real export retains the application's human approval gate. This policy defines test targets, never claims measured service performance or sign-off.";
+
+const policy = {
+  scope:
+    "Synthetic Product Owner owns scope and lifecycle; Synthetic Business Analyst represents request owners and owns measurement and operations; Synthetic Architect owns interfaces and service targets; Synthetic Risk or Control Reviewer owns privacy and control review. The last role is the named BA/SME quality reviewer with a threshold of 75. These four named contributors authored this fixture policy; none has approved a generated document. Fixture reference date is 2026-10-13 and sandbox acceptance target is 2026-10-20.",
+  lifecycle:
+    "A logical request is one generation of a server-resolved owner alias and client idempotency key while its mapping exists. OWNER_A and OWNER_B each have keys key-1 through key-40. Within that lifetime, same owner/key/description replay returns the original identifier and current status without a new record; changed description returns 409. Different keys or owners create separate requests even with equal descriptions. Create starts Open. Assigned owner alone closes it; repeated close returns the unchanged Closed record. closedAt is immutable UTC; reopening is excluded.",
+  retention:
+    "An Open request does not expire. At closedAt plus 30 days UTC, its description and owner/key mapping are deleted without a grace period; the owner's subsequent read returns 410. A purged key may create a new logical generation, never a replay of the expired one. Non-content request metadata is deleted at closedAt plus 90 days; that old identifier then returns 404. Each metadata-only audit event expires 90 days after its own event time. A failed deletion blocks description access immediately and alerts Synthetic Risk or Control Reviewer; it cannot extend retention.",
+  identity:
+    "Mock integration one is a read-only sandbox identity directory owned by Synthetic Architect. GET /sandbox/identity/{principal} returns exactly {principal,ownerAlias,role}: OWNER_A and OWNER_B map to their matching alias and Request owner; OPS_A maps to a null ownerAlias and Operations. Unknown principal, mismatched mapping, extra fields, invalid JSON or a two-second timeout denies access with 403. Principals are fixed sandbox fixtures, not real credentials. Caller ownership comes from this fixture directory, never a client-supplied owner field. No cached permission widening is allowed.",
+  archive:
+    "Mock integration two is a read-only archive metadata sidecar owned by Synthetic Architect. GET /sandbox/archive/{requestId} returns exactly {archiveId,requestId,available,capturedAt}; archiveId is ARCHIVE_1, requestId matches the requested local record, available is boolean and capturedAt is UTC ISO time. The local store is authoritative for description and status; the sidecar contains no description and cannot change local state. False availability, a mismatched ID, extra or missing fields, invalid JSON, 404, or a two-second timeout returns retryable 503 plus correlationId. No archive or directory writes occur.",
+  service:
+    "Synthetic service targets use 100 concurrent sandbox clients across the two owner aliases, ten valid reads per second and 1000 completed reads; end-to-end P95 must be at most 1.5 seconds with directory and sidecar available. Availability is successful valid reads divided by scheduled valid probes over a calendar month, including planned outages, with target 99.9 percent. Recovery target is 60 minutes from a declared incident with zero acknowledged requests lost; acknowledgment follows durable local save. Synthetic Architect owns the measurement and restore rehearsal. These are acceptance targets, not observed smoke results.",
+  privacy:
+    "Create accepts exactly description and idempotencyKey; descriptions are the exact case-sensitive strings Synthetic request A or Synthetic request B and keys are key-1 through key-40. Other values, real identifiers, credentials, unknown fields or client-supplied ownership return 400 INVALID_SYNTHETIC_INPUT before saving, echoing or logging the rejected content. Fixed principal aliases and metadata are Synthetic internal classification. Owner reads of another owner's ID return 404 without disclosing existence; OPS_A can see incident metadata but no request description. Synthetic Risk or Control Reviewer owns these controls.",
+  operations:
+    "After the first sidecar failure for a request in a ten-minute window, a local metadata-only incident is assigned to Synthetic Business Analyst with a 15-minute acknowledgment target; repeats reuse that incident. The owner may retry up to three times manually with the same request identifier and idempotency key. No automatic or external retry write occurs. The local request/status is preserved during failure, and successful retry resumes it. The synthetic support window is 24x7 for this acceptance fixture. Audit fields are requestId, status, UTC eventTime and correlationId only.",
+  acceptance:
+    "Synthetic Business Analyst measures the 100-case fixture: 80 distinct owner/key submissions and 20 same-description replays must yield 80 identifiers and zero duplicate logical records; changed-description replay must return 409 without a new record. Owner isolation, 30/90-day clock boundaries, directory deny, sidecar 503/retry, rejected input and keyboard create/resume/close are separate observable acceptance checks. Synthetic Architect owns valid and invalid interface fixtures and recovery/load measurements. The named control reviewer owns the Quality Guide threshold of 75 and future human sign-off; this harness performs neither that approval nor real target-application tests.",
+  quality:
+    "The synthetic Domain Quality Guide assigns 0-20 integer points each for source traceability, atomic requirements, observable acceptance criteria, scope clarity and control coverage, totaling 100. Named reviewer records the score with justification and source or finding links. Passing needs at least 75 and no Open Critical finding. This smoke assigns neither a human score nor approval.",
+  dependencies:
+    "The identity mappings, read-only sidecar response fixtures and 100-case submission dataset are synthetic prerequisites owned by Synthetic Architect and marked Ready on 2026-10-13 before sandbox acceptance. The local sandbox data store for request records, incident metadata and audit events is the only writable system; external writes, real federation and production release are excluded. An archive outage has Low residual risk with 503, preserved state and BA incident follow-up. Unsafe input admission has Low residual risk with the exact allowlist and control-owner checks. A missed deletion has Low residual risk only with blocked reads, immediate control alert and timely deletion verification.",
+  glossary:
+    "Logical request means one owner/key generation during its mapping lifetime; replay means that same generation and description; duplicate means more than one identifier for that generation. Key reuse after purge creates a distinct generation. Owner aliases are OWNER_A and OWNER_B; OPS_A is the metadata-only operations actor. Sidecar is the read-only archive metadata mock. P95 is the 95th percentile of the stated sample; RTO is recovery time and RPO is acknowledged-data loss. Closed is terminal; expired is the 30-day description deletion boundary.",
+} as const;
+
+const rolePolicyKeys = {
+  "Business Analyst": ["lifecycle", "operations", "acceptance", "dependencies"],
+  "Product Owner": ["scope", "lifecycle", "retention", "acceptance", "quality"],
+  Architect: ["identity", "archive", "service", "dependencies"],
+  "Risk or Control Reviewer": ["retention", "privacy", "operations", "quality"],
+} as const;
+
+export function syntheticQuestionAnswer(
+  question: Pick<ClarificationQuestion, "targetRole" | "purpose">,
+): string {
+  const lead =
+    question.purpose === "Problem challenge"
+      ? "The need is retry-created duplicate logical requests, rather than detecting equal description text. The 100-case baseline and rejected training alternative establish the chosen scope."
+      : question.purpose === "Scope"
+        ? "The release is the specified synthetic web create/resume/close sandbox and its two read-only mocks; excluded capabilities remain excluded."
+        : "The accountable synthetic contributor supplies the following already-authored policy facts; they are test inputs and do not approve a generated BRD.";
+  const response = [
+    lead,
+    context,
+    ...rolePolicyKeys[question.targetRole].map((key) => policy[key]),
+  ].join("\n");
+  if (response.length > 4_000)
+    throw Object.assign(
+      new Error("Synthetic fixture answer exceeds its canonical limit."),
+      { code: "SMOKE_FIXTURE_INVALID" },
+    );
+  return response;
+}
 
 export function syntheticSmokeProject(): CanonicalProject {
   const key = randomUUID();
@@ -102,8 +160,12 @@ export function syntheticSmokeProject(): CanonicalProject {
   const runId = `run-smoke-${key}`;
   const now = new Date().toISOString();
   const documentId = `source-smoke-${key}`;
-  const text = [context, ...rules.map((rule) => rule.statement)].join("\n");
-  const parts = [context, ...rules.map((rule) => rule.statement)];
+  const parts = [
+    context,
+    ...rules.map((rule) => rule.statement),
+    ...Object.values(policy),
+  ];
+  const text = parts.join("\n");
   return CanonicalProjectSchema.parse({
     schemaVersion: "1.0",
     metadata: {
@@ -111,10 +173,10 @@ export function syntheticSmokeProject(): CanonicalProject {
       name: "Synthetic deployment smoke",
       product: "Synthetic request sandbox",
       businessDomain: "Synthetic internal operations",
-      businessOwner: "Synthetic business owner",
-      productOwner: "Synthetic product owner",
+      businessOwner: "Synthetic Business Analyst",
+      productOwner: "Synthetic Product Owner",
       targetAudience: ["Synthetic request owners", "Synthetic reviewers"],
-      targetRelease: "Synthetic sandbox only",
+      targetRelease: "Synthetic sandbox acceptance on 2026-10-20",
       outputLanguage: "English",
       prdTemplateId: "brd-standard-v1",
       technologyProfileId: "generic-banking-web-application-v1",
@@ -122,7 +184,7 @@ export function syntheticSmokeProject(): CanonicalProject {
       jiraHierarchyPreference: "Epic > Story",
       riskClassification: "Low",
       notes:
-        "Named BA / SME reviewer: Synthetic reviewer\nDomain Quality Guide threshold: 75",
+        "Named BA / SME reviewer: Synthetic Risk or Control Reviewer\nDomain Quality Guide threshold: 75",
       scopeNotes: context,
       demoMode: false,
       createdAt: now,
@@ -132,7 +194,7 @@ export function syntheticSmokeProject(): CanonicalProject {
       {
         documentId,
         projectId,
-        filename: "synthetic-smoke.md",
+        filename: "synthetic-smoke-policy-v2.md",
         mimeType: "text/markdown",
         extension: "md",
         sizeBytes: Buffer.byteLength(text),
@@ -150,9 +212,12 @@ export function syntheticSmokeProject(): CanonicalProject {
           text,
           shortPreview: text.slice(0, 280),
           pageNumber: null,
-          sectionHeading: ordinal
-            ? `Synthetic rule ${ordinal}`
-            : "Synthetic context",
+          sectionHeading:
+            ordinal === 0
+              ? "Synthetic context"
+              : ordinal <= rules.length
+                ? `Synthetic rule ${ordinal}`
+                : `Synthetic policy: ${Object.keys(policy)[ordinal - rules.length - 1]}`,
           checksum: digest(text),
         })),
         createdAt: now,
@@ -161,21 +226,22 @@ export function syntheticSmokeProject(): CanonicalProject {
     readiness: null,
     clarificationQuestions: [],
     clarificationAnswers: [],
-    stakeholderInputs: [
-      "Business Analyst",
-      "Product Owner",
-      "Architect",
-      "Risk or Control Reviewer",
-    ].map((targetRole, index) => ({
+    stakeholderInputs: (
+      [
+        "Business Analyst",
+        "Product Owner",
+        "Architect",
+        "Risk or Control Reviewer",
+      ] as const
+    ).map((targetRole, index) => ({
       stakeholderId: `smoke-stakeholder-${index}`,
       name: `Synthetic ${targetRole}`,
       targetRole,
       inputStatus: "Contributed",
-      response:
-        `${context} ${rules.map((rule) => rule.statement).join(" ")}`.slice(
-          0,
-          4_000,
-        ),
+      response: syntheticQuestionAnswer({
+        targetRole,
+        purpose: "Stakeholder input",
+      }),
       updatedAt: now,
     })),
     prd: null,
@@ -357,6 +423,7 @@ export async function runSyntheticWorkflowSmoke(options: {
     );
   await save("synthetic-input.json", {
     synthetic: true,
+    fixtureVersion: SYNTHETIC_POLICY_VERSION,
     databaseMutation: false,
     fixture: project,
   });
@@ -443,18 +510,13 @@ export async function runSyntheticWorkflowSmoke(options: {
       suggestion,
     });
     // Supplied synthetic fixture inputs exercise clarification plumbing; they never approve a document.
-    const answer =
-      `${context} ${rules.map((rule) => rule.statement).join(" ")}`.slice(
-        0,
-        4_000,
-      );
     for (const question of project.clarificationQuestions.filter(
       (question) => question.status === "Open",
     ))
       project = runDemoAction(project, "answer-clarification", {
         questionId: question.questionId,
         disposition: "Answered",
-        response: answer,
+        response: syntheticQuestionAnswer(question),
         actorDisplayName: "Synthetic harness input; not human approval",
       });
     if (project.workflowRuns.at(-1)?.state !== "READY_TO_GENERATE")
@@ -508,6 +570,7 @@ export async function runSyntheticWorkflowSmoke(options: {
       "SMOKE_CALL_BUDGET_EXCEEDED",
       "SMOKE_NO_DISCOVERY_QUESTION",
       "SMOKE_APPROVAL_INVARIANT",
+      "SMOKE_FIXTURE_INVALID",
     ]);
     errorCode = safeCodes.has(candidate) ? candidate : "SMOKE_INTERNAL_ERROR";
   }

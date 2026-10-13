@@ -26,11 +26,12 @@ import {
 import { CONFIG_FILES, PROMPT_FILES } from "./prompt-registry";
 import {
   applyReadinessMetadataRepair,
-  exactReadinessReferenceCatalogue,
+  buildReadinessEvidenceCatalogue,
   hasReadinessSemanticIssues,
   READINESS_REPAIR_PROMPT,
   readinessRepairSchema,
   readinessSemanticIssues,
+  requiredReadinessQuotationChoices,
 } from "@/lib/ai/readiness-semantics";
 import type {
   ModelProvider,
@@ -859,24 +860,37 @@ export async function runLiveModelAction(
       };
       let repairAttempt: typeof rejected | undefined;
       try {
-        const inputLimit = modelInputLimit();
+        const evidenceCatalogue = buildReadinessEvidenceCatalogue(
+          project,
+          result.data,
+        );
         const repair = await request(
           project,
           provider,
           "readiness",
-          "readiness_semantic_repair",
-          readinessRepairSchema(project),
+          "readiness_evidence_repair_v2",
+          readinessRepairSchema(evidenceCatalogue),
           undefined,
           {
             promptPath: READINESS_REPAIR_PROMPT,
             input: JSON.stringify({
-              intake: JSON.parse(
-                await modelInput(project, "readiness", inputLimit),
+              projectId: project.metadata.projectId,
+              questions: result.data.clarificationQuestions.map(
+                (question, questionIndex) => ({
+                  questionIndex,
+                  question: question.question,
+                  targetRole: question.targetRole,
+                  purpose: question.purpose,
+                  originalReferences: question.sourceReferences,
+                  requiredQuotationChoices: requiredReadinessQuotationChoices(
+                    project,
+                    question,
+                    evidenceCatalogue,
+                  ),
+                }),
               ),
-              rejectedReadiness: result.data,
               semanticIssueCounts: issues,
-              exactReferenceCatalogue:
-                exactReadinessReferenceCatalogue(project),
+              evidenceCatalogue,
             }),
           },
         );
@@ -888,6 +902,7 @@ export async function runLiveModelAction(
           project,
           result.data,
           repair.data,
+          evidenceCatalogue,
         );
         result = { ...repair, data: repaired };
       } catch (error) {
