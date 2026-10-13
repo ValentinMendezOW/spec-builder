@@ -36,6 +36,7 @@ import { startNewVersion } from "@/lib/workflow/start-new-version";
 import { nextDraftVersion } from "@/lib/workflow/artifact-versions";
 import { evaluateCanonicalExportApproval } from "@/lib/workflow/export-approval";
 import { ClarificationPayloadSchema } from "@/lib/api/intake-payloads";
+import { PrdEditPayloadSchema } from "@/lib/api/prd-edit-schema";
 import { checkIntakeConsistency } from "@/lib/ai/intake-consistency";
 import { calculateSectionQuality } from "@/lib/validation/section-quality";
 import {
@@ -156,37 +157,52 @@ export function recordModelFailure(
   error: LiveModelCallError,
   requestCorrelationId?: string,
 ): void {
-  if (
-    error.promptRecord &&
-    !project.promptVersions.some(
-      (record) => record.promptId === error.promptRecord?.promptId,
-    )
-  )
-    project.promptVersions.push(error.promptRecord);
-  project.modelUsage.push(error.usage);
   const run = project.workflowRuns.at(-1);
-  if (!run) return;
-  project.auditEvents.push({
-    eventId: `audit-${error.usage.callId}-failed`,
-    projectId: project.metadata.projectId,
-    runId: run.runId,
-    previousState: null,
-    newState: null,
-    timestamp: new Date(
-      Math.max(
-        Date.now(),
-        Date.parse(project.auditEvents.at(-1)?.timestamp ?? "") + 1 || 0,
-      ),
-    ).toISOString(),
-    actorType: "System",
-    actorId: "openai-provider-boundary",
-    reason: error.message,
-    relatedArtifactVersion: project.prd?.version ?? null,
-    modelCallId: error.usage.callId,
-    correlationId:
-      requestCorrelationId ?? `${run.runId}-${error.usage.callId}-failed`,
-    metadata: { providerErrorCode: error.providerCode },
-  });
+  const calls = [
+    ...error.rejectedCalls,
+    { usage: error.usage, promptRecord: error.promptRecord },
+  ];
+  for (const [index, call] of calls.entries()) {
+    if (
+      call.promptRecord &&
+      !project.promptVersions.some(
+        (record) => record.promptId === call.promptRecord?.promptId,
+      )
+    )
+      project.promptVersions.push(call.promptRecord);
+    if (!project.modelUsage.some((usage) => usage.callId === call.usage.callId))
+      project.modelUsage.push(call.usage);
+    const eventId = `audit-${call.usage.callId}-failed`;
+    if (!run || project.auditEvents.some((event) => event.eventId === eventId))
+      continue;
+    project.auditEvents.push({
+      eventId,
+      projectId: project.metadata.projectId,
+      runId: run.runId,
+      previousState: null,
+      newState: null,
+      timestamp: new Date(
+        Math.max(
+          Date.now(),
+          Date.parse(project.auditEvents.at(-1)?.timestamp ?? "") + 1 || 0,
+        ),
+      ).toISOString(),
+      actorType: "System",
+      actorId: "openai-provider-boundary",
+      reason:
+        index < calls.length - 1
+          ? "Rejected readiness metadata before one bounded semantic repair."
+          : error.message,
+      relatedArtifactVersion: project.prd?.version ?? null,
+      modelCallId: call.usage.callId,
+      correlationId:
+        requestCorrelationId ?? `${run.runId}-${call.usage.callId}-failed`,
+      metadata: {
+        providerErrorCode:
+          index < calls.length - 1 ? "MALFORMED_OUTPUT" : error.providerCode,
+      },
+    });
+  }
 }
 
 function generateJiraDraft(
@@ -281,6 +297,13 @@ function manualEdit(
   project: CanonicalProject,
   payload: Record<string, unknown>,
 ): CanonicalProject {
+  payload = PrdEditPayloadSchema.parse(payload);
+  const actorId =
+    typeof payload.actorId === "string" ? payload.actorId : "local-user";
+  const actorDisplayName =
+    typeof payload.actorDisplayName === "string"
+      ? payload.actorDisplayName
+      : "Product Owner";
   const next = structuredClone(project);
   if (!next.prd)
     throw requestError("A generated PRD is required before editing.");
@@ -455,13 +478,14 @@ function manualEdit(
         newState: nextState,
         timestamp,
         actorType: "Human",
-        actorId: "local-user",
+        actorId,
         reason:
           nextState === "HUMAN_REVIEW"
             ? "The manual PRD edit resolved the actionable QA finding."
             : "The manual PRD edit is saved; additional QA remediation remains.",
         correlationId: `corr-manual-edit-${randomUUID()}`,
       });
+      transition.auditEvent.metadata.actorDisplayName = actorDisplayName;
       next.workflowRuns[next.workflowRuns.length - 1] = transition.run;
       next.auditEvents.push(transition.auditEvent);
     }
@@ -471,7 +495,7 @@ function manualEdit(
     projectId: next.metadata.projectId,
     version,
     timestamp,
-    actor: "Demo human reviewer",
+    actor: actorDisplayName,
     changeReason,
     promptVersion: null,
     model: null,
@@ -487,12 +511,12 @@ function manualEdit(
     newState: null,
     timestamp,
     actorType: "Human",
-    actorId: "local-user",
+    actorId,
     reason: `${changeReason}: ${editedArtifactId}`,
     relatedArtifactVersion: version,
     modelCallId: null,
     correlationId: `corr-manual-edit-${randomUUID()}`,
-    metadata: { editedArtifactId },
+    metadata: { editedArtifactId, actorDisplayName },
   });
   if (next.qualityReport) next.qualityReport.generatedAt = timestamp;
   next.metadata.updatedAt = timestamp;

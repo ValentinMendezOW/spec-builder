@@ -310,7 +310,14 @@ test("saved versions show section diffs and dashboard review links target the ex
   await requirementEditor
     .getByRole("button", { name: "Save requirement", exact: true })
     .click();
-  expect((await requirementSaveResponse).ok()).toBeTruthy();
+  const savedRequirementResponse = await requirementSaveResponse;
+  expect(savedRequirementResponse.ok()).toBeTruthy();
+  expect(
+    savedRequirementResponse.request().postDataJSON().payload,
+  ).toMatchObject({
+    actorId: "business-analyst",
+    actorDisplayName: "Business Analyst",
+  });
   await expect(requirementEditor).toHaveCount(0);
   await expect(
     page.locator(`[id="requirement-${requirementId}"]`),
@@ -323,6 +330,18 @@ test("saved versions show section diffs and dashboard review links target the ex
   );
   expect(afterRequirementEdit.prd!.status).toBe("Draft");
   expect(afterRequirementEdit.prd!.approval).toBeNull();
+  expect(afterRequirementEdit.prdVersions.at(-1)!.actor).toBe(
+    "Business Analyst",
+  );
+  expect(afterRequirementEdit.auditEvents.at(-1)).toMatchObject({
+    actorType: "Human",
+    actorId: "business-analyst",
+    relatedArtifactVersion: afterRequirementEdit.prd!.version,
+    metadata: {
+      editedArtifactId: requirementId,
+      actorDisplayName: "Business Analyst",
+    },
+  });
   expect(afterRequirementEdit.approvals).toEqual(
     beforeRequirementEdit.approvals,
   );
@@ -337,6 +356,7 @@ test("saved versions show section diffs and dashboard review links target the ex
   });
   await page.getByTestId("nav-run-history").click();
   const history = page.getByTestId("version-history");
+  await expect(history).toContainText("Business Analyst");
   const sectionEditVersion = afterRequirementEdit.prdVersions.find(
     (version) => version.changeReason === "Clarify pilot accountability",
   )!;

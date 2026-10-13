@@ -119,6 +119,35 @@ test("draft history remains readable while all export controls explain the serve
   expect((await request.get("/api/projects/demo/metrics")).ok()).toBeTruthy();
 });
 
+test("complete draft numbers sections by displayed position for one-based template order", async ({
+  page,
+}) => {
+  const project = createDemoProject();
+  const orderedSections = project.prd!.sections.map((section, index) => ({
+    ...section,
+    order: index + 1,
+  }));
+  project.prd!.sections = [...orderedSections].reverse();
+  await page.route(/\/api\/projects\/demo$/, (route) =>
+    route.fulfill({ json: { data: project } }),
+  );
+  await page.goto("/");
+  await page.getByTestId("nav-prd-workspace").click();
+  const document = page.getByTestId("actual-prd-document");
+  const sectionCount = orderedSections.length;
+  expect(sectionCount).toBe(22);
+  await expect(
+    document.locator(".prd-section-heading > div > .eyebrow"),
+  ).toHaveText(
+    orderedSections.map(
+      (_, index) => `SECTION ${index + 1} OF ${sectionCount}`,
+    ),
+  );
+  await expect(document.locator(".prd-section-heading h2")).toHaveText(
+    orderedSections.map((section) => section.title),
+  );
+});
+
 test("evidence drawer includes findings for every affected requirement and the selected section", async ({
   page,
 }) => {

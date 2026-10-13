@@ -1604,6 +1604,14 @@ export function SpecBuilderApp() {
     setError(null);
     setNotice(null);
     try {
+      const actionPayload =
+        action === "SAVE_PRD"
+          ? {
+              ...payload,
+              actorId: persona.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
+              actorDisplayName: persona,
+            }
+          : payload;
       const response = await fetch(
         `/api/projects/${encodeURIComponent(project.id)}/actions`,
         {
@@ -1612,7 +1620,7 @@ export function SpecBuilderApp() {
             "Content-Type": "application/json",
             Accept: "application/json",
           },
-          body: JSON.stringify({ action, payload }),
+          body: JSON.stringify({ action, payload: actionPayload }),
         },
       );
       const body = (await response.json()) as ApiEnvelope;
@@ -5109,7 +5117,7 @@ function PrdWorkspaceScreen({
           </div>
 
           <article className="prd-document" data-testid="actual-prd-document">
-            {project.prdSections.map((section) => {
+            {project.prdSections.map((section, sectionIndex) => {
               const requirements = project.requirements.filter((requirement) =>
                 section.requirementIds.includes(requirement.id),
               );
@@ -5150,7 +5158,7 @@ function PrdWorkspaceScreen({
                   <div className="prd-section-heading">
                     <div>
                       <p className="eyebrow">
-                        SECTION {section.order + 1} OF{" "}
+                        SECTION {sectionIndex + 1} OF{" "}
                         {project.prdSections.length}
                       </p>
                       <h2>{section.title}</h2>

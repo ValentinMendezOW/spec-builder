@@ -7,6 +7,7 @@ import template from "@/config/templates/brd-standard-v1.json";
 import {
   MockModelProvider,
   OpenAIModelProvider,
+  LiveModelCallError,
   runLiveModelAction,
   type ModelProvider,
   type ModelRequest,
@@ -369,7 +370,7 @@ export async function runSyntheticWorkflowSmoke(options: {
   const provider: ModelProvider = {
     name: "Bounded synthetic workflow smoke",
     async generate<T>(request: ModelRequest<T>) {
-      if (calls >= 5)
+      if (calls >= 6)
         throw Object.assign(new Error("SMOKE_CALL_BUDGET_EXCEEDED"), {
           code: "SMOKE_CALL_BUDGET_EXCEEDED",
         });
@@ -478,6 +479,19 @@ export async function runSyntheticWorkflowSmoke(options: {
       });
   } catch (error) {
     status = "failed";
+    if (error instanceof LiveModelCallError) {
+      const rejectedCalls = [
+        ...error.rejectedCalls,
+        { usage: error.usage, promptRecord: error.promptRecord ?? null },
+      ];
+      await save("rejected-model-provenance.json", { rejectedCalls });
+      for (const call of rejectedCalls) {
+        const index = metrics.findIndex(
+          (metric) => metric.callId === call.usage.callId,
+        );
+        if (index >= 0) metrics[index] = call.usage;
+      }
+    }
     const candidate =
       error && typeof error === "object" && "providerCode" in error
         ? String(error.providerCode)
@@ -497,13 +511,17 @@ export async function runSyntheticWorkflowSmoke(options: {
     ]);
     errorCode = safeCodes.has(candidate) ? candidate : "SMOKE_INTERNAL_ERROR";
   }
+  for (const usage of project.modelUsage) {
+    const index = metrics.findIndex((metric) => metric.callId === usage.callId);
+    if (index >= 0) metrics[index] = usage;
+  }
   await save("canonical-output.json", project);
   const summary: SmokeSummary = {
     status,
     mode,
     runId,
     calls,
-    maximumCalls: 5,
+    maximumCalls: 6,
     metrics,
     errorCode,
     criticalFindings: project.reviewFindings.filter(

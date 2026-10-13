@@ -24,6 +24,14 @@ import {
   readWorkspaceAsset,
 } from "@/lib/ai/workspace-assets";
 import { CONFIG_FILES, PROMPT_FILES } from "./prompt-registry";
+import {
+  applyReadinessMetadataRepair,
+  exactReadinessReferenceCatalogue,
+  hasReadinessSemanticIssues,
+  READINESS_REPAIR_PROMPT,
+  readinessRepairSchema,
+  readinessSemanticIssues,
+} from "@/lib/ai/readiness-semantics";
 import type {
   ModelProvider,
   ModelProviderErrorCode,
@@ -51,6 +59,10 @@ export class LiveModelCallError extends Error {
     readonly providerCode: ModelProviderErrorCode,
     readonly usage: ModelUsage,
     readonly promptRecord?: PromptVersion,
+    readonly rejectedCalls: readonly {
+      usage: ModelUsage;
+      promptRecord: PromptVersion;
+    }[] = [],
   ) {
     super(message);
     this.name = "LiveModelCallError";
@@ -258,20 +270,18 @@ async function request<T>(
   schemaName: string,
   schema: ModelRequest<T>["schema"],
   revisionFindings?: ReviewFinding[],
+  override?: { promptPath: string; input: string },
 ) {
-  const selectedPromptPath = PROMPT_FILES[workflowStep];
+  const selectedPromptPath = override?.promptPath ?? PROMPT_FILES[workflowStep];
   const prompt = await loadWorkspacePrompt(
     project,
     selectedPromptPath,
     workflowStep,
   );
   const inputLimit = modelInputLimit();
-  const input = await modelInput(
-    project,
-    workflowStep,
-    inputLimit,
-    revisionFindings,
-  );
+  const input =
+    override?.input ??
+    (await modelInput(project, workflowStep, inputLimit, revisionFindings));
   if (input.length > inputLimit) {
     throw inputLimitError(inputLimit);
   }
@@ -341,12 +351,14 @@ function assertActionState(
 function safeApplicationError(
   usage: ModelUsage,
   promptRecord?: PromptVersion,
+  rejectedCalls: LiveModelCallError["rejectedCalls"] = [],
 ): LiveModelCallError {
   return new LiveModelCallError(
     "The model response passed schema validation but could not be applied safely.",
     "MALFORMED_OUTPUT",
     { ...usage, outcome: "Failure" },
     promptRecord,
+    rejectedCalls,
   );
 }
 
@@ -354,11 +366,12 @@ function applyValidatedOutput<T>(
   usage: ModelUsage,
   promptRecord: PromptVersion,
   apply: () => T,
+  rejectedCalls: LiveModelCallError["rejectedCalls"] = [],
 ): T {
   try {
     return apply();
   } catch {
-    throw safeApplicationError(usage, promptRecord);
+    throw safeApplicationError(usage, promptRecord, rejectedCalls);
   }
 }
 
@@ -826,13 +839,94 @@ export async function runLiveModelAction(
 
   if (action === "analyze-readiness") {
     project.stakeholderInputs = stakeholderChecklist(project);
-    const result = await request(
+    let result = await request(
       project,
       provider,
       "readiness",
       "readiness_analysis",
       ReadinessAnalysisSchema,
     );
+    const issues = readinessSemanticIssues(project, result.data);
+    // A metadata-only repair cannot discard material questions to satisfy the bound.
+    if (issues.questionLimit)
+      throw safeApplicationError(result.usage, result.promptRecord);
+    const rejectedCalls: Array<LiveModelCallError["rejectedCalls"][number]> =
+      [];
+    if (hasReadinessSemanticIssues(issues)) {
+      const rejected = {
+        usage: { ...result.usage, outcome: "Failure" as const },
+        promptRecord: result.promptRecord,
+      };
+      let repairAttempt: typeof rejected | undefined;
+      try {
+        const inputLimit = modelInputLimit();
+        const repair = await request(
+          project,
+          provider,
+          "readiness",
+          "readiness_semantic_repair",
+          readinessRepairSchema(project),
+          undefined,
+          {
+            promptPath: READINESS_REPAIR_PROMPT,
+            input: JSON.stringify({
+              intake: JSON.parse(
+                await modelInput(project, "readiness", inputLimit),
+              ),
+              rejectedReadiness: result.data,
+              semanticIssueCounts: issues,
+              exactReferenceCatalogue:
+                exactReadinessReferenceCatalogue(project),
+            }),
+          },
+        );
+        repairAttempt = {
+          usage: { ...repair.usage, outcome: "Failure" },
+          promptRecord: repair.promptRecord,
+        };
+        const repaired = applyReadinessMetadataRepair(
+          project,
+          result.data,
+          repair.data,
+        );
+        result = { ...repair, data: repaired };
+      } catch (error) {
+        if (error instanceof LiveModelCallError)
+          throw new LiveModelCallError(
+            error.message,
+            error.providerCode,
+            error.usage,
+            error.promptRecord,
+            [rejected, ...error.rejectedCalls],
+          );
+        throw safeApplicationError(
+          repairAttempt?.usage ?? rejected.usage,
+          repairAttempt?.promptRecord ?? rejected.promptRecord,
+          [rejected],
+        );
+      }
+      // Only safe counts and IDs enter operational audit; exact outputs stay private.
+      project.modelUsage.push(rejected.usage);
+      project.auditEvents.push({
+        eventId: `audit-${rejected.usage.callId}-semantic-rejected`,
+        projectId: project.metadata.projectId,
+        runId: rejected.usage.runId,
+        previousState: null,
+        newState: null,
+        timestamp: new Date().toISOString(),
+        actorType: "System",
+        actorId: "readiness-semantic-boundary",
+        reason:
+          "Rejected readiness metadata before one bounded semantic repair.",
+        relatedArtifactVersion: null,
+        modelCallId: rejected.usage.callId,
+        correlationId:
+          options.correlationId ?? `${rejected.usage.callId}-repair`,
+        metadata: { providerErrorCode: "MALFORMED_OUTPUT", ...issues },
+      });
+      // A later application failure still retains the first rejected call.
+      rejectedCalls.push(rejected);
+    }
     const readiness = structuredClone(result.data);
     readiness.projectId = project.metadata.projectId;
     readiness.clarificationQuestions = readiness.clarificationQuestions
@@ -848,41 +942,25 @@ export async function runLiveModelAction(
         };
       });
     project.modelUsage.push(result.usage);
-    return applyValidatedOutput(result.usage, result.promptRecord, () => {
-      if (readiness.clarificationQuestions.length > 12)
-        throw new Error(
-          "The readiness response exceeded the bounded question contract.",
-        );
-      for (const question of readiness.clarificationQuestions) {
+    return applyValidatedOutput(
+      result.usage,
+      result.promptRecord,
+      () => {
         if (
-          question.sourceReferences.some(
-            (reference) =>
-              validateSourceReference(project, reference).length > 0,
+          hasReadinessSemanticIssues(
+            readinessSemanticIssues(project, readiness),
           )
         )
-          throw new Error("Readiness returned an invalid source reference.");
-        if (
-          question.stakeholderId &&
-          !project.stakeholderInputs.some(
-            (stakeholder) =>
-              stakeholder.stakeholderId === question.stakeholderId,
-          )
-        )
-          throw new Error("Readiness returned an unknown stakeholder.");
-      }
-      const questionIds = readiness.clarificationQuestions.map(
-        (question) => question.questionId,
-      );
-      if (new Set(questionIds).size !== questionIds.length) {
-        throw new Error("Readiness returned duplicate clarification IDs.");
-      }
-      return runDemoAction(project, action, {
-        readiness,
-        modelActorId: result.usage.model,
-        modelCallId: result.usage.callId,
-        correlationId: options.correlationId,
-      });
-    });
+          throw new Error("Readiness failed exact semantic validation.");
+        return runDemoAction(project, action, {
+          readiness,
+          modelActorId: result.usage.model,
+          modelCallId: result.usage.callId,
+          correlationId: options.correlationId,
+        });
+      },
+      rejectedCalls,
+    );
   }
 
   if (action === "generate-prd") {
