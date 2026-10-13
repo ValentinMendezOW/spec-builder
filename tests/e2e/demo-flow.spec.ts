@@ -2,6 +2,9 @@ import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import type { CanonicalProject } from "@/lib/schemas";
+import { demoIntakeAnswer } from "@/tests/e2e/demo-intake";
+
 test.beforeEach(async ({ request }) => {
   const response = await request.post("/api/projects/demo/actions", {
     data: { action: "RESET_DEMO", payload: {} },
@@ -14,6 +17,7 @@ test("complete demo journey produces a signed-off BRD package", async ({
 }) => {
   test.setTimeout(180_000);
   const suggestedQuestionIds: string[] = [];
+  let clarificationQuestions: CanonicalProject["clarificationQuestions"] = [];
   await page.route(
     "**/api/projects/*/clarifications/suggest",
     async (route) => {
@@ -21,11 +25,17 @@ test("complete demo journey produces a signed-off BRD package", async ({
         questionId: string;
       };
       suggestedQuestionIds.push(questionId);
+      const question = clarificationQuestions.find(
+        (candidate) => candidate.questionId === questionId,
+      );
+      expect(question).toBeDefined();
       await route.fulfill({
         json: {
           data: {
-            suggestion: `Use the source-backed Alta Digital position for ${questionId}, with the accountable owner retained in the decision record.`,
-            basis: "Source-backed",
+            suggestion: demoIntakeAnswer(question!),
+            basis: "Proposed assumption",
+            sourceReferences: [],
+            humanReviewRequired: true,
             rationale:
               "The supplied source package directly supports this proposed answer.",
             model: "test-qa-model",
@@ -64,13 +74,25 @@ test("complete demo journey produces a signed-off BRD package", async ({
     await expect(page.getByTestId(testId)).toContainText(name);
   }
   await expect(page.getByTestId("agent-backlog-decomposition")).toHaveCount(0);
-  await expect(page.getByTestId("pilot-definition-of-done")).toContainText(
-    "Every requirement linked to an identified authoritative source",
+  await expect(page.getByTestId("pilot-definition-of-done")).toHaveCount(0);
+  await expect(page.locator(".workflow-journey__actor")).toHaveCount(0);
+  await expect(page.locator(".topbar")).not.toContainText("Live-model mode");
+  await expect(page.locator(".topbar")).not.toContainText(
+    "Human review required",
   );
+  await page.getByTestId("review-open-findings").click();
+  await expect(page.getByTestId("dashboard-review-queue")).toBeVisible();
+  await page
+    .getByTestId("dashboard-review-queue")
+    .getByRole("button", { name: "Close", exact: true })
+    .click();
   await page.getByTestId("nav-project-setup").click();
   await expect(page.getByText("Named BA / SME reviewer")).toBeVisible();
   await expect(page.getByText("Domain Quality Guide").first()).toBeVisible();
   await expect(page.getByText("Jira structure")).toHaveCount(0);
+  await expect(page.getByText("SETUP CHECKLIST", { exact: true })).toHaveCount(
+    0,
+  );
   await page.getByTestId("nav-dashboard").click();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
@@ -79,7 +101,8 @@ test("complete demo journey produces a signed-off BRD package", async ({
   });
 
   await page.getByTestId("open-demo-project").click();
-  await expect(page.getByTestId("prd-workspace-screen")).toBeVisible();
+  await expect(page.getByTestId("readiness-screen")).toBeVisible();
+  await expect(page.getByTestId("run-readiness")).toBeEnabled();
 
   await page.getByTestId("nav-sources").click();
   await expect(page.getByTestId("sources-screen")).toBeVisible();
@@ -120,19 +143,89 @@ test("complete demo journey produces a signed-off BRD package", async ({
   await expect(clarificationChat).toContainText(
     /For (Product Owner|Architect)/,
   );
-  await page.getByTestId("answer-questions-with-ai").click();
-  await expect(page.getByTestId("answer-questions-with-ai")).toHaveCount(0);
-  await expect(page.getByTestId("workflow-notice")).toContainText(
-    "Answer Clarification completed",
+  const initialProject = (
+    await (await page.request.get("/api/projects/demo")).json()
+  ).data as CanonicalProject;
+  clarificationQuestions = initialProject.clarificationQuestions;
+  expect(
+    initialProject.clarificationQuestions.filter(
+      (question: { status: string }) => question.status === "Open",
+    ).length,
+  ).toBeGreaterThan(2);
+  await expect(page.getByTestId("stakeholder-checklist")).toBeVisible();
+  const questions = initialProject.clarificationQuestions.filter(
+    (question: { status: string }) => question.status === "Open",
   );
-  expect(suggestedQuestionIds.length).toBeGreaterThan(0);
+  let recordedAnswers = initialProject.clarificationAnswers.length;
+  for (const question of questions) {
+    await expect(page.getByTestId("answer-questions-with-ai")).toBeVisible();
+    const suggestionResponse = page.waitForResponse(
+      "**/clarifications/suggest",
+    );
+    await page.getByTestId("answer-questions-with-ai").click();
+    await suggestionResponse;
+    await expect(page.getByTestId("chat-input")).toHaveValue(
+      demoIntakeAnswer(question),
+    );
+    await expect(page.getByTestId("send-chat-answer")).toBeDisabled();
+    await page
+      .getByRole("combobox", { name: "Record this response as", exact: true })
+      .selectOption("Answered");
+    expect(suggestedQuestionIds.at(-1)).toBe(question.questionId);
+    const proposed = (
+      await (await page.request.get("/api/projects/demo")).json()
+    ).data;
+    expect(proposed.clarificationAnswers).toHaveLength(recordedAnswers);
+    const saveResponse = page.waitForResponse("**/actions");
+    await page.getByTestId("send-chat-answer").click();
+    await saveResponse;
+    await expect(page.getByTestId("workflow-notice")).toContainText(
+      "Answer Clarification completed",
+    );
+    recordedAnswers += 1;
+  }
+  expect(suggestedQuestionIds).toHaveLength(questions.length);
+  await expect(page.getByTestId("answer-questions-with-ai")).toHaveCount(0);
   await expect(clarificationChat).toContainText(
-    "Use the source-backed Alta Digital position",
+    "Reduce duplicate dossier creation",
   );
   await expect(page.getByTestId("generate-prd")).toBeEnabled();
 
   await page.getByTestId("generate-prd").click();
   await expect(page.getByTestId("prd-workspace-screen")).toBeVisible();
+  await expect(page.locator(".section-quality").first()).toContainText(
+    "Draft quality:",
+  );
+  const beforeFeedbackProject = (
+    await (await page.request.get("/api/projects/demo")).json()
+  ).data as CanonicalProject;
+  const draftFeedback = page.getByTestId("draft-feedback");
+  await draftFeedback.locator("summary").click();
+  await draftFeedback
+    .getByRole("button", { name: "Needs improvement" })
+    .click();
+  await draftFeedback
+    .getByLabel("What would improve this draft? (optional)")
+    .fill(
+      "Clarify the accountable operations owner in the complete first draft.",
+    );
+  await draftFeedback
+    .getByRole("button", { name: "Save feedback", exact: true })
+    .click();
+  await expect(draftFeedback).toContainText("Feedback saved for this version");
+  const feedbackProject = (
+    await (await page.request.get("/api/projects/demo")).json()
+  ).data;
+  expect(feedbackProject.draftFeedback.at(-1)).toMatchObject({
+    rating: "Needs improvement",
+    sectionId: null,
+    versionId: feedbackProject.prdVersions.at(-1).versionId,
+  });
+  expect(feedbackProject.prd).toEqual(beforeFeedbackProject.prd);
+  expect(feedbackProject.prdVersions).toEqual(
+    beforeFeedbackProject.prdVersions,
+  );
+  expect(feedbackProject.approvals).toEqual(beforeFeedbackProject.approvals);
   await page.locator(".citation-list button").first().click();
   await expect(
     page.getByRole("complementary", {
@@ -282,6 +375,22 @@ test("complete demo journey produces a signed-off BRD package", async ({
     actorDisplayName: "Mariana Lopez, Domain SME",
   });
 
+  await page.getByTestId("nav-run-history").click();
+  await expect(page.getByTestId("version-history")).toBeVisible();
+  await expect(page.getByLabel("Saved version")).toHaveValue(
+    signedProject.prdVersions.at(-1).versionId,
+  );
+  await expect(page.getByTestId("version-history")).toContainText(
+    "Changes from",
+  );
+  await page
+    .getByTestId("version-history")
+    .locator(".version-history__snapshot > summary")
+    .click();
+  await expect(
+    page.getByTestId("version-history").locator(".version-history__snapshot"),
+  ).toContainText(signedProject.prd.title);
+
   await page.getByTestId("nav-exports").click();
   await expect(page.getByTestId("exports-screen")).toBeVisible();
   await expect(page.getByText("JIRA", { exact: true })).toHaveCount(0);
@@ -306,6 +415,193 @@ test("complete demo journey produces a signed-off BRD package", async ({
   const annex = await readFile(annexPath!, "utf8");
   expect(annex).toContain("Technical requirements annex");
   expect(annex).toContain("Technical requirements and acceptance criteria");
+
+  // A person explicitly starts another intake cycle; approved history remains immutable.
+  await page.getByTestId("nav-prd-workspace").click();
+  await expect(page.locator('[data-testid^="edit-requirement-"]')).toHaveCount(
+    0,
+  );
+  await page.getByTestId("start-new-version").click();
+  const newVersionDialog = page.getByTestId("start-version-dialog");
+  await expect(newVersionDialog).toBeVisible();
+  await newVersionDialog
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
+  expect(
+    (await (await page.request.get("/api/projects/demo")).json()).data.prd,
+  ).toEqual(signedProject.prd);
+  await page.getByTestId("start-new-version").click();
+  await expect(
+    newVersionDialog.getByRole("button", {
+      name: "Start new version",
+      exact: true,
+    }),
+  ).toBeDisabled();
+  await newVersionDialog
+    .getByRole("textbox", { name: "Reason for this version", exact: true })
+    .fill(
+      "Clarify operations case ownership within the approved mobile and Web PyME pilot.",
+    );
+  await newVersionDialog
+    .getByRole("textbox", { name: "Scope for the next version", exact: true })
+    .fill(
+      "Keep the existing mobile and Web PyME release boundaries. Add explicit operations case ownership and review the newly supplied decision note.",
+    );
+  const startResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith("/actions") &&
+      response.request().postDataJSON()?.action === "START_NEW_VERSION",
+  );
+  await newVersionDialog
+    .getByRole("button", { name: "Start new version", exact: true })
+    .click();
+  expect((await startResponse).ok()).toBeTruthy();
+  await expect(newVersionDialog).toHaveCount(0);
+  await expect(page.getByTestId("sources-screen")).toBeVisible();
+  await expect(page.getByTestId("new-version-scope")).toContainText(
+    "Add explicit operations case ownership",
+  );
+  const newIntake = (
+    await (await page.request.get("/api/projects/demo")).json()
+  ).data as CanonicalProject;
+  expect(newIntake.metadata.projectId).toBe(signedProject.metadata.projectId);
+  expect(newIntake.prd).toBeNull();
+  expect(newIntake.qualityReport).toBeNull();
+  expect(newIntake.prdVersions).toEqual(signedProject.prdVersions);
+  expect(newIntake.approvals).toEqual(signedProject.approvals);
+  expect(newIntake.sources).toEqual(signedProject.sources);
+  expect(newIntake.intakeArchives.at(-1)).toMatchObject({
+    versionId: signedProject.prdVersions.at(-1).versionId,
+    sources: signedProject.sources,
+    qualityReport: signedProject.qualityReport,
+  });
+
+  await page.getByTestId("nav-run-history").click();
+  const archivedContext = page.getByTestId("version-context");
+  await archivedContext.locator(":scope > summary").click();
+  await expect(archivedContext).toContainText("Archived source evidence");
+  await expect(archivedContext).toContainText(
+    "alta-digital-pyme-product-brief.docx",
+  );
+  await archivedContext
+    .getByText("Quality review at this version", { exact: true })
+    .click();
+  await expect(archivedContext).toContainText(
+    `Recorded score: ${signedProject.qualityReport.compositePercent}%`,
+  );
+  await expect(
+    page.getByRole("button", { name: "Download metrics" }),
+  ).toBeDisabled();
+
+  await page.getByTestId("nav-sources").click();
+  await page.getByRole("button", { name: "Paste text", exact: true }).click();
+  await page
+    .getByLabel("Source name", { exact: true })
+    .fill("Operations ownership decision for the next version");
+  await page
+    .getByTestId("source-paste")
+    .fill(
+      "The agreed mobile and Web PyME pilot retains its existing release boundary. Every operations exception case must record its accountable case owner and the handoff decision. The Product Owner and operations lead confirm this additional ownership clarity.",
+    );
+  await page.getByTestId("add-source").click();
+  await expect(page.getByTestId("workflow-notice")).toContainText(
+    "Source added and safely extracted",
+  );
+  const withNewSource = (
+    await (await page.request.get("/api/projects/demo")).json()
+  ).data as CanonicalProject;
+  expect(withNewSource.sources).toHaveLength(signedProject.sources.length + 1);
+  expect(withNewSource.prdVersions).toEqual(signedProject.prdVersions);
+  expect(withNewSource.intakeArchives.at(-1)?.sources).toEqual(
+    signedProject.sources,
+  );
+  const nextAnalysisResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith("/actions") &&
+      response.request().postDataJSON()?.action === "RUN_READINESS",
+  );
+  await page.getByRole("button", { name: "Next: start AI discovery" }).click();
+  expect((await nextAnalysisResponse).ok()).toBeTruthy();
+  await expect(page.getByTestId("readiness-screen")).toBeVisible();
+  await expect(page.getByTestId("workflow-notice")).toContainText(
+    "Run Readiness completed",
+  );
+  const nextReadinessEnvelope = await (
+    await page.request.get("/api/projects/demo")
+  ).json();
+  const nextReadiness = nextReadinessEnvelope.data as CanonicalProject;
+  expect(nextReadinessEnvelope.data.state).toBe("CLARIFICATION_REQUIRED");
+  expect(nextReadiness.readiness).not.toBeNull();
+  expect(
+    nextReadiness.clarificationQuestions.filter(
+      (question) => question.status === "Open",
+    ).length,
+  ).toBeGreaterThan(2);
+  clarificationQuestions = nextReadiness.clarificationQuestions;
+  for (const question of nextReadiness.clarificationQuestions.filter(
+    (question) => question.status === "Open" || question.status === "Deferred",
+  )) {
+    expect(
+      (
+        await page.request.post("/api/projects/demo/actions", {
+          data: {
+            action: "ANSWER_CLARIFICATION",
+            payload: {
+              questionId: question.questionId,
+              answer: demoIntakeAnswer(question),
+              disposition: "Answered",
+              actorId: "business-analyst",
+              actorDisplayName: "Business Analyst",
+            },
+          },
+        })
+      ).ok(),
+    ).toBeTruthy();
+  }
+  const nextReadyEnvelope = await (
+    await page.request.get("/api/projects/demo")
+  ).json();
+  expect(nextReadyEnvelope.data.state).toBe("READY_TO_GENERATE");
+  expect(
+    nextReadyEnvelope.data.clarificationQuestions.filter(
+      (question: { status: string }) => question.status === "Open",
+    ),
+  ).toEqual([]);
+  expect(
+    nextReadyEnvelope.data.stakeholderInputs.filter(
+      (stakeholder: { inputStatus: string }) =>
+        stakeholder.inputStatus === "Pending",
+    ),
+  ).toEqual([]);
+  await page.reload();
+  await page.getByTestId("nav-readiness").click();
+  await expect(page.getByTestId("generate-prd")).toBeEnabled();
+  await page.getByTestId("generate-prd").click();
+  await expect(page.getByTestId("prd-workspace-screen")).toBeVisible();
+  const regenerated = (
+    await (await page.request.get("/api/projects/demo")).json()
+  ).data as CanonicalProject;
+  expect(Number.parseFloat(regenerated.prd!.version)).toBeGreaterThan(
+    Number.parseFloat(signedProject.prd.version),
+  );
+  expect(regenerated.prd!.approval).toBeNull();
+  expect(
+    regenerated.prdVersions.slice(0, signedProject.prdVersions.length),
+  ).toEqual(signedProject.prdVersions);
+  expect(regenerated.prdVersions.at(-1)?.previousVersionId).toBe(
+    signedProject.prdVersions.at(-1).versionId,
+  );
+  expect(regenerated.approvals).toEqual(signedProject.approvals);
+  expect(
+    (await page.request.get("/api/projects/demo/exports/prd-docx")).status(),
+  ).toBe(403);
+  await page.getByTestId("nav-exports").click();
+  await expect(page.getByTestId("export-approval-lock")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Download BRD in DOCX", exact: true }),
+  ).toBeDisabled();
 });
 
 test("one approval starts BRD generation from a readiness decision", async ({

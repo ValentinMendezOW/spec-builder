@@ -169,16 +169,21 @@ describe.sequential("source ingestion and persisted workflow", () => {
 
     const analyzed = await executeProjectAction("demo", "RUN_READINESS");
     expect(analyzed.workflowRuns.at(-1)?.state).toBe("CLARIFICATION_REQUIRED");
-    expect(analyzed.clarificationQuestions).toHaveLength(2);
-    const answered = await executeProjectAction(
-      "demo",
-      "ANSWER_CLARIFICATION",
-      {
-        questionId: "cq-retention",
-        response:
-          "Use seven years as a visible demo assumption pending confirmation.",
-      },
-    );
+    expect(analyzed.clarificationQuestions).toHaveLength(10);
+    let answered = await executeProjectAction("demo", "ANSWER_CLARIFICATION", {
+      questionId: "cq-retention",
+      response:
+        "Use seven years as a visible demo assumption pending confirmation.",
+    });
+    for (const question of answered.clarificationQuestions.filter(
+      (question) => question.status === "Open",
+    )) {
+      answered = await executeProjectAction("demo", "ANSWER_CLARIFICATION", {
+        questionId: question.questionId,
+        disposition: "Answered",
+        response: "The accountable contributor confirms this intake decision.",
+      });
+    }
     expect(answered.workflowRuns.at(-1)?.state).toBe("READY_TO_GENERATE");
     const generated = await executeProjectAction("demo", "GENERATE_PRD");
     expect(generated.workflowRuns.at(-1)?.state).toBe("GENERATED");
@@ -404,6 +409,21 @@ describe.sequential("source ingestion and persisted workflow", () => {
       },
       { demoMode: true },
     );
+    for (const question of (
+      await getProject("demo")
+    ).clarificationQuestions.filter((question) => question.status === "Open")) {
+      await executeProjectAction(
+        "demo",
+        "ANSWER_CLARIFICATION",
+        {
+          questionId: question.questionId,
+          disposition: "Answered",
+          response:
+            "The accountable contributor confirms this intake decision.",
+        },
+        { demoMode: true },
+      );
+    }
     await executeProjectAction("demo", "GENERATE_PRD", {}, { demoMode: true });
     let project = await executeProjectAction(
       "demo",
@@ -483,6 +503,15 @@ describe.sequential("source ingestion and persisted workflow", () => {
       questionId: "CLR-001",
       answer: "Use seven years pending control-owner confirmation.",
     });
+    for (const question of (
+      await getProject("demo")
+    ).clarificationQuestions.filter((question) => question.status === "Open")) {
+      await executeProjectAction("demo", "ANSWER_CLARIFICATION", {
+        questionId: question.questionId,
+        disposition: "Answered",
+        response: "The accountable contributor confirms this intake decision.",
+      });
+    }
     await executeProjectAction("demo", "GENERATE_PRD");
     const reviewed = await executeProjectAction("demo", "RUN_REVIEW");
     const revised =

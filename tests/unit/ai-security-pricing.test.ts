@@ -39,7 +39,7 @@ const request = {
 
 describe("model providers", () => {
   it("uses BRD authoring, review, and revision prompts in the active scope", () => {
-    expect(PROMPT_FILES.readiness).toBe("prompts/readiness-v3.md");
+    expect(PROMPT_FILES.readiness).toBe("prompts/readiness-v4.md");
     expect(PROMPT_FILES.authoring).toBe("prompts/brd-authoring-v3.md");
     expect(PROMPT_FILES.review).toBe("prompts/brd-independent-review-v3.md");
     expect(PROMPT_FILES.revision).toBe("prompts/brd-targeted-revision-v1.md");

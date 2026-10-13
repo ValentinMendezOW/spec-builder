@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createDemoProject } from "@/fixtures/demo-project";
 import {
   activeTemplateId,
@@ -23,6 +23,11 @@ import {
 import { configuredBrdReviewer, evaluatePrdApproval } from "./approval-policy";
 import { isEligibleForTargetedRevision } from "./revision-policy";
 import { transitionWorkflow } from "./state-machine";
+import {
+  nextDraftVersion,
+  approvedVersionFor,
+} from "@/lib/workflow/artifact-versions";
+import { enrichReadinessIntake } from "@/lib/workflow/intake-discovery";
 
 export const DEMO_ACTIONS = [
   "analyze-readiness",
@@ -111,17 +116,33 @@ function analyzeReadiness(
   if (readiness) {
     project.readiness = structuredClone(readiness);
     project.readiness.projectId = project.metadata.projectId;
-    if (!downstreamDeliveryEnabled) {
-      project.readiness.clarificationQuestions =
-        project.readiness.clarificationQuestions.slice(0, 2);
-    }
     project.readiness.analyzedAt = nextTimestamp(project);
-    for (const question of project.readiness.clarificationQuestions)
+    for (const question of project.readiness.clarificationQuestions) {
       question.projectId = project.metadata.projectId;
+      if (
+        input.readiness &&
+        (question.questionId === "cq-core-problem" ||
+          question.questionId === "cq-scope-boundaries" ||
+          question.questionId.startsWith("cq-stakeholder-") ||
+          question.questionId.startsWith("cq-source-conflict-") ||
+          question.questionId.startsWith("cq-consistency-") ||
+          project.stakeholderInputs.some(
+            (entry) => `cq-${entry.stakeholderId}` === question.questionId,
+          ))
+      ) {
+        question.questionId = `cq-provider-${createHash("sha256")
+          .update(
+            `${input.modelCallId ?? project.readiness.analysisId}:${question.questionId}`,
+          )
+          .digest("hex")
+          .slice(0, 40)}`;
+      }
+    }
     project.clarificationQuestions = structuredClone(
       project.readiness.clarificationQuestions,
     );
   }
+  enrichReadinessIntake(project);
   setState(
     project,
     "READINESS_ANALYZED",
@@ -206,10 +227,27 @@ function answerClarification(
   };
   if (existingAnswer) Object.assign(existingAnswer, answer);
   else project.clarificationAnswers.push(answer);
+  const stakeholder = project.stakeholderInputs.find(
+    (candidate) => candidate.stakeholderId === question.stakeholderId,
+  );
+  if (stakeholder) {
+    stakeholder.inputStatus =
+      disposition === "Answered"
+        ? "Contributed"
+        : disposition === "Not applicable"
+          ? "Not required"
+          : "Pending";
+    stakeholder.response = response;
+    stakeholder.updatedAt = timestamp;
+  }
   question.status =
-    disposition === "Answered" || disposition === "Continue with assumption"
-      ? "Answered"
-      : disposition;
+    question.purpose === "Contradiction" &&
+    disposition !== "Answered" &&
+    disposition !== "Not applicable"
+      ? "Open"
+      : disposition === "Answered" || disposition === "Continue with assumption"
+        ? "Answered"
+        : disposition;
 
   if (question.questionId === "cq-retention" && project.prd) {
     const openQuestion = project.prd.openQuestions.find(
@@ -303,6 +341,15 @@ function rebaseDemoPrdSources(
 }
 
 function generatePrd(project: CanonicalProject, input: DemoActionInput): void {
+  if (
+    !project.prd &&
+    project.clarificationQuestions.some(
+      (question) => question.status === "Open",
+    )
+  )
+    throw new Error(
+      "Resolve or explicitly defer the open intake questions before drafting.",
+    );
   const seededDemoPrd =
     !input.prd && !project.prd && project.metadata.demoMode
       ? createDemoProject().prd
@@ -311,6 +358,14 @@ function generatePrd(project: CanonicalProject, input: DemoActionInput): void {
   else if (seededDemoPrd) project.prd = structuredClone(seededDemoPrd);
   if (!project.prd)
     throw new Error("The deterministic demo PRD fixture is unavailable.");
+  if (input.prd || seededDemoPrd) {
+    project.prd.version = nextDraftVersion(project);
+    project.prd.documentId =
+      project.prdVersions.at(-1)?.snapshot.documentId ?? project.prd.documentId;
+    project.prd.language = project.metadata.outputLanguage;
+    project.prd.status = "Draft";
+    project.prd.approval = null;
+  }
   project.prd.projectId = project.metadata.projectId;
   project.prd.title = visibleArtifactTitle(project.prd.title);
   project.prd.templateId = activeTemplateId;
@@ -607,16 +662,16 @@ function revisePrd(project: CanonicalProject, input: DemoActionInput): void {
     (candidate) => candidate.findingId === "finding-weak-ac",
   );
   if (finding) finding.status = "Resolved";
-  project.prd.version = "0.2";
+  project.prd.version = nextDraftVersion(project);
   project.prd.updatedAt = nextTimestamp(project);
   const revisedRun = project.workflowRuns.at(-1);
   if (!revisedRun)
     throw new Error("A workflow run is required after revision.");
   revisedRun.revisionCount += 1;
   project.prdVersions.push({
-    versionId: `prd-version-0.2-${project.metadata.projectId}`,
+    versionId: `prd-version-${project.prd.version}-${project.metadata.projectId}`,
     projectId: project.metadata.projectId,
-    version: "0.2",
+    version: project.prd.version,
     timestamp: project.prd.updatedAt,
     actor: "MockModelProvider",
     changeReason: "Targeted acceptance-criteria revision",
@@ -680,9 +735,10 @@ function approvePrd(project: CanonicalProject, input: DemoActionInput): void {
     (!downstreamDeliveryEnabled ? configuredReviewer : undefined) ??
     input.actorDisplayName ??
     "Demo Product Owner";
+  const approvedVersion = approvedVersionFor(project.prd.version);
   const approval: Approval = {
     approvalId: project.metadata.demoMode
-      ? `approval-prd-${project.metadata.projectId}`
+      ? `approval-prd-${project.metadata.projectId}-${approvedVersion}`
       : `approval-prd-${randomUUID()}`,
     projectId: project.metadata.projectId,
     artifactType: "PRD",
@@ -702,7 +758,7 @@ function approvePrd(project: CanonicalProject, input: DemoActionInput): void {
   project.approvals.push(approval);
   project.prd.approval = approval;
   project.prd.status = "Approved";
-  project.prd.version = "1.0-approved";
+  project.prd.version = approvedVersion;
   project.prd.updatedAt = timestamp;
   for (const section of project.prd.sections) {
     if (section.content.trim()) section.status = "Approved";
@@ -740,10 +796,10 @@ function approvePrd(project: CanonicalProject, input: DemoActionInput): void {
   );
   project.prdVersions.push({
     versionId: project.metadata.demoMode
-      ? `prd-version-1.0-approved-${project.metadata.projectId}`
+      ? `prd-version-${approvedVersion}-${project.metadata.projectId}`
       : `prd-version-approved-${randomUUID()}`,
     projectId: project.metadata.projectId,
-    version: "1.0-approved",
+    version: approvedVersion,
     timestamp,
     actor: approval.actorDisplayName,
     changeReason: approval.rationale,
@@ -756,7 +812,7 @@ function approvePrd(project: CanonicalProject, input: DemoActionInput): void {
   setState(
     project,
     "APPROVED",
-    `${approval.actorDisplayName} explicitly signed off ${artifactLabel} version 1.0.`,
+    `${approval.actorDisplayName} explicitly signed off ${artifactLabel} version ${approvedVersion}.`,
     "Human",
     approval.actorId,
   );

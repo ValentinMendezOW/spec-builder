@@ -3,6 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/components/icons";
+import { ClarificationComposer } from "@/components/ClarificationComposer";
+import { RequirementDraftEditor } from "@/components/RequirementDraftEditor";
+import { StartVersionDialog } from "@/components/StartVersionDialog";
+import { DraftFeedbackForm } from "@/components/DraftFeedbackForm";
+import { StakeholderChecklist } from "@/components/StakeholderChecklist";
+import { VersionChanges, VersionHistory } from "@/components/VersionHistory";
+import { VoiceInput } from "@/components/VoiceInput";
 import {
   activeTemplateId,
   artifactLabel,
@@ -10,7 +17,18 @@ import {
   visibleArtifactTitle,
   visibleSectionTitle,
 } from "@/lib/product-scope";
-import type { CanonicalProject } from "@/lib/schemas";
+import {
+  DraftFeedbackSchema,
+  IntakeArchiveSchema,
+  ExportApprovalDecisionSchema,
+  PRDVersionSchema,
+  QualityReportSchema,
+  StakeholderInputSchema,
+  SourceReferenceSchema,
+  SourceDocumentSchema,
+  type CanonicalProject,
+} from "@/lib/schemas";
+import { comparePrdVersions } from "@/lib/validation/version-changes";
 
 type View =
   | "dashboard"
@@ -35,7 +53,8 @@ type ActionName =
   | "GENERATE_JIRA"
   | "JIRA_DRY_RUN"
   | "OVERRIDE_BLOCKER"
-  | "RESET_DEMO";
+  | "RESET_DEMO"
+  | "START_NEW_VERSION";
 
 type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "teal";
 
@@ -53,6 +72,7 @@ interface SourceItem {
   }>;
   status: "Included" | "Excluded" | "Needs review";
   preview: string;
+  createdAt?: string;
   flagged?: boolean;
 }
 
@@ -92,6 +112,7 @@ interface FindingItem {
   description: string;
   status: "Open" | "Accepted" | "Resolved" | "Rejected" | "Overridden";
   requirement?: string;
+  requirementIds?: string[];
   affectedSection?: string;
   remediation?: string;
   evidence?: string[];
@@ -131,6 +152,9 @@ interface ClarificationItem {
   detail: string;
   owner: string;
   status: "Open" | "Answered" | "Deferred" | "Not applicable";
+  purpose?: CanonicalProject["clarificationQuestions"][number]["purpose"];
+  stakeholderId?: string | null;
+  sourceReferences?: CanonicalProject["clarificationQuestions"][number]["sourceReferences"];
 }
 
 interface ClarificationAnswerItem {
@@ -174,6 +198,17 @@ interface DemoProject {
   findings: FindingItem[];
   jira: JiraItem[];
   runs: RunItem[];
+  stakeholderInputs: CanonicalProject["stakeholderInputs"];
+  draftFeedback: CanonicalProject["draftFeedback"];
+  prdVersions: CanonicalProject["prdVersions"];
+  sectionScores: NonNullable<
+    CanonicalProject["qualityReport"]
+  >["sectionScores"];
+  readinessContradictions: string[];
+  currentExportApproval: ReturnType<typeof ExportApprovalDecisionSchema.parse>;
+  intakeArchives: CanonicalProject["intakeArchives"];
+  scopeNotes: string;
+  outputLanguage: CanonicalProject["metadata"]["outputLanguage"];
 }
 
 interface ApiEnvelope {
@@ -264,6 +299,18 @@ const demoProject: DemoProject = {
   owner: "Laura Ortega, Product Owner",
   reviewer: "Mariana Lopez, Domain SME",
   qualityThreshold: 75,
+  stakeholderInputs: [],
+  draftFeedback: [],
+  prdVersions: [],
+  sectionScores: [],
+  readinessContradictions: [],
+  intakeArchives: [],
+  scopeNotes: "",
+  outputLanguage: "English",
+  currentExportApproval: {
+    allowed: false,
+    reason: "Approve the current document version before downloading exports.",
+  },
   version: "0.3",
   hasPrd: true,
   hasQualityReport: true,
@@ -842,6 +889,9 @@ export function normalizeProject(value: unknown): DemoProject {
             ["preview", "textPreview", "summary"],
             "Extracted safely. Open the source to inspect its stored preview.",
           ),
+          createdAt: SourceDocumentSchema.shape.createdAt.safeParse(
+            source.createdAt,
+          ).data,
           flagged:
             source.flagged === true ||
             warnings.some(
@@ -902,6 +952,15 @@ export function normalizeProject(value: unknown): DemoProject {
             `Needed to complete ${affectedSection}.`,
           ),
           owner,
+          purpose: question.purpose as ClarificationItem["purpose"],
+          stakeholderId:
+            typeof question.stakeholderId === "string"
+              ? question.stakeholderId
+              : null,
+          sourceReferences:
+            SourceReferenceSchema.array().safeParse(
+              question.sourceReferences ?? [],
+            ).data ?? [],
           status:
             rawStatus === "Answered" ||
             rawStatus === "Deferred" ||
@@ -1166,6 +1225,9 @@ export function normalizeProject(value: unknown): DemoProject {
               rawStatus === "Overridden"
                 ? rawStatus
                 : "Open",
+            requirementIds: affected.filter(
+              (id): id is string => typeof id === "string",
+            ),
             requirement:
               typeof affected[0] === "string" ? affected[0] : undefined,
             affectedSection:
@@ -1368,9 +1430,20 @@ export function normalizeProject(value: unknown): DemoProject {
         .includes("live")
         ? "Live-model mode"
         : "Demo mode",
-    approval: approvalValue.toLowerCase().includes("approved")
-      ? "Approved"
-      : "Draft",
+    intakeArchives:
+      IntakeArchiveSchema.array().safeParse(project.intakeArchives ?? [])
+        .data ?? [],
+    scopeNotes: readString(metadata, ["scopeNotes"], ""),
+    outputLanguage:
+      metadata.outputLanguage === "Spanish" ? "Spanish" : "English",
+    currentExportApproval: ExportApprovalDecisionSchema.safeParse(
+      project.currentExportApproval,
+    ).data ?? {
+      allowed: false,
+      reason:
+        "Approve the current document version before downloading exports.",
+    },
+    approval: approvalValue === "Approved" ? "Approved" : "Draft",
     sources,
     questions,
     answers,
@@ -1382,6 +1455,23 @@ export function normalizeProject(value: unknown): DemoProject {
     findings,
     jira,
     runs,
+    stakeholderInputs:
+      StakeholderInputSchema.array().safeParse(project.stakeholderInputs ?? [])
+        .data ?? [],
+    draftFeedback:
+      DraftFeedbackSchema.array().safeParse(project.draftFeedback ?? []).data ??
+      [],
+    prdVersions:
+      PRDVersionSchema.array().safeParse(project.prdVersions ?? []).data ?? [],
+    sectionScores:
+      QualityReportSchema.shape.sectionScores.safeParse(
+        qualityRecord.sectionScores ?? project.draftSectionScores ?? [],
+      ).data ?? [],
+    readinessContradictions: Array.isArray(readiness.contradictions)
+      ? readiness.contradictions.filter(
+          (item): item is string => typeof item === "string",
+        )
+      : [],
   };
 }
 
@@ -1451,19 +1541,33 @@ function actionLabel(action: ActionName) {
     .replace("Prd", artifactLabel);
 }
 
+interface ReviewTarget {
+  findingId?: string;
+  requirementId?: string;
+  questionId?: string;
+}
+
+type Operation =
+  | ActionName
+  | "SOURCE_UPLOAD"
+  | "PROJECT_CREATE"
+  | "STAKEHOLDER_SAVE"
+  | "FEEDBACK_SAVE"
+  | null;
+
 export function SpecBuilderApp() {
   const [activeView, setActiveView] = useState<View>("dashboard");
   const [project, setProject] = useState<DemoProject>(demoProject);
   const [loading, setLoading] = useState(true);
-  const [operation, setOperation] = useState<
-    ActionName | "SOURCE_UPLOAD" | "PROJECT_CREATE" | null
-  >(null);
+  const [operation, setOperation] = useState<Operation>(null);
+  const [reviewTarget, setReviewTarget] = useState<ReviewTarget>({});
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [correlationId, setCorrelationId] = useState<string | null>(null);
   const [persona, setPersona] = useState("Business Analyst");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [approvalOpen, setApprovalOpen] = useState(false);
+  const [startVersionOpen, setStartVersionOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -1524,8 +1628,25 @@ export function SpecBuilderApp() {
             : `AI fixes applied. Review the updated ${artifactLabel}.`
           : `${actionLabel(action)} completed.`,
       );
+      if (
+        action === "GENERATE_PRD" &&
+        updatedProject.state === "CLARIFICATION_REQUIRED"
+      ) {
+        setNotice(
+          "New contradictory input needs clarification before the draft can be generated.",
+        );
+        setActiveView("readiness");
+        return false;
+      }
       if (action === "APPROVE_PRD") {
         setApprovalOpen(false);
+      }
+      if (action === "START_NEW_VERSION") {
+        setStartVersionOpen(false);
+        navigate("sources");
+        setNotice(
+          "New version started. Review the updated scope, source evidence, and stakeholder input before drafting.",
+        );
       }
       if (action === "RESET_DEMO") setActiveView("dashboard");
       return true;
@@ -1660,7 +1781,8 @@ export function SpecBuilderApp() {
     }
   }
 
-  function navigate(view: View) {
+  function navigate(view: View, target: ReviewTarget = {}) {
+    setReviewTarget(target);
     setActiveView(view);
     setSidebarOpen(false);
     requestAnimationFrame(() => {
@@ -1671,6 +1793,64 @@ export function SpecBuilderApp() {
     });
   }
 
+  async function saveRecord(
+    kind: "stakeholders" | "feedback",
+    input: Record<string, unknown>,
+  ) {
+    setOperation(
+      kind === "stakeholders" ? "STAKEHOLDER_SAVE" : "FEEDBACK_SAVE",
+    );
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch(
+        `/api/projects/${encodeURIComponent(project.id)}/${kind}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify(input),
+        },
+      );
+      const body = (await response.json()) as ApiEnvelope;
+      if (!response.ok)
+        throw new Error(apiMessage(body, "Your input could not be saved."));
+      setProject(normalizeProject(body));
+      setCorrelationId(body.correlationId ?? null);
+      setNotice(
+        kind === "stakeholders"
+          ? "Stakeholder input saved. Review the discovery questions before drafting."
+          : "Feedback saved for this draft version.",
+      );
+      return true;
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Your input could not be saved.",
+      );
+      return false;
+    } finally {
+      setOperation(null);
+    }
+  }
+
+  useEffect(() => {
+    const targetId = reviewTarget.findingId
+      ? `finding-${reviewTarget.findingId}`
+      : reviewTarget.requirementId
+        ? `requirement-${reviewTarget.requirementId}`
+        : null;
+    if (!targetId) return;
+    requestAnimationFrame(() => {
+      const target = document.getElementById(targetId);
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+      target?.focus({ preventScroll: true });
+    });
+  }, [activeView, reviewTarget]);
+
   const screenProps: ScreenProps = {
     project,
     busy: operation,
@@ -1679,6 +1859,13 @@ export function SpecBuilderApp() {
     onApprove: () => void openApproval(),
     onCreateProject: createProject,
     persona,
+    reviewTarget,
+    onSaveRecord: saveRecord,
+    onStartNewVersion: () => {
+      setError(null);
+      setNotice(null);
+      setStartVersionOpen(true);
+    },
   };
 
   return (
@@ -1795,6 +1982,22 @@ export function SpecBuilderApp() {
         </footer>
       </div>
 
+      {startVersionOpen ? (
+        <StartVersionDialog
+          version={project.version}
+          scopeNotes={project.scopeNotes}
+          outputLanguage={project.outputLanguage}
+          busy={operation === "START_NEW_VERSION"}
+          error={error}
+          onCancel={() => setStartVersionOpen(false)}
+          onConfirm={(input) =>
+            runAction("START_NEW_VERSION", {
+              ...input,
+              actorDisplayName: persona,
+            })
+          }
+        />
+      ) : null}
       {approvalOpen ? (
         <ApprovalDialog
           busy={operation === "APPROVE_PRD"}
@@ -1818,12 +2021,18 @@ export function SpecBuilderApp() {
 
 interface ScreenProps {
   project: DemoProject;
-  busy: ActionName | "SOURCE_UPLOAD" | "PROJECT_CREATE" | null;
+  busy: Operation;
   onAction: (
     action: ActionName,
     payload?: Record<string, unknown>,
   ) => Promise<boolean>;
-  onNavigate: (view: View) => void;
+  onNavigate: (view: View, target?: ReviewTarget) => void;
+  reviewTarget: ReviewTarget;
+  onSaveRecord: (
+    kind: "stakeholders" | "feedback",
+    input: Record<string, unknown>,
+  ) => Promise<boolean>;
+  onStartNewVersion: () => void;
   onApprove: () => void;
   onCreateProject: (input: Record<string, unknown>) => Promise<boolean>;
   persona: string;
@@ -1960,23 +2169,6 @@ function Topbar({
         >
           <span>Create {artifactLabel}</span>
         </Button>
-        <StatusChip label={project.mode} tone="teal" />
-        <StatusChip
-          label={
-            !project.hasPrd
-              ? `${artifactLabel} not generated`
-              : project.approval === "Approved"
-                ? "Approved"
-                : "Human review required"
-          }
-          tone={
-            !project.hasPrd
-              ? "neutral"
-              : project.approval === "Approved"
-                ? "success"
-                : "warning"
-          }
-        />
         <details
           className="persona-menu"
           onBlur={(event) => {
@@ -2120,11 +2312,6 @@ function WorkflowJourney({
           }
           key={`${step.actor}-${step.label}`}
         >
-          <span
-            className={`workflow-journey__actor workflow-journey__actor--${step.actor.toLowerCase()}`}
-          >
-            {step.actor}
-          </span>
           {step.label}
         </button>
       ))}
@@ -2523,6 +2710,9 @@ function AgentTeamPanel({ project }: { project: DemoProject }) {
 }
 
 function DashboardScreen({ project, onNavigate }: ScreenProps) {
+  const [reviewQueue, setReviewQueue] = useState<
+    "requirements" | "findings" | null
+  >(null);
   const dashboardStage = workflowStage(project.state, {
     hasPrd: project.hasPrd,
     approval: project.approval,
@@ -2553,7 +2743,27 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
   const openFindings = project.findings.filter(
     (finding) => finding.status === "Open",
   );
+  const sourceContradictions = project.hasPrd
+    ? []
+    : project.readinessContradictions.filter((contradiction, index) => {
+        const question =
+          project.questions.find(
+            (item) =>
+              item.purpose === "Contradiction" &&
+              (item.detail.includes(contradiction) ||
+                contradiction.includes(item.detail)),
+          ) ??
+          project.questions.filter((item) => item.purpose === "Contradiction")[
+            index
+          ];
+        return (
+          !question ||
+          question.status === "Open" ||
+          question.status === "Deferred"
+        );
+      });
   const resumeInChat = [
+    "SOURCES_INGESTED",
     "READINESS_ANALYZED",
     "CLARIFICATION_REQUIRED",
     "READY_TO_GENERATE",
@@ -2563,7 +2773,7 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
     <div className="screen dashboard-screen" data-testid="dashboard-screen">
       <ScreenHeader
         eyebrow="Requirements portfolio"
-        title="Welcome, Francisco"
+        title="Your requirements workspace"
         description={`Turn fragmented source evidence into a traceable, review-ready ${artifactLabel} for ${project.product}.`}
         actions={
           <Button icon="plus" onClick={() => onNavigate("project-setup")}>
@@ -2656,40 +2866,6 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
 
       <AgentTeamPanel project={project} />
 
-      <Card className="pilot-scope" data-testid="pilot-definition-of-done">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">PILOT DEFINITION OF DONE</p>
-            <h2>A source-grounded first-draft {artifactLabel}</h2>
-            <p>
-              One product, English or Spanish, with mandatory human sign-off.
-            </p>
-          </div>
-          <StatusChip label={`${artifactLabel} scope`} tone="teal" />
-        </div>
-        <ul className="pilot-scope__criteria">
-          <li>
-            <Icon name="check" size={16} /> Domain Quality Guide threshold met
-          </li>
-          <li>
-            <Icon name="check" size={16} /> Every requirement linked to an
-            identified authoritative source
-          </li>
-          <li>
-            <Icon name="check" size={16} /> Bank-specific language confirmed by
-            a named SME
-          </li>
-          <li>
-            <Icon name="check" size={16} /> Versioned BA sign-off and audit
-            trail recorded
-          </li>
-          <li>
-            <Icon name="check" size={16} /> Input-complete to accepted-draft
-            cycle time captured against the pilot target
-          </li>
-        </ul>
-      </Card>
-
       <section
         className="metric-grid metric-grid--four"
         aria-label="Project overview"
@@ -2714,12 +2890,30 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
             <Icon name="clipboard" />
           </span>
           <div>
-            <small>Requirements</small>
-            <strong>{project.requirements.length}</strong>
-            <p>
-              <span className="text-success">{traceability}%</span>{" "}
-              source-backed
-            </p>
+            <button
+              className="metric-review-button"
+              type="button"
+              aria-expanded={reviewQueue === "requirements"}
+              aria-controls={reviewQueue ? "dashboard-review-queue" : undefined}
+              onClick={() =>
+                setReviewQueue(
+                  reviewQueue === "requirements" ? null : "requirements",
+                )
+              }
+              data-testid="review-requirements"
+            >
+              <small>Requirements</small>
+              <strong>{project.requirements.length}</strong>
+              <span>
+                {
+                  project.requirements.filter(
+                    (requirement) => requirement.status === "Conflicting",
+                  ).length
+                }{" "}
+                contradictions · {traceability}% with sources
+              </span>
+              <b>Inspect requirements →</b>
+            </button>
           </div>
         </Card>
         <Card className="metric-card">
@@ -2727,21 +2921,30 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
             <Icon name="warning" />
           </span>
           <div>
-            <small>Open findings</small>
-            <strong>{openFindings.length}</strong>
-            <p>
-              {
-                openFindings.filter(
-                  (finding) => finding.severity === "Critical",
-                ).length
-              }{" "}
-              critical ·{" "}
-              {
-                openFindings.filter((finding) => finding.severity === "High")
-                  .length
-              }{" "}
-              high
-            </p>
+            <button
+              className="metric-review-button"
+              type="button"
+              aria-expanded={reviewQueue === "findings"}
+              aria-controls={reviewQueue ? "dashboard-review-queue" : undefined}
+              onClick={() =>
+                setReviewQueue(reviewQueue === "findings" ? null : "findings")
+              }
+              data-testid="review-open-findings"
+            >
+              <small>Open findings</small>
+              <strong>
+                {openFindings.length + sourceContradictions.length}
+              </strong>
+              <span>
+                {
+                  openFindings.filter(
+                    (finding) => finding.severity === "Critical",
+                  ).length
+                }{" "}
+                critical · {sourceContradictions.length} source contradictions
+              </span>
+              <b>Review specific items →</b>
+            </button>
           </div>
         </Card>
         <Card className="metric-card">
@@ -2763,11 +2966,163 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
           </div>
         </Card>
       </section>
+      {reviewQueue ? (
+        <Card
+          id="dashboard-review-queue"
+          className="dashboard-review-queue"
+          data-testid="dashboard-review-queue"
+        >
+          <div className="panel-heading">
+            <h2>
+              {reviewQueue === "requirements"
+                ? "Requirements to inspect"
+                : "Items needing review"}
+            </h2>
+            <Button variant="quiet" onClick={() => setReviewQueue(null)}>
+              Close
+            </Button>
+          </div>
+          {reviewQueue === "requirements" ? (
+            project.requirements.length ? (
+              <ul className="review-queue-list">
+                {[...project.requirements]
+                  .sort(
+                    (left, right) =>
+                      Number(right.status === "Conflicting") -
+                      Number(left.status === "Conflicting"),
+                  )
+                  .map((requirement) => {
+                    const findings = openFindings.filter(
+                      (finding) =>
+                        finding.requirementIds?.includes(requirement.id) ||
+                        finding.requirement === requirement.id,
+                    );
+                    return (
+                      <li key={requirement.id}>
+                        <h3>
+                          {requirement.id} · {requirement.title}
+                        </h3>
+                        <p>{requirement.description}</p>
+                        {requirement.status === "Conflicting" ? (
+                          <p className="text-danger">
+                            Contradictory evidence requires an owner decision.
+                          </p>
+                        ) : null}
+                        {findings.map((finding) => (
+                          <p key={finding.id}>
+                            <strong>{finding.title}:</strong>{" "}
+                            {finding.description}
+                          </p>
+                        ))}
+                        <Button
+                          onClick={() =>
+                            onNavigate("prd-workspace", {
+                              requirementId: requirement.id,
+                            })
+                          }
+                        >
+                          Open requirement & sources
+                        </Button>
+                        {findings.map((finding) => (
+                          <Button
+                            key={finding.id}
+                            variant="quiet"
+                            onClick={() =>
+                              onNavigate("quality-review", {
+                                findingId: finding.id,
+                              })
+                            }
+                          >
+                            Review {finding.id}
+                          </Button>
+                        ))}
+                      </li>
+                    );
+                  })}
+              </ul>
+            ) : (
+              <p>
+                Requirements appear after the first draft. Review the discovery
+                questions to resolve scope and evidence gaps.
+              </p>
+            )
+          ) : (
+            <ul className="review-queue-list">
+              {sourceContradictions.map((contradiction, index) => {
+                const question =
+                  project.questions.find(
+                    (item) =>
+                      item.purpose === "Contradiction" &&
+                      (item.detail.includes(contradiction) ||
+                        contradiction.includes(item.detail)),
+                  ) ??
+                  project.questions.filter(
+                    (item) => item.purpose === "Contradiction",
+                  )[index];
+                return (
+                  <li key={contradiction}>
+                    <h3>Source contradiction</h3>
+                    <p>{contradiction}</p>
+                    {question ? <p>Decision owner: {question.owner}</p> : null}
+                    <Button
+                      onClick={() =>
+                        onNavigate("readiness", { questionId: question?.id })
+                      }
+                    >
+                      Review conflicting input
+                    </Button>
+                  </li>
+                );
+              })}
+              {openFindings.map((finding) => (
+                <li key={finding.id}>
+                  <h3>{finding.title}</h3>
+                  <p>{finding.description}</p>
+                  {finding.evidence?.length ? (
+                    <details>
+                      <summary>Inspect conflicting evidence</summary>
+                      <ul>
+                        {finding.evidence.map((evidence) => (
+                          <li key={evidence}>{evidence}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : null}
+                  {finding.requirementIds?.map((id) => (
+                    <Button
+                      key={id}
+                      variant="quiet"
+                      onClick={() =>
+                        onNavigate("prd-workspace", { requirementId: id })
+                      }
+                    >
+                      Open {id}
+                    </Button>
+                  ))}
+                  <Button
+                    onClick={() =>
+                      onNavigate("quality-review", { findingId: finding.id })
+                    }
+                  >
+                    Review finding {finding.id}
+                  </Button>
+                </li>
+              ))}
+              {!openFindings.length && !sourceContradictions.length ? (
+                <li>No open findings or source contradictions.</li>
+              ) : null}
+            </ul>
+          )}
+        </Card>
+      ) : null}
     </div>
   );
 }
 
 function ProjectSetupScreen({ busy, onCreateProject }: ScreenProps) {
+  const [notes, setNotes] = useState(
+    "Alta Digital PyME pilot covering mobile app and Web PyME onboarding journeys.",
+  );
   async function submitProject(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -2835,7 +3190,7 @@ function ProjectSetupScreen({ busy, onCreateProject }: ScreenProps) {
       />
       <form
         id="project-setup-form"
-        className="form-layout"
+        className="form-layout form-layout--focused"
         onSubmit={(event) => void submitProject(event)}
       >
         <div className="form-main">
@@ -2936,11 +3291,24 @@ function ProjectSetupScreen({ busy, onCreateProject }: ScreenProps) {
                 <span>Notes</span>
                 <textarea
                   name="notes"
+                  maxLength={2500}
                   rows={3}
-                  defaultValue="Alta Digital PyME pilot covering mobile app and Web PyME onboarding journeys."
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
                 />
               </label>
             </div>
+            <VoiceInput
+              disabled={Boolean(busy)}
+              onConfirm={(transcript) =>
+                setNotes((previous) =>
+                  [previous, transcript]
+                    .filter(Boolean)
+                    .join("\n\n")
+                    .slice(0, 2500),
+                )
+              }
+            />
           </Card>
 
           <Card className="form-section">
@@ -3109,42 +3477,6 @@ function ProjectSetupScreen({ busy, onCreateProject }: ScreenProps) {
             </Card>
           ) : null}
         </div>
-        <aside className="form-aside">
-          <Card className="help-card">
-            <p className="eyebrow">SETUP CHECKLIST</p>
-            <h3>Ready to continue</h3>
-            <ul className="check-list">
-              <li>
-                <Icon name="check" />
-                Business context
-              </li>
-              <li>
-                <Icon name="check" />
-                Owners assigned
-              </li>
-              <li>
-                <Icon name="check" />
-                Template selected
-              </li>
-              <li>
-                <Icon name="check" />
-                Systems and integrations
-              </li>
-              <li>
-                <Icon name="check" />
-                Quality Guide and reviewer
-              </li>
-            </ul>
-          </Card>
-          <Card className="help-card help-card--tint">
-            <Icon name="shield" />
-            <h3>Human review stays mandatory</h3>
-            <p>
-              Profiles help organize the draft. A qualified reviewer still owns
-              every requirement and approval decision.
-            </p>
-          </Card>
-        </aside>
       </form>
     </div>
   );
@@ -3295,6 +3627,16 @@ function SourcesScreen({
           </>
         }
       />
+      {project.scopeNotes ? (
+        <Card className="new-version-scope" data-testid="new-version-scope">
+          <h2>Scope for this version</h2>
+          <p>{project.scopeNotes}</p>
+          <small>
+            {project.outputLanguage} output · Review these boundaries against
+            the source evidence and stakeholder decisions.
+          </small>
+        </Card>
+      ) : null}
       {demoPackError ? (
         <div className="inline-alert inline-alert--warning" role="alert">
           <Icon name="warning" size={17} />
@@ -3430,7 +3772,12 @@ function SourcesScreen({
                 <div>
                   <p className="eyebrow">SOURCE PREVIEW</p>
                   <h2>{selectedSource.name}</h2>
-                  <span>{selectedSource.id} · Extracted today at 09:54</span>
+                  <span>
+                    {selectedSource.id}
+                    {selectedSource.createdAt
+                      ? ` · Added ${new Date(selectedSource.createdAt).toLocaleString()}`
+                      : ""}
+                  </span>
                 </div>
                 <button
                   className="icon-button"
@@ -3696,30 +4043,18 @@ function ReadinessScreen({
   persona,
   onAction,
   onNavigate,
+  onSaveRecord,
+  reviewTarget,
 }: ScreenProps) {
-  const [message, setMessage] = useState("");
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(
-    null,
+    reviewTarget.questionId ?? null,
   );
-  const [suggestingQuestionId, setSuggestingQuestionId] = useState<
-    string | null
-  >(null);
-  const [suggestionError, setSuggestionError] = useState<string | null>(null);
-  const [suggestionMeta, setSuggestionMeta] = useState<{
-    questionId: string;
-    basis: "Source-backed" | "Proposed assumption";
-    model: string;
-    latencyMs: number;
-  } | null>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const includedSources = project.sources.filter(
     (source) => source.status === "Included",
   ).length;
   const questions = project.questions.filter(
     (question) => question.status === "Open",
-  );
-  const questionsToAnswerWithAi = project.questions.filter(
-    (question) => question.status === "Open" || question.status === "Deferred",
   );
   const answeredQuestions = project.questions.filter(
     (question) => question.status !== "Open",
@@ -3737,7 +4072,8 @@ function ReadinessScreen({
     (question) => question.id === selectedQuestionId,
   );
   const activeQuestion =
-    selectedQuestion?.status === "Deferred"
+    selectedQuestion?.status === "Deferred" ||
+    selectedQuestion?.status === "Open"
       ? selectedQuestion
       : nextOpenQuestion;
   const currentQuestion = activeQuestion;
@@ -3763,46 +4099,16 @@ function ReadinessScreen({
       | "Continue with assumption" = "Answered",
     question = activeQuestion,
   ) {
-    if (!question || !response.trim()) return;
-    if (
-      await onAction("ANSWER_CLARIFICATION", {
-        questionId: question.id,
-        answer: response.trim(),
-        disposition,
-        actorId: persona.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
-        actorDisplayName: persona,
-      })
-    ) {
-      setMessage("");
-      setSelectedQuestionId(null);
-      setSuggestionMeta(null);
-      setSuggestionError(null);
-    }
-  }
-
-  async function draftAnswerWithAi(question: ClarificationItem) {
-    setSuggestingQuestionId(question.id);
-    setSuggestionError(null);
-    try {
-      const { text, basis, model, latencyMs } =
-        await requestAiSuggestion(question);
-      setSelectedQuestionId(question.id);
-      setMessage(text);
-      setSuggestionMeta({
-        questionId: question.id,
-        basis,
-        model,
-        latencyMs,
-      });
-    } catch (error) {
-      setSuggestionError(
-        error instanceof Error
-          ? error.message
-          : "The AI agent could not draft an answer.",
-      );
-    } finally {
-      setSuggestingQuestionId(null);
-    }
+    if (!question || !response.trim()) return false;
+    const saved = await onAction("ANSWER_CLARIFICATION", {
+      questionId: question.id,
+      answer: response.trim(),
+      disposition,
+      actorId: persona.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
+      actorDisplayName: persona,
+    });
+    if (saved) setSelectedQuestionId(null);
+    return saved;
   }
 
   async function requestAiSuggestion(question: ClarificationItem) {
@@ -3836,39 +4142,11 @@ function ReadinessScreen({
       model: readString(suggestion, ["model"], "configured AI model"),
       latencyMs:
         typeof suggestion.latencyMs === "number" ? suggestion.latencyMs : 0,
+      sourceReferences:
+        SourceReferenceSchema.array().safeParse(
+          suggestion.sourceReferences ?? [],
+        ).data ?? [],
     };
-  }
-
-  async function answerRemainingWithAi() {
-    setSuggestingQuestionId("all");
-    setSuggestionError(null);
-    try {
-      for (const question of questionsToAnswerWithAi) {
-        const suggestion = await requestAiSuggestion(question);
-        const saved = await onAction("ANSWER_CLARIFICATION", {
-          questionId: question.id,
-          answer: suggestion.text,
-          disposition:
-            suggestion.basis === "Source-backed"
-              ? "Answered"
-              : "Continue with assumption",
-          actorId: persona.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
-          actorDisplayName: `${persona} (AI-assisted)`,
-        });
-        if (!saved) throw new Error("An AI answer could not be saved.");
-      }
-      setMessage("");
-      setSelectedQuestionId(null);
-      setSuggestionMeta(null);
-    } catch (error) {
-      setSuggestionError(
-        error instanceof Error
-          ? error.message
-          : "The AI agent could not complete the Q&A.",
-      );
-    } finally {
-      setSuggestingQuestionId(null);
-    }
   }
 
   async function approveDecisionAndContinue() {
@@ -3956,6 +4234,53 @@ function ReadinessScreen({
         }
       />
 
+      <StakeholderChecklist
+        stakeholders={project.stakeholderInputs}
+        questions={project.questions}
+        disabled={Boolean(busy) || project.hasPrd}
+        locked={project.hasPrd}
+        onSave={(input) => onSaveRecord("stakeholders", input)}
+        onQuestion={(id) => {
+          setSelectedQuestionId(id);
+          document
+            .getElementById("clarifications")
+            ?.scrollIntoView({ behavior: "smooth" });
+        }}
+      />
+
+      {project.questions.length ? (
+        <details className="card discovery-question-list">
+          <summary>
+            Discovery questions · {project.questions.length} total ·{" "}
+            {questions.length} open
+          </summary>
+          <ol>
+            {project.questions.map((question) => (
+              <li key={question.id}>
+                <button
+                  type="button"
+                  disabled={
+                    question.status !== "Open" && question.status !== "Deferred"
+                  }
+                  onClick={() => {
+                    setSelectedQuestionId(question.id);
+                    document
+                      .getElementById("clarifications")
+                      ?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                >
+                  {question.title}
+                </button>
+                <span>
+                  {question.owner} · {question.purpose ?? "Source gap"} ·{" "}
+                  {question.status}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </details>
+      ) : null}
+
       <Card
         id="clarifications"
         className="agent-chat"
@@ -3992,9 +4317,9 @@ function ReadinessScreen({
             <div>
               <small>{artifactLabel} intake agent</small>
               <p>
-                I review your evidence, ask for decisions I cannot safely make,
-                and pass the reviewed context to the {artifactLabel} drafting
-                agent.
+                Let’s establish the problem, success measures, and scope before
+                drafting. I compare stakeholder input with your sources and ask
+                accountable owners to clarify gaps or contradictory decisions.
               </p>
             </div>
           </div>
@@ -4064,8 +4389,32 @@ function ReadinessScreen({
                     <StatusChip label="Approval needed" tone="warning" />
                   ) : null}
                 </div>
+                <small>{currentQuestion.purpose ?? "Source gap"}</small>
                 <h3>{currentQuestion.title}</h3>
                 <p>{currentQuestion.detail}</p>
+                {currentQuestion.sourceReferences?.length ? (
+                  <details className="question-evidence">
+                    <summary>Inspect source evidence</summary>
+                    <ul>
+                      {currentQuestion.sourceReferences.map((reference) => (
+                        <li
+                          key={`${reference.documentId}-${reference.chunkId}`}
+                        >
+                          <strong>
+                            {project.sources.find(
+                              (source) => source.id === reference.documentId,
+                            )?.name ?? reference.documentId}
+                            {reference.sectionHeading
+                              ? ` · ${reference.sectionHeading}`
+                              : ""}
+                          </strong>
+                          <p>{reference.shortEvidenceSnippet}</p>
+                          <small>{reference.chunkId}</small>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : null}
               </div>
             </div>
           ) : project.state === "BLOCKED" ? (
@@ -4170,15 +4519,11 @@ function ReadinessScreen({
                 <button
                   type="button"
                   key={question.id}
-                  disabled={Boolean(suggestingQuestionId)}
-                  onClick={() => void draftAnswerWithAi(question)}
+                  disabled={Boolean(busy)}
+                  onClick={() => setSelectedQuestionId(question.id)}
                 >
                   <span>{question.title}</span>
-                  <b>
-                    {suggestingQuestionId === question.id
-                      ? "Drafting..."
-                      : "Draft with AI"}
-                  </b>
+                  <b>Review question</b>
                 </button>
               ))}
             </div>
@@ -4187,151 +4532,22 @@ function ReadinessScreen({
             <div className="chat-typing" role="status">
               Saving your decision…
             </div>
-          ) : suggestingQuestionId ? (
-            <div className="chat-typing" role="status">
-              The discovery agent is grounding a suggested answer in the source
-              pack...
-            </div>
           ) : null}
           <div ref={chatEndRef} />
         </div>
 
         {currentQuestion ? (
-          <form
-            className="agent-chat__composer"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void sendAnswer(
-                message,
-                suggestionMeta?.questionId === currentQuestion.id &&
-                  suggestionMeta.basis === "Proposed assumption"
-                  ? "Continue with assumption"
-                  : "Answered",
-              );
-            }}
-          >
-            <label className="sr-only" htmlFor="chat-answer">
-              Reply to the {artifactLabel} intake agent
-            </label>
-            <textarea
-              id="chat-answer"
-              rows={2}
-              value={message}
-              disabled={
-                busy === "ANSWER_CLARIFICATION" || Boolean(suggestingQuestionId)
-              }
-              data-testid="chat-input"
-              placeholder={`Reply as ${persona}…`}
-              onChange={(event) => setMessage(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  void sendAnswer(
-                    message,
-                    suggestionMeta?.questionId === currentQuestion.id &&
-                      suggestionMeta.basis === "Proposed assumption"
-                      ? "Continue with assumption"
-                      : "Answered",
-                  );
-                }
-              }}
-            />
-            {suggestionMeta &&
-            suggestionMeta.questionId === currentQuestion?.id ? (
-              <div className="ai-draft-note" role="status">
-                <Icon name="sparkle" size={15} />
-                <span>
-                  <strong>AI draft, human decision required.</strong> Generated
-                  live by {suggestionMeta.model}
-                  {suggestionMeta.latencyMs
-                    ? ` in ${(suggestionMeta.latencyMs / 1000).toFixed(1)}s`
-                    : ""}
-                  . Basis: {suggestionMeta.basis}. Review or edit before
-                  sending.
-                </span>
-              </div>
-            ) : null}
-            {suggestionError ? (
-              <div className="ai-draft-note ai-draft-note--error" role="alert">
-                <Icon name="warning" size={15} />
-                <span>{suggestionError}</span>
-              </div>
-            ) : null}
-            <div className="agent-chat__composer-actions">
-              <Button
-                type="button"
-                icon="sparkle"
-                busy={suggestingQuestionId === "all"}
-                disabled={Boolean(suggestingQuestionId)}
-                data-testid="answer-questions-with-ai"
-                onClick={() => void answerRemainingWithAi()}
-              >
-                Answer {questionsToAnswerWithAi.length} with AI
-              </Button>
-              {currentQuestion.status !== "Deferred" ? (
-                <Button
-                  type="button"
-                  variant="quiet"
-                  disabled={
-                    busy === "ANSWER_CLARIFICATION" ||
-                    Boolean(suggestingQuestionId)
-                  }
-                  onClick={() =>
-                    void sendAnswer(
-                      `Deferred pending confirmation from ${currentQuestion.owner}.`,
-                      "Deferred",
-                    )
-                  }
-                >
-                  Defer
-                </Button>
-              ) : null}
-              <Button
-                type="button"
-                variant="quiet"
-                disabled={
-                  busy === "ANSWER_CLARIFICATION" ||
-                  Boolean(suggestingQuestionId)
-                }
-                onClick={() =>
-                  void sendAnswer(
-                    `Not applicable to the scope of this ${artifactLabel}.`,
-                    "Not applicable",
-                  )
-                }
-              >
-                Not applicable
-              </Button>
-              <Button
-                type="button"
-                variant="quiet"
-                disabled={
-                  busy === "ANSWER_CLARIFICATION" ||
-                  Boolean(suggestingQuestionId)
-                }
-                onClick={() =>
-                  void sendAnswer(
-                    "Proceed as an explicit assumption pending owner confirmation.",
-                    "Continue with assumption",
-                  )
-                }
-              >
-                Continue with assumption
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                icon="arrow-right"
-                busy={busy === "ANSWER_CLARIFICATION"}
-                disabled={!message.trim() || Boolean(suggestingQuestionId)}
-                data-testid="send-chat-answer"
-              >
-                {suggestionMeta?.questionId === currentQuestion.id
-                  ? "Accept & continue"
-                  : "Send answer"}
-              </Button>
-            </div>
-          </form>
+          <ClarificationComposer
+            key={`${currentQuestion.id}:${currentQuestion.title}:${currentQuestion.detail}`}
+            question={currentQuestion}
+            persona={persona}
+            sources={project.sources}
+            disabled={Boolean(busy)}
+            onSuggest={() => requestAiSuggestion(currentQuestion)}
+            onSend={(text, disposition) =>
+              sendAnswer(text, disposition, currentQuestion)
+            }
+          />
         ) : null}
       </Card>
 
@@ -4483,12 +4699,16 @@ function PrdWorkspaceScreen({
   busy,
   onAction,
   onNavigate,
+  onSaveRecord,
+  persona,
+  reviewTarget,
+  onStartNewVersion,
 }: ScreenProps) {
   const [activeSectionId, setActiveSectionId] = useState(
     project.prdSections[0]?.id ?? "",
   );
   const [selectedId, setSelectedId] = useState(
-    project.requirements[0]?.id ?? "",
+    reviewTarget.requirementId ?? project.requirements[0]?.id ?? "",
   );
   const [filter, setFilter] = useState("All requirements");
   const [dirty, setDirty] = useState(false);
@@ -4502,6 +4722,17 @@ function PrdWorkspaceScreen({
   const [activeCitation, setActiveCitation] = useState<string | null>(null);
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [sectionContent, setSectionContent] = useState("");
+  const currentVersion =
+    project.prdVersions.find(
+      (version) => version.version === project.version,
+    ) ?? project.prdVersions.at(-1);
+  const previousVersion =
+    project.prdVersions.find(
+      (version) => version.versionId === currentVersion?.previousVersionId,
+    ) ?? null;
+  const versionChanges = currentVersion
+    ? comparePrdVersions(previousVersion, currentVersion)
+    : [];
   const approved = project.approval === "Approved";
   const activeSection =
     project.prdSections.find((section) => section.id === activeSectionId) ??
@@ -4548,35 +4779,37 @@ function PrdWorkspaceScreen({
   const relatedFindings = project.findings.filter(
     (finding) =>
       finding.requirement === selectedRequirement?.id ||
+      Boolean(
+        selectedRequirement &&
+          finding.requirementIds?.includes(selectedRequirement.id),
+      ) ||
       sectionMatches(activeSection, finding),
   );
-  const sourceBackedPercent = project.requirements.length
-    ? Math.round(
-        (project.requirements.filter((item) => item.citations.length > 0)
-          .length /
-          project.requirements.length) *
-          100,
-      )
-    : 0;
-  const inferredPercent = project.requirements.length
-    ? Math.round(
-        (project.requirements.filter((item) => item.status === "Inferred")
-          .length /
-          project.requirements.length) *
-          100,
-      )
-    : 0;
-  const humanApprovedPercent = project.requirements.length
-    ? Math.round(
-        (project.requirements.filter((item) => item.status === "Human-approved")
-          .length /
-          project.requirements.length) *
-          100,
-      )
-    : 0;
-  const conflictCount = project.requirements.filter(
+  const conflictingRequirements = project.requirements.filter(
     (item) => item.status === "Conflicting",
-  ).length;
+  );
+  const unresolvedConflictFindings = project.findings.filter(
+    (finding) =>
+      finding.status === "Open" &&
+      (/conflict|contradict|consistency/i.test(
+        `${finding.title} ${finding.description}`,
+      ) ||
+        conflictingRequirements.some(
+          (requirement) =>
+            finding.requirementIds?.includes(requirement.id) ||
+            finding.requirement === requirement.id,
+        )),
+  );
+  const conflictCount =
+    unresolvedConflictFindings.length +
+    conflictingRequirements.filter(
+      (requirement) =>
+        !unresolvedConflictFindings.some(
+          (finding) =>
+            finding.requirementIds?.includes(requirement.id) ||
+            finding.requirement === requirement.id,
+        ),
+    ).length;
   const includedSections = project.prdSections.filter(
     (section) =>
       section.requirementLevel !== "Optional" ||
@@ -4598,6 +4831,10 @@ function PrdWorkspaceScreen({
 
   function openEvidence(requirement: RequirementItem, citation?: string) {
     setSelectedId(requirement.id);
+    const section = project.prdSections.find((section) =>
+      section.requirementIds.includes(requirement.id),
+    );
+    if (section) setActiveSectionId(section.id);
     setActiveCitation(citation ?? requirement.citations[0] ?? null);
     setDrawerTab("evidence");
     setCitationOpen(true);
@@ -4717,7 +4954,27 @@ function PrdWorkspaceScreen({
         }
       />
 
+      {currentVersion ? (
+        <DraftFeedbackForm
+          key={currentVersion.versionId}
+          versionId={currentVersion.versionId}
+          sectionId={null}
+          actorDisplayName={persona}
+          feedback={project.draftFeedback}
+          disabled={Boolean(busy)}
+          onSave={(input) => onSaveRecord("feedback", input)}
+        />
+      ) : null}
+
       <div className="prd-toolbar">
+        <Button
+          icon="plus"
+          onClick={onStartNewVersion}
+          disabled={Boolean(busy)}
+          data-testid="start-new-version"
+        >
+          Start new version
+        </Button>
         <div className="version-control">
           <StatusChip
             label={`${artifactLabel} document`}
@@ -4735,26 +4992,25 @@ function PrdWorkspaceScreen({
           <StatusChip label={project.approval} />
           <span>{project.prdSections.length} generated sections</span>
         </div>
-        <div className="traceability-summary">
-          <span>
-            <i className="legend-dot legend-dot--success" />
-            {sourceBackedPercent}% source-backed
-          </span>
-          <span>
-            <i className="legend-dot legend-dot--warning" />
-            {inferredPercent}% inferred
-          </span>
-          {humanApprovedPercent ? (
-            <span>
-              <i className="legend-dot legend-dot--success" />
-              {humanApprovedPercent}% human-approved assumption
-            </span>
-          ) : null}
-          <span>
-            <i className="legend-dot legend-dot--danger" />
-            {conflictCount} conflict{conflictCount === 1 ? "" : "s"}
-          </span>
-        </div>
+        {conflictCount ? (
+          <Button
+            variant="quiet"
+            icon="warning"
+            data-testid="review-draft-conflicts"
+            onClick={() =>
+              unresolvedConflictFindings[0]
+                ? onNavigate("quality-review", {
+                    findingId: unresolvedConflictFindings[0].id,
+                  })
+                : onNavigate("prd-workspace", {
+                    requirementId: conflictingRequirements[0]?.id,
+                  })
+            }
+          >
+            Review {conflictCount} unresolved conflict
+            {conflictCount === 1 ? "" : "s"}
+          </Button>
+        ) : null}
       </div>
 
       <div
@@ -4845,11 +5101,11 @@ function PrdWorkspaceScreen({
                 {project.prdSections.length} sections
               </p>
             </div>
-            <StatusChip
-              label={approved ? "Human approved" : "AI draft for review"}
-              tone={approved ? "success" : "info"}
-              icon={approved ? "check" : "sparkle"}
-            />
+            <p className="draft-review-guidance">
+              {approved
+                ? "Approved by the named reviewer"
+                : "Review this complete first draft, expand its sources, and leave feedback before sign-off."}
+            </p>
           </div>
 
           <article className="prd-document" data-testid="actual-prd-document">
@@ -4861,6 +5117,20 @@ function PrdWorkspaceScreen({
                 (finding) =>
                   finding.status === "Open" && sectionMatches(section, finding),
               );
+              const quality = project.sectionScores.find(
+                (score) => score.sectionId === section.id,
+              );
+              const change = versionChanges.find(
+                (change) => change.sectionId === section.id,
+              );
+              const contentChanged =
+                change &&
+                (change.before !== change.after ||
+                  change.requirementChanges.some(
+                    (requirement) =>
+                      requirement.before !== requirement.after ||
+                      requirement.citationsChanged,
+                  ));
               const sectionRevisionIds =
                 eligibleRevisionFindingIds(sectionFindings);
               const editingSection = editingSectionId === section.id;
@@ -4874,7 +5144,7 @@ function PrdWorkspaceScreen({
               return (
                 <section
                   id={"prd-section-" + section.id}
-                  className="prd-document-section"
+                  className={`prd-document-section ${contentChanged ? "prd-document-section--changed" : ""}`}
                   key={section.id}
                 >
                   <div className="prd-section-heading">
@@ -4886,7 +5156,43 @@ function PrdWorkspaceScreen({
                       <h2>{section.title}</h2>
                     </div>
                     <div className="prd-section-heading__meta">
-                      {provenance ? (
+                      {quality ? (
+                        <details
+                          className={`section-quality section-quality--${quality.rating === "To be improved" ? "attention" : "good"}`}
+                        >
+                          <summary>
+                            {project.hasQualityReport
+                              ? "Quality"
+                              : "Draft quality"}
+                            : {quality.rating} · {quality.scorePercent}%
+                          </summary>
+                          <ul>
+                            {quality.criteria.map((criterion) => (
+                              <li key={criterion.label}>
+                                {criterion.passed ? "✓" : "Needs work:"}{" "}
+                                {criterion.label}
+                              </li>
+                            ))}
+                          </ul>
+                          {quality.relatedFindingIds.map((id) => (
+                            <Button
+                              key={id}
+                              variant="quiet"
+                              onClick={() =>
+                                onNavigate("quality-review", { findingId: id })
+                              }
+                            >
+                              Review {id}
+                            </Button>
+                          ))}
+                        </details>
+                      ) : (
+                        <span className="section-quality-pending">
+                          Quality review pending
+                        </span>
+                      )}
+
+                      {provenance && provenance !== "SOURCE_BACKED" ? (
                         <StatusChip
                           label={provenance.toLowerCase().replaceAll("_", " ")}
                           tone={
@@ -4898,22 +5204,6 @@ function PrdWorkspaceScreen({
                           }
                         />
                       ) : null}
-                      <StatusChip
-                        label={
-                          section.status === "Empty" &&
-                          section.requirementLevel === "Optional"
-                            ? "Optional"
-                            : section.status
-                        }
-                        tone={
-                          ["Complete", "Approved"].includes(section.status)
-                            ? "success"
-                            : section.status === "Empty" &&
-                                section.requirementLevel !== "Optional"
-                              ? "warning"
-                              : "neutral"
-                        }
-                      />
                       {!approved ? (
                         <div className="prd-section-actions">
                           {sectionRevisionIds.length ? (
@@ -4945,6 +5235,17 @@ function PrdWorkspaceScreen({
                       ) : null}
                     </div>
                   </div>
+                  {contentChanged && change ? (
+                    <details className="section-version-change">
+                      <summary>
+                        {change.kind === "Added"
+                          ? "New content"
+                          : "Content changed"}{" "}
+                        in v{project.version} · inspect changes
+                      </summary>
+                      <VersionChanges changes={[change]} />
+                    </details>
+                  ) : null}
                   {editingSection ? (
                     <div className="prd-section-editor">
                       <label>
@@ -4993,6 +5294,8 @@ function PrdWorkspaceScreen({
                         <article
                           className="prd-requirement-summary"
                           key={requirement.id}
+                          id={`requirement-${requirement.id}`}
+                          tabIndex={-1}
                         >
                           <div className="chip-row">
                             <StatusChip label={requirement.id} tone="neutral" />
@@ -5000,10 +5303,29 @@ function PrdWorkspaceScreen({
                               label={requirement.category}
                               tone="info"
                             />
-                            <StatusChip label={requirement.status} />
+                            {requirement.status === "Conflicting" ||
+                            requirement.status === "Inferred" ? (
+                              <StatusChip label={requirement.status} />
+                            ) : null}
                           </div>
                           <h4>{requirement.title}</h4>
                           <p>{requirement.description}</p>
+                          {!approved ? (
+                            <RequirementDraftEditor
+                              key={`${project.version}-${requirement.id}`}
+                              requirementId={requirement.id}
+                              description={requirement.description}
+                              disabled={Boolean(busy)}
+                              onSave={(description) =>
+                                onAction("SAVE_PRD", {
+                                  requirementId: requirement.id,
+                                  description,
+                                  changeReason: `Reviewer edit to ${requirement.id}`,
+                                })
+                              }
+                            />
+                          ) : null}
+
                           {requirement.criteria.length ? (
                             <>
                               <h5>Acceptance criteria</h5>
@@ -5034,6 +5356,17 @@ function PrdWorkspaceScreen({
                         </article>
                       ))}
                     </div>
+                  ) : null}
+                  {currentVersion ? (
+                    <DraftFeedbackForm
+                      key={`${currentVersion.versionId}-${section.id}`}
+                      versionId={currentVersion.versionId}
+                      sectionId={section.id}
+                      actorDisplayName={persona}
+                      feedback={project.draftFeedback}
+                      disabled={Boolean(busy)}
+                      onSave={(input) => onSaveRecord("feedback", input)}
+                    />
                   ) : null}
                 </section>
               );
@@ -5433,7 +5766,11 @@ function PrdWorkspaceScreen({
                               </Button>
                             ) : null}
                             <Button
-                              onClick={() => onNavigate("quality-review")}
+                              onClick={() =>
+                                onNavigate("quality-review", {
+                                  findingId: finding.id,
+                                })
+                              }
                             >
                               Open in quality review
                             </Button>
@@ -6094,6 +6431,8 @@ function QualityReviewScreen({
               <Card
                 className={`finding-card finding-card--${finding.severity.toLowerCase()}`}
                 key={finding.id}
+                id={`finding-${finding.id}`}
+                tabIndex={-1}
                 data-testid={`review-finding-${finding.id}`}
                 data-resolution={
                   finding.humanJudgmentRequired ? "human" : "auto"
@@ -6715,7 +7054,6 @@ const exportItems = [
     title: `${artifactLabel} in Markdown`,
     description: "Portable, readable source document",
     format: "MD",
-    size: "42 KB",
     group: artifactLabel,
   },
   {
@@ -6723,7 +7061,6 @@ const exportItems = [
     title: `${artifactLabel} in DOCX`,
     description: "Review-ready document with source appendix",
     format: "DOCX",
-    size: "128 KB",
     group: artifactLabel,
   },
   {
@@ -6731,7 +7068,6 @@ const exportItems = [
     title: `Print-friendly ${artifactLabel}`,
     description: "Accessible HTML for browser or PDF print",
     format: "HTML",
-    size: "58 KB",
     group: artifactLabel,
   },
   {
@@ -6739,7 +7075,6 @@ const exportItems = [
     title: `Structured ${artifactLabel} JSON`,
     description: `Structured ${artifactLabel} data file`,
     format: "JSON",
-    size: "76 KB",
     group: "DATA",
   },
   {
@@ -6747,7 +7082,6 @@ const exportItems = [
     title: "Requirement traceability",
     description: "Requirement-to-source mapping",
     format: "CSV",
-    size: "18 KB",
     group: "DATA",
   },
   {
@@ -6756,7 +7090,6 @@ const exportItems = [
     description:
       "BRD-derived systems, integrations, controls, acceptance criteria, and exact source links",
     format: "MD",
-    size: "36 KB",
     group: "TECHNICAL",
   },
   {
@@ -6764,7 +7097,6 @@ const exportItems = [
     title: "Jira import CSV",
     description: "Jira import ordered by epic and story",
     format: "CSV",
-    size: "24 KB",
     group: "JIRA",
   },
   {
@@ -6772,7 +7104,6 @@ const exportItems = [
     title: "Jira API payload",
     description: "ADF-formatted issue payload preview",
     format: "JSON",
-    size: "49 KB",
     group: "JIRA",
   },
   {
@@ -6780,7 +7111,6 @@ const exportItems = [
     title: "Quality report data",
     description: "Metrics, calculations, and findings",
     format: "JSON",
-    size: "31 KB",
     group: "ASSURANCE",
   },
   {
@@ -6788,7 +7118,6 @@ const exportItems = [
     title: "Readable quality report",
     description: "Human-readable review package",
     format: "HTML",
-    size: "36 KB",
     group: "ASSURANCE",
   },
   {
@@ -6796,7 +7125,6 @@ const exportItems = [
     title: "Audit history",
     description: "Workflow events and correlation IDs",
     format: "JSON",
-    size: "27 KB",
     group: "ASSURANCE",
   },
   {
@@ -6804,7 +7132,6 @@ const exportItems = [
     title: "Run metrics",
     description: "Token, cost, latency, and outcome data",
     format: "CSV",
-    size: "12 KB",
     group: "ASSURANCE",
   },
 ];
@@ -6854,11 +7181,40 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
         <Button
           variant="primary"
           icon="download"
-          onClick={() => window.print()}
+          disabled={!project.currentExportApproval.allowed}
+          title={
+            project.currentExportApproval.allowed
+              ? undefined
+              : project.currentExportApproval.reason
+          }
+          onClick={() => {
+            if (project.currentExportApproval.allowed) window.print();
+          }}
         >
           Print export manifest
         </Button>
       </Card>
+      {!project.currentExportApproval.allowed ? (
+        <div
+          className="inline-alert inline-alert--warning export-approval-lock"
+          data-testid="export-approval-lock"
+          role="status"
+        >
+          <Icon name="lock" size={17} />
+          <div>
+            <strong>Review and approve this version to download</strong>
+            <p>{project.currentExportApproval.reason}</p>
+            <Button
+              variant="quiet"
+              onClick={() =>
+                onNavigate(project.hasPrd ? "quality-review" : "readiness")
+              }
+            >
+              {project.hasPrd ? "Review current version" : "Continue discovery"}
+            </Button>
+          </div>
+        </div>
+      ) : null}
       <div className="export-toolbar">
         <div>
           <h2>Available downloads</h2>
@@ -6889,17 +7245,28 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
             </div>
             <div className="export-row__meta">
               <span>v{project.version}</span>
-              <span>{item.size}</span>
               <span>Generated on demand</span>
             </div>
-            <a
-              className="icon-button"
-              aria-label={`Download ${item.title}`}
-              href={`/api/projects/${encodeURIComponent(project.id)}/exports/${item.kind}`}
-              download
-            >
-              <Icon name="download" size={18} />
-            </a>
+            {project.currentExportApproval.allowed ? (
+              <a
+                className="icon-button"
+                aria-label={`Download ${item.title}`}
+                href={`/api/projects/${encodeURIComponent(project.id)}/exports/${item.kind}`}
+                download
+              >
+                <Icon name="download" size={18} />
+              </a>
+            ) : (
+              <button
+                className="icon-button"
+                type="button"
+                disabled
+                aria-label={`Download ${item.title}`}
+                title={project.currentExportApproval.reason}
+              >
+                <Icon name="lock" size={18} />
+              </button>
+            )}
           </Card>
         ))}
       </div>
@@ -6924,7 +7291,7 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
   );
 }
 
-function RunHistoryScreen({ project }: ScreenProps) {
+function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
   const [run, setRun] = useState<RunItem | null>(project.runs[0] ?? null);
   const tokenTotal = project.runs.reduce(
     (total, item) => total + Number(item.tokens.replaceAll(",", "")),
@@ -6949,18 +7316,49 @@ function RunHistoryScreen({ project }: ScreenProps) {
       <ScreenHeader
         eyebrow="System · Observability"
         title="Run history & metrics"
-        description="Inspect latency, model usage, estimated cost, outcomes, and the readable workflow audit trail."
+        description="Review saved BRD versions, section changes, feedback, and workflow metrics."
         actions={
-          <Button
-            icon="download"
-            onClick={() => {
-              window.location.href = `/api/projects/${encodeURIComponent(project.id)}/exports/run-metrics-csv`;
-            }}
-          >
-            Download metrics
-          </Button>
+          <>
+            <Button
+              icon="plus"
+              onClick={onStartNewVersion}
+              disabled={!project.hasPrd || Boolean(busy)}
+              title={
+                !project.hasPrd
+                  ? "Complete the current intake and draft before starting another version."
+                  : undefined
+              }
+              data-testid="start-new-version"
+            >
+              Start new version
+            </Button>
+            <Button
+              icon="download"
+              disabled={!project.currentExportApproval.allowed}
+              title={
+                project.currentExportApproval.allowed
+                  ? undefined
+                  : project.currentExportApproval.reason
+              }
+              onClick={() => {
+                if (!project.currentExportApproval.allowed) return;
+                window.location.href = `/api/projects/${encodeURIComponent(project.id)}/exports/run-metrics-csv`;
+              }}
+            >
+              Download metrics
+            </Button>
+          </>
         }
       />
+      {!project.currentExportApproval.allowed ? (
+        <p
+          className="export-download-reason"
+          data-testid="metrics-approval-lock"
+        >
+          {project.currentExportApproval.reason} You can inspect saved drafts
+          and metrics here.
+        </p>
+      ) : null}
       <section
         className="metric-grid metric-grid--four"
         data-testid="metrics-dashboard"
@@ -7013,6 +7411,12 @@ function RunHistoryScreen({ project }: ScreenProps) {
           </div>
         </Card>
       </section>
+
+      <VersionHistory
+        versions={project.prdVersions}
+        feedback={project.draftFeedback}
+        archives={project.intakeArchives}
+      />
 
       <div className="observability-grid">
         <Card className="runs-card">

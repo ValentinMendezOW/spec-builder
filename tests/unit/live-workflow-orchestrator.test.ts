@@ -73,7 +73,7 @@ function revisionReadyProject() {
 }
 
 describe("live workflow orchestration", () => {
-  it("keeps only the two highest-priority live clarification questions", async () => {
+  it("preserves material source questions and expands discovery beyond the demo pair", async () => {
     const readiness = createDemoProject().readiness;
     const baseQuestion = readiness?.clarificationQuestions[0];
     if (!readiness || !baseQuestion)
@@ -109,19 +109,36 @@ describe("live workflow orchestration", () => {
     );
 
     expect(
-      project.clarificationQuestions.map(({ questionId }) => questionId),
-    ).toEqual(["cq-speed-2", "cq-speed-5"]);
+      project.clarificationQuestions
+        .filter((question) => question.questionId.startsWith("cq-speed"))
+        .map(({ questionId }) => questionId),
+    ).toEqual([
+      "cq-speed-2",
+      "cq-speed-5",
+      "cq-speed-4",
+      "cq-speed-7",
+      "cq-speed-3",
+      "cq-speed-1",
+      "cq-speed-6",
+    ]);
     expect(
-      project.clarificationQuestions.map(({ priority }) => priority),
-    ).toEqual(["Critical", "High"]);
+      project.clarificationQuestions
+        .filter((question) => question.questionId.startsWith("cq-speed"))
+        .map(({ priority }) => priority),
+    ).toEqual(["Critical", "Critical", "High", "High", "Medium", "Low", "Low"]);
     expect(
-      project.clarificationQuestions.every(
-        (question) => question.targetRole === "Product Owner",
+      project.clarificationQuestions.every((question) =>
+        [
+          "Business Analyst",
+          "Product Owner",
+          "Architect",
+          "Risk or Control Reviewer",
+        ].includes(question.targetRole),
       ),
     ).toBe(true);
-    expect(promptVersion).toBe("readiness-v3");
+    expect(promptVersion).toBe("readiness-v4");
     expect(systemPrompt).toContain(
-      "Return at most two clarification questions",
+      "Return up to twelve focused clarification questions",
     );
     expect(systemPrompt).toContain(
       "Respect each source's supplied authority and inclusion status",
@@ -281,6 +298,7 @@ describe("live workflow orchestration", () => {
       project = runDemoAction(project, "answer-clarification", {
         questionId: question.questionId,
         response: "Human answer.",
+        disposition: "Answered",
       });
     }
 
@@ -361,6 +379,7 @@ describe("live workflow orchestration", () => {
       project = runDemoAction(project, "answer-clarification", {
         questionId: question.questionId,
         response: "Human answer.",
+        disposition: "Answered",
       });
     }
     project = await runLiveModelAction(project, "generate-prd", provider);

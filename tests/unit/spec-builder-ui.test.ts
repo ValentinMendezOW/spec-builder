@@ -12,6 +12,59 @@ import {
 } from "@/components/SpecBuilderApp";
 
 describe("SpecBuilder quality normalization", () => {
+  it("uses validated server export decisions and denies absent or malformed approval projections", () => {
+    const denied = normalizeProject({
+      metadata: { projectId: "draft-exports" },
+      prd: { version: "0.1", status: "Not approved" },
+    });
+    expect(denied.approval).toBe("Draft");
+    expect(denied.currentExportApproval.allowed).toBe(false);
+    expect(
+      normalizeProject({
+        metadata: { projectId: "malformed-export-gate" },
+        currentExportApproval: { allowed: "yes", reason: "" },
+      }).currentExportApproval.allowed,
+    ).toBe(false);
+    const serverGate = {
+      allowed: false,
+      reason:
+        "The current document differs from its approved version snapshot.",
+    };
+    expect(
+      normalizeProject({
+        metadata: { projectId: "changed-approved-draft" },
+        prd: { version: "1.0-approved", status: "Approved" },
+        currentExportApproval: serverGate,
+      }).currentExportApproval,
+    ).toEqual(serverGate);
+  });
+
+  it("shows canonical provisional section ratings without inventing a completed quality review", () => {
+    const sectionScore = {
+      sectionId: "scope",
+      title: "Scope",
+      scorePercent: 75,
+      rating: "Good",
+      criteria: [{ label: "Traceable requirements", passed: true }],
+      relatedFindingIds: [],
+    };
+    const project = normalizeProject({
+      metadata: { projectId: "provisional-section-quality" },
+      prd: { version: "0.1", sections: [], requirements: [] },
+      qualityReport: null,
+      draftSectionScores: [sectionScore],
+    });
+    expect(project.sectionScores).toEqual([sectionScore]);
+    expect(project.hasQualityReport).toBe(false);
+    expect(project.qualityScore).toBe(0);
+    expect(
+      normalizeProject({
+        metadata: { projectId: "invalid-provisional-score" },
+        draftSectionScores: [{ ...sectionScore, scorePercent: 101 }],
+      }).sectionScores,
+    ).toEqual([]);
+  });
+
   it("keeps canonical readiness facts separate from post-PRD quality", () => {
     const project = normalizeProject({
       metadata: { projectId: "readiness-test" },

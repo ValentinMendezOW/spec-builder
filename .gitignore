@@ -3,11 +3,17 @@ node_modules/
 .runtime/
 .env
 .env.local
+.env.*
+!.env.example
 coverage/
 playwright-report/
 test-results/
 artifacts/
+output/
+.playwright-cli/
 prisma/dev.db
 prisma/dev.db-journal
+*.db
+*.db-*
 *.tsbuildinfo
 *.log

@@ -3,6 +3,7 @@ import { correlationId, fail, ok } from "@/lib/api/http";
 
 export async function GET(request: Request) {
   const id = correlationId(request);
+  const commit = process.env.RENDER_GIT_COMMIT;
   try {
     await prisma.$queryRaw`SELECT 1`;
     return ok(
@@ -10,6 +11,7 @@ export async function GET(request: Request) {
         status: "ok",
         mode: process.env.DEMO_MODE === "false" ? "live" : "demo",
         jiraWriteEnabled: process.env.JIRA_WRITE_ENABLED === "true",
+        commit: commit && /^[a-f0-9]{40}$/i.test(commit) ? commit : null,
       },
       id,
     );

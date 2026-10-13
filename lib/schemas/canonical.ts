@@ -104,6 +104,7 @@ export const ProjectMetadataSchema = z
     jiraHierarchyPreference: z.enum(["Epic > Story", "Epic > Story > Subtask"]),
     riskClassification: z.enum(["Low", "Moderate", "High", "Critical"]),
     notes: z.string().max(4_000),
+    scopeNotes: z.string().trim().max(4_000).default(""),
     demoMode: z.boolean(),
     createdAt: isoDateTime,
     updatedAt: isoDateTime,
@@ -159,6 +160,15 @@ export const SourceReferenceSchema = z
   })
   .strict();
 
+export const ClarificationSuggestionSchema = z
+  .object({
+    suggestion: text.min(20).max(4_000),
+    basis: z.enum(["Source-backed", "Proposed assumption"]),
+    rationale: text.min(10).max(600),
+    sourceReferences: z.array(SourceReferenceSchema),
+  })
+  .strict();
+
 export const ClarificationQuestionSchema = z
   .object({
     questionId: id,
@@ -168,6 +178,17 @@ export const ClarificationQuestionSchema = z
     affectedSection: text.max(200),
     affectedRequirementId: id.nullable(),
     targetRole: ClarificationTargetRoleSchema.default("Product Owner"),
+    purpose: z
+      .enum([
+        "Source gap",
+        "Problem challenge",
+        "Scope",
+        "Stakeholder input",
+        "Contradiction",
+      ])
+      .default("Source gap"),
+    stakeholderId: id.nullable().default(null),
+    sourceReferences: z.array(SourceReferenceSchema).default([]),
     rationale: text.max(1_000),
     status: z.enum(["Open", "Answered", "Deferred", "Not applicable"]),
   })
@@ -186,6 +207,29 @@ export const ClarificationAnswerSchema = z
     response: z.string().trim().max(4_000),
     answeredBy: text.max(200),
     answeredAt: isoDateTime,
+  })
+  .strict();
+
+export const StakeholderInputSchema = z
+  .object({
+    stakeholderId: id,
+    name: text.max(200),
+    targetRole: ClarificationTargetRoleSchema,
+    inputStatus: z.enum(["Pending", "Contributed", "Not required"]),
+    response: z.string().trim().max(4_000),
+    updatedAt: isoDateTime,
+  })
+  .strict();
+
+export const DraftFeedbackSchema = z
+  .object({
+    feedbackId: id,
+    versionId: id,
+    sectionId: id.nullable(),
+    rating: z.enum(["Helpful", "Needs improvement"]),
+    comment: z.string().trim().max(2_000),
+    actorDisplayName: text.max(200),
+    createdAt: isoDateTime,
   })
   .strict();
 
@@ -538,6 +582,23 @@ export const QualityMetricSchema = z
   })
   .strict();
 
+export const ExportApprovalDecisionSchema = z
+  .object({ allowed: z.boolean(), reason: text.max(1_000) })
+  .strict();
+
+export const SectionQualityScoreSchema = z
+  .object({
+    sectionId: id,
+    title: text.max(200),
+    scorePercent: z.number().int().min(0).max(100),
+    rating: z.enum(["Very good", "Good", "To be improved"]),
+    criteria: z.array(
+      z.object({ label: text.max(200), passed: z.boolean() }).strict(),
+    ),
+    relatedFindingIds: z.array(id),
+  })
+  .strict();
+
 export const QualityReportSchema = z
   .object({
     reportId: id,
@@ -547,6 +608,7 @@ export const QualityReportSchema = z
     compositePercent: z.number().min(0).max(100),
     approvalAllowed: z.boolean(),
     jiraReady: z.boolean(),
+    sectionScores: z.array(SectionQualityScoreSchema).default([]),
   })
   .strict();
 
@@ -566,6 +628,47 @@ export const PRDVersionSchema = z
   })
   .strict();
 
+export const IntakeConsistencySchema = z
+  .object({
+    fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    checkedAt: isoDateTime,
+    mode: z.enum(["Deterministic demo", "Model"]),
+    promptVersion: id.nullable().default(null),
+    promptChecksum: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .nullable()
+      .default(null),
+    contradictions: z.array(text.max(2_000)),
+    questionIds: z.array(id),
+  })
+  .strict()
+  .nullable()
+  .default(null);
+
+export const IntakeArchiveSchema = z
+  .object({
+    archiveId: id,
+    projectId: id,
+    runId: id,
+    versionId: id.nullable(),
+    archivedAt: isoDateTime,
+    actorDisplayName: text.max(200),
+    reason: text.max(2_000),
+    metadata: ProjectMetadataSchema,
+    sources: z.array(SourceDocumentSchema),
+    readiness: ReadinessAnalysisSchema.nullable(),
+    clarificationQuestions: z.array(ClarificationQuestionSchema),
+    clarificationAnswers: z.array(ClarificationAnswerSchema),
+    stakeholderInputs: z.array(StakeholderInputSchema),
+    qualityReport: QualityReportSchema.nullable(),
+    reviewFindings: z.array(ReviewFindingSchema),
+    jiraWorkItems: z.array(JiraWorkItemSchema),
+    promptVersions: z.array(PromptVersionSchema),
+    intakeConsistency: IntakeConsistencySchema,
+  })
+  .strict();
+
 export const CanonicalProjectSchema = z
   .object({
     schemaVersion: z.literal("1.0"),
@@ -574,6 +677,10 @@ export const CanonicalProjectSchema = z
     readiness: ReadinessAnalysisSchema.nullable(),
     clarificationQuestions: z.array(ClarificationQuestionSchema),
     clarificationAnswers: z.array(ClarificationAnswerSchema),
+    stakeholderInputs: z.array(StakeholderInputSchema).default([]),
+    draftFeedback: z.array(DraftFeedbackSchema).default([]),
+    intakeConsistency: IntakeConsistencySchema,
+    intakeArchives: z.array(IntakeArchiveSchema).default([]),
     prd: PRDDocumentSchema.nullable(),
     prdVersions: z.array(PRDVersionSchema),
     reviewFindings: z.array(ReviewFindingSchema),
@@ -612,6 +719,13 @@ export type SourceDocument = z.infer<typeof SourceDocumentSchema>;
 export type SourceReference = z.infer<typeof SourceReferenceSchema>;
 export type ClarificationQuestion = z.infer<typeof ClarificationQuestionSchema>;
 export type ClarificationAnswer = z.infer<typeof ClarificationAnswerSchema>;
+export type StakeholderInput = z.infer<typeof StakeholderInputSchema>;
+export type DraftFeedback = z.infer<typeof DraftFeedbackSchema>;
+export type IntakeArchive = z.infer<typeof IntakeArchiveSchema>;
+export type ExportApprovalDecision = z.infer<
+  typeof ExportApprovalDecisionSchema
+>;
+export type SectionQualityScore = z.infer<typeof SectionQualityScoreSchema>;
 export type AcceptanceCriterion = z.infer<typeof AcceptanceCriterionSchema>;
 export type Objective = z.infer<typeof ObjectiveSchema>;
 export type Stakeholder = z.infer<typeof StakeholderSchema>;

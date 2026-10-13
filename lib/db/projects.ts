@@ -217,9 +217,18 @@ export async function persistProjectSnapshot(
 
     for (const approval of project.approvals) {
       const artifactVersionId =
-        project.prdVersions.find(
-          (version) => version.version === project.prd?.version,
-        )?.versionId ?? project.prdVersions.at(-1)?.versionId;
+        approval.artifactType === "PRD"
+          ? project.prdVersions.find(
+              (version) =>
+                version.snapshot.approval?.approvalId === approval.approvalId,
+            )?.versionId
+          : project.prdVersions
+              .filter(
+                (version) =>
+                  Date.parse(version.timestamp) <=
+                  Date.parse(approval.approvedAt),
+              )
+              .at(-1)?.versionId;
       if (!artifactVersionId) continue;
       await tx.approval.upsert({
         where: { id: approval.approvalId },
@@ -235,7 +244,7 @@ export async function persistProjectSnapshot(
           decisionReason: approval.rationale,
           createdAt: new Date(approval.approvedAt),
         },
-        update: {},
+        update: { artifactVersionId },
       });
     }
 

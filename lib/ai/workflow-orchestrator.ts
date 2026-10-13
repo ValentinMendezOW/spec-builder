@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { z } from "zod";
 import {
   ChangeRecordSchema,
@@ -10,15 +8,21 @@ import {
   TargetedRevisionResponseSchema,
   type CanonicalProject,
   type ModelUsage,
+  type PromptVersion,
   type PRDSection,
   type ReviewFinding,
   type SourceReference,
   type TargetedRevisionResponse,
 } from "@/lib/schemas";
 import { runDemoAction } from "@/lib/workflow";
+import { stakeholderChecklist } from "@/lib/workflow/intake-discovery";
 import { isEligibleForTargetedRevision } from "@/lib/workflow/revision-policy";
 import { artifactLabel, downstreamDeliveryEnabled } from "@/lib/product-scope";
 import { validateSourceReference } from "@/lib/validation/deterministic-validator";
+import {
+  loadWorkspacePrompt,
+  readWorkspaceAsset,
+} from "@/lib/ai/workspace-assets";
 import { CONFIG_FILES, PROMPT_FILES } from "./prompt-registry";
 import type {
   ModelProvider,
@@ -46,6 +50,7 @@ export class LiveModelCallError extends Error {
     message: string,
     readonly providerCode: ModelProviderErrorCode,
     readonly usage: ModelUsage,
+    readonly promptRecord?: PromptVersion,
   ) {
     super(message);
     this.name = "LiveModelCallError";
@@ -126,32 +131,13 @@ type ModelTargetedRevisionResponse = z.infer<
   typeof ModelTargetedRevisionResponseSchema
 >;
 
-function promptRecord(project: CanonicalProject, step: ModelWorkflowStep) {
-  const selectedPath = PROMPT_FILES[step];
-  return project.promptVersions.find(
-    (prompt) =>
-      prompt.active &&
-      prompt.workflowStep === step &&
-      prompt.path === selectedPath,
-  );
-}
-
-async function readWorkspaceFile(relativePath: string): Promise<string> {
-  const root = path.resolve(process.cwd());
-  const resolved = path.resolve(root, relativePath);
-  if (!resolved.startsWith(`${root}${path.sep}`)) {
-    throw new Error("Configured model input path escapes the workspace.");
-  }
-  return readFile(resolved, "utf8");
-}
-
 async function configuration(
   project: CanonicalProject,
   step: ModelWorkflowStep,
 ) {
   if (step === "jira") {
     return JSON.parse(
-      await readWorkspaceFile(CONFIG_FILES.jiraFieldMapping),
+      await readWorkspaceAsset(CONFIG_FILES.jiraFieldMapping),
     ) as unknown;
   }
   if (step !== "authoring" && step !== "review") return null;
@@ -159,7 +145,7 @@ async function configuration(
     ? CONFIG_FILES.apiMicroserviceProfile
     : CONFIG_FILES.bankingWebProfile;
   const template = JSON.parse(
-    await readWorkspaceFile(
+    await readWorkspaceAsset(
       downstreamDeliveryEnabled
         ? CONFIG_FILES.prdTemplate
         : CONFIG_FILES.brdTemplate,
@@ -168,7 +154,7 @@ async function configuration(
   return {
     prdTemplate: template,
     technologyProfile: JSON.parse(
-      await readWorkspaceFile(profilePath),
+      await readWorkspaceAsset(profilePath),
     ) as unknown,
   };
 }
@@ -232,6 +218,7 @@ async function modelInput(
     project: { ...project.metadata, activeArtifact: artifactLabel },
     sourceCatalogue: sourceCatalogue(project, inputLimit),
     clarificationAnswers: project.clarificationAnswers,
+    stakeholderInputs: project.stakeholderInputs,
   };
   const payload =
     step === "readiness"
@@ -272,8 +259,12 @@ async function request<T>(
   schema: ModelRequest<T>["schema"],
   revisionFindings?: ReviewFinding[],
 ) {
-  const configuredPrompt = promptRecord(project, workflowStep);
   const selectedPromptPath = PROMPT_FILES[workflowStep];
+  const prompt = await loadWorkspacePrompt(
+    project,
+    selectedPromptPath,
+    workflowStep,
+  );
   const inputLimit = modelInputLimit();
   const input = await modelInput(
     project,
@@ -288,10 +279,8 @@ async function request<T>(
     projectId: project.metadata.projectId,
     runId: project.workflowRuns.at(-1)?.runId ?? "run-live",
     workflowStep,
-    promptVersion:
-      configuredPrompt?.version ??
-      path.basename(selectedPromptPath, path.extname(selectedPromptPath)),
-    systemPrompt: await readWorkspaceFile(selectedPromptPath),
+    promptVersion: prompt.record.version,
+    systemPrompt: prompt.content,
     input,
     schemaName,
     schema,
@@ -302,9 +291,18 @@ async function request<T>(
       result.error.message,
       result.error.code,
       result.usage,
+      prompt.record,
     );
   }
-  return result;
+  const parsed = schema.safeParse(result.data);
+  if (!parsed.success)
+    throw new LiveModelCallError(
+      "The model response did not match the canonical output contract.",
+      "MALFORMED_OUTPUT",
+      { ...result.usage, outcome: "Failure" },
+      prompt.record,
+    );
+  return { ...result, data: parsed.data, promptRecord: prompt.record };
 }
 
 function workflowConflict(message: string): Error {
@@ -340,19 +338,27 @@ function assertActionState(
   }
 }
 
-function safeApplicationError(usage: ModelUsage): LiveModelCallError {
+function safeApplicationError(
+  usage: ModelUsage,
+  promptRecord?: PromptVersion,
+): LiveModelCallError {
   return new LiveModelCallError(
     "The model response passed schema validation but could not be applied safely.",
     "MALFORMED_OUTPUT",
     { ...usage, outcome: "Failure" },
+    promptRecord,
   );
 }
 
-function applyValidatedOutput<T>(usage: ModelUsage, apply: () => T): T {
+function applyValidatedOutput<T>(
+  usage: ModelUsage,
+  promptRecord: PromptVersion,
+  apply: () => T,
+): T {
   try {
     return apply();
   } catch {
-    throw safeApplicationError(usage);
+    throw safeApplicationError(usage, promptRecord);
   }
 }
 
@@ -367,6 +373,7 @@ function normalizePrd(
   normalized.projectId = project.metadata.projectId;
   normalized.title = `${project.metadata.name} ${artifactLabel}`;
   normalized.templateId = project.metadata.prdTemplateId;
+  normalized.language = project.metadata.outputLanguage;
   normalized.version = "0.1";
   normalized.status = "Draft";
   normalized.approval = null;
@@ -818,6 +825,7 @@ export async function runLiveModelAction(
   assertActionState(project, action);
 
   if (action === "analyze-readiness") {
+    project.stakeholderInputs = stakeholderChecklist(project);
     const result = await request(
       project,
       provider,
@@ -827,29 +835,41 @@ export async function runLiveModelAction(
     );
     const readiness = structuredClone(result.data);
     readiness.projectId = project.metadata.projectId;
-    readiness.criticalBlockers = readiness.criticalBlockers.slice(0, 1);
-    let criticalQuestionSeen = false;
     readiness.clarificationQuestions = readiness.clarificationQuestions
       .sort(
         (left, right) =>
           readinessPriority[left.priority] - readinessPriority[right.priority],
       )
-      .slice(0, downstreamDeliveryEnabled ? 5 : 2)
       .map((question) => {
-        const priority =
-          question.priority === "Critical" && criticalQuestionSeen
-            ? ("High" as const)
-            : question.priority;
-        if (priority === "Critical") criticalQuestionSeen = true;
         return {
           ...question,
-          priority,
           projectId: project.metadata.projectId,
           status: "Open" as const,
         };
       });
     project.modelUsage.push(result.usage);
-    return applyValidatedOutput(result.usage, () => {
+    return applyValidatedOutput(result.usage, result.promptRecord, () => {
+      if (readiness.clarificationQuestions.length > 12)
+        throw new Error(
+          "The readiness response exceeded the bounded question contract.",
+        );
+      for (const question of readiness.clarificationQuestions) {
+        if (
+          question.sourceReferences.some(
+            (reference) =>
+              validateSourceReference(project, reference).length > 0,
+          )
+        )
+          throw new Error("Readiness returned an invalid source reference.");
+        if (
+          question.stakeholderId &&
+          !project.stakeholderInputs.some(
+            (stakeholder) =>
+              stakeholder.stakeholderId === question.stakeholderId,
+          )
+        )
+          throw new Error("Readiness returned an unknown stakeholder.");
+      }
       const questionIds = readiness.clarificationQuestions.map(
         (question) => question.questionId,
       );
@@ -874,7 +894,7 @@ export async function runLiveModelAction(
       ModelPrdDocumentSchema,
     );
     project.modelUsage.push(result.usage);
-    return applyValidatedOutput(result.usage, () =>
+    return applyValidatedOutput(result.usage, result.promptRecord, () =>
       runDemoAction(project, action, {
         prd: normalizePrd(
           project,
@@ -936,7 +956,7 @@ export async function runLiveModelAction(
       findings,
     };
     project.modelUsage.push(result.usage);
-    return applyValidatedOutput(result.usage, () => {
+    return applyValidatedOutput(result.usage, result.promptRecord, () => {
       return runDemoAction(project, action, {
         review,
         modelActorId: result.usage.model,
@@ -955,7 +975,7 @@ export async function runLiveModelAction(
       ModelJiraBacklogSchema,
     );
     project.modelUsage.push(result.usage);
-    return applyValidatedOutput(result.usage, () => {
+    return applyValidatedOutput(result.usage, result.promptRecord, () => {
       const workItems = structuredClone(result.data.workItems);
       if (!workItems.some((item) => item.workType === "Epic")) {
         workItems[0]!.workType = "Epic";

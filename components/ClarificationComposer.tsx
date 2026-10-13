@@ -1,0 +1,220 @@
+"use client";
+
+import { useState } from "react";
+
+import { VoiceInput } from "@/components/VoiceInput";
+import type { CanonicalProject } from "@/lib/schemas";
+
+export interface ClarificationSuggestionView {
+  text: string;
+  basis: "Source-backed" | "Proposed assumption";
+  sourceReferences: CanonicalProject["clarificationQuestions"][number]["sourceReferences"];
+}
+
+type Disposition =
+  CanonicalProject["clarificationAnswers"][number]["disposition"];
+
+/** Mount one composer per question so text, suggestions, and voice stay with their prompt. */
+export function ClarificationComposer({
+  question,
+  persona,
+  sources,
+  disabled,
+  onSuggest,
+  onSend,
+}: {
+  question: { id: string; owner: string; status: string };
+  persona: string;
+  sources: Array<{ id: string; name: string }>;
+  disabled: boolean;
+  onSuggest: () => Promise<ClarificationSuggestionView>;
+  onSend: (text: string, disposition: Disposition) => Promise<boolean>;
+}) {
+  const [message, setMessage] = useState("");
+  const [suggestion, setSuggestion] =
+    useState<ClarificationSuggestionView | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestionError, setSuggestionError] = useState<string | null>(null);
+  const [disposition, setDisposition] = useState<
+    "Answered" | "Continue with assumption" | null
+  >("Answered");
+
+  function editMessage(text: string) {
+    setMessage(text.slice(0, 4000));
+    if (suggestion) setDisposition(null);
+  }
+
+  async function suggest() {
+    setSuggesting(true);
+    setSuggestionError(null);
+    try {
+      const proposed = await onSuggest();
+      setSuggestion(proposed);
+      setMessage(proposed.text.slice(0, 4000));
+      setDisposition(null);
+    } catch (error) {
+      setSuggestionError(
+        error instanceof Error
+          ? error.message
+          : "The agent could not draft an answer.",
+      );
+    } finally {
+      setSuggesting(false);
+    }
+  }
+
+  async function send(
+    text = message,
+    recordedAs: Disposition | null = disposition,
+  ) {
+    if (!text.trim() || !recordedAs || disabled || suggesting) return;
+    if (await onSend(text.trim(), recordedAs)) {
+      setMessage("");
+      setSuggestion(null);
+      setSuggestionError(null);
+      setDisposition("Answered");
+    }
+  }
+
+  return (
+    <form
+      className="agent-chat__composer"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void send();
+      }}
+      data-question-id={question.id}
+    >
+      <label className="sr-only" htmlFor="chat-answer">
+        Reply to the BRD intake agent
+      </label>
+      <textarea
+        id="chat-answer"
+        rows={2}
+        maxLength={4000}
+        value={message}
+        disabled={disabled || suggesting}
+        data-testid="chat-input"
+        placeholder={`Reply as ${persona}…`}
+        onChange={(event) => editMessage(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            void send();
+          }
+        }}
+      />
+      {suggestion ? (
+        <div className="ai-draft-note" role="status">
+          <span>
+            <strong>Suggested answer.</strong> {suggestion.basis}. Review or
+            edit the text, choose how to record it, and send your decision.
+          </span>
+        </div>
+      ) : null}
+      {suggestion?.sourceReferences.length ? (
+        <details className="question-evidence">
+          <summary>Sources behind the suggested answer</summary>
+          <ul>
+            {suggestion.sourceReferences.map((reference) => (
+              <li key={`${reference.documentId}-${reference.chunkId}`}>
+                <strong>
+                  {sources.find((source) => source.id === reference.documentId)
+                    ?.name ?? reference.documentId}
+                </strong>
+                <p>{reference.shortEvidenceSnippet}</p>
+                <small>{reference.chunkId}</small>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      {suggestionError ? (
+        <div className="ai-draft-note ai-draft-note--error" role="alert">
+          {suggestionError}
+        </div>
+      ) : null}
+      {suggesting ? (
+        <p role="status">Preparing a suggested answer for this question…</p>
+      ) : null}
+      <VoiceInput
+        disabled={disabled || suggesting}
+        onConfirm={(transcript) =>
+          editMessage([message, transcript].filter(Boolean).join(" "))
+        }
+      />
+      <div className="clarification-disposition">
+        <label htmlFor="answer-disposition">Record this response as</label>
+        <select
+          id="answer-disposition"
+          value={disposition ?? ""}
+          disabled={disabled || suggesting}
+          onChange={(event) =>
+            setDisposition(
+              event.target.value === "Continue with assumption"
+                ? "Continue with assumption"
+                : event.target.value === "Answered"
+                  ? "Answered"
+                  : null,
+            )
+          }
+        >
+          <option value="" disabled>
+            Choose after reviewing the response
+          </option>
+          <option value="Answered">Confirmed answer</option>
+          <option value="Continue with assumption">
+            Assumption pending owner confirmation
+          </option>
+        </select>
+      </div>
+      <div className="agent-chat__composer-actions">
+        <button
+          className="button button--secondary"
+          type="button"
+          disabled={disabled || suggesting}
+          data-testid="answer-questions-with-ai"
+          onClick={() => void suggest()}
+        >
+          {suggesting ? "Preparing suggestion…" : "Suggest answer with AI"}
+        </button>
+        {question.status !== "Deferred" ? (
+          <button
+            className="button button--quiet"
+            type="button"
+            disabled={disabled || suggesting}
+            onClick={() =>
+              void send(
+                `Deferred pending confirmation from ${question.owner}.`,
+                "Deferred",
+              )
+            }
+          >
+            Defer
+          </button>
+        ) : null}
+        <button
+          className="button button--quiet"
+          type="button"
+          disabled={disabled || suggesting}
+          onClick={() =>
+            void send(
+              "Not applicable to the scope of this BRD.",
+              "Not applicable",
+            )
+          }
+        >
+          Not applicable
+        </button>
+        <button
+          className="button button--primary"
+          type="submit"
+          disabled={disabled || suggesting || !message.trim() || !disposition}
+          data-testid="send-chat-answer"
+        >
+          Send answer
+        </button>
+      </div>
+    </form>
+  );
+}

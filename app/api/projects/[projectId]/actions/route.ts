@@ -5,11 +5,21 @@ import {
   ok,
   routeError,
 } from "@/lib/api/http";
+import {
+  StartNewVersionPayloadSchema,
+  ClarificationPayloadSchema,
+} from "@/lib/api/intake-payloads";
 import { PrdEditPayloadSchema } from "@/lib/api/prd-edit-schema";
 import { executeProjectAction, publicProject } from "@/lib/api/project-service";
 
 const EmptyPayloadSchema = z.object({}).strict();
 const ActionRequestSchema = z.discriminatedUnion("action", [
+  z
+    .object({
+      action: z.literal("START_NEW_VERSION"),
+      payload: StartNewVersionPayloadSchema,
+    })
+    .strict(),
   z
     .object({
       action: z.enum([
@@ -25,23 +35,7 @@ const ActionRequestSchema = z.discriminatedUnion("action", [
   z
     .object({
       action: z.literal("ANSWER_CLARIFICATION"),
-      payload: z
-        .object({
-          questionId: z.string().min(1).max(160),
-          answer: z.string().min(1).max(4_000).optional(),
-          response: z.string().min(1).max(4_000).optional(),
-          disposition: z
-            .enum([
-              "Answered",
-              "Deferred",
-              "Not applicable",
-              "Continue with assumption",
-            ])
-            .optional(),
-          actorId: z.string().min(1).max(160).optional(),
-          actorDisplayName: z.string().min(1).max(200).optional(),
-        })
-        .strict(),
+      payload: ClarificationPayloadSchema,
     })
     .strict(),
   z
