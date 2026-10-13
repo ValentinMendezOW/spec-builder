@@ -230,7 +230,7 @@ describe("collaborative intake and review boundaries", () => {
           suggestion: "Keep records for an invented seven-year policy.",
           basis: "Source-backed",
           rationale: "This claim has no valid supporting source reference.",
-          sourceReferences: [],
+          referenceHandles: [],
         })),
       ),
     ).rejects.toMatchObject({

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
+import { parseResponse } from "openai/lib/ResponsesParser";
 import { ZodError } from "zod";
 import { UNTRUSTED_SOURCE_POLICY } from "@/lib/security";
 import type { ModelUsage } from "@/lib/schemas";
@@ -114,22 +115,25 @@ export class OpenAIModelProvider implements ModelProvider {
 
     while (retryCount <= 1) {
       try {
-        const response = await client.responses.parse(
-          {
-            model,
-            instructions: `${request.systemPrompt}\n\n${UNTRUSTED_SOURCE_POLICY}${retryCount ? "\nThe previous response was malformed. Return only data satisfying the schema." : ""}`,
-            input: request.input,
-            text: { format: zodTextFormat(request.schema, request.schemaName) },
-            max_output_tokens: request.maxOutputTokens,
-            store: false,
-            metadata: {
-              project_id: request.projectId.slice(0, 64),
-              run_id: request.runId.slice(0, 64),
-              prompt_version: request.promptVersion.slice(0, 64),
-            },
+        const parameters = {
+          model,
+          instructions: `${request.systemPrompt}\n\n${UNTRUSTED_SOURCE_POLICY}${retryCount ? "\nThe previous response was malformed. Return only data satisfying the schema." : ""}`,
+          input: request.input,
+          text: { format: zodTextFormat(request.schema, request.schemaName) },
+          max_output_tokens: request.maxOutputTokens,
+          store: false,
+          metadata: {
+            project_id: request.projectId.slice(0, 64),
+            run_id: request.runId.slice(0, 64),
+            prompt_version: request.promptVersion.slice(0, 64),
           },
-          { timeout: this.#timeoutMs, maxRetries: 0 },
-        );
+        };
+        // Record charged usage before SDK parsing can reject incomplete or malformed output.
+        // Each call uses local response data; a caller-provided client is never modified.
+        const response = await client.responses.create(parameters, {
+          timeout: this.#timeoutMs,
+          maxRetries: 0,
+        });
         if (response.usage) {
           inputTokens += response.usage.input_tokens;
           const cached = (
@@ -151,8 +155,21 @@ export class OpenAIModelProvider implements ModelProvider {
           }
           totalTokens += response.usage.total_tokens;
         }
+        if (response.status && response.status !== "completed") {
+          throw new SyntaxError(
+            "The provider returned an incomplete structured response.",
+          );
+        }
+        let output: unknown;
+        try {
+          output = parseResponse(response, parameters).output_parsed;
+        } catch {
+          throw new SyntaxError(
+            "The provider response could not be parsed as structured output.",
+          );
+        }
         const parsed = request.schema.safeParse(
-          normalizeGeneratedPunctuation(response.output_parsed),
+          normalizeGeneratedPunctuation(output),
         );
         if (!parsed.success) {
           if (retryCount === 0) {

@@ -18,6 +18,9 @@ export const READINESS_REPAIR_PROMPT =
   "prompts/readiness-semantic-repair-v2.md";
 
 export const MAX_READINESS_EVIDENCE_CHOICES = 1_000;
+export class ReadinessEvidenceScopeError extends Error {
+  readonly code = "MODEL_INPUT_TOO_LARGE";
+}
 export type ReadinessEvidenceChoice = {
   handle: string;
   reference: SourceReference;
@@ -118,7 +121,7 @@ export function exactReadinessReferenceCatalogue(
 
 export function buildReadinessEvidenceCatalogue(
   project: CanonicalProject,
-  original: ReadinessAnalysis,
+  original: Pick<ReadinessAnalysis, "clarificationQuestions">,
 ): ReadinessEvidenceChoice[] {
   const references = new Map<string, SourceReference>();
   const add = (reference: SourceReference) => {
@@ -126,7 +129,7 @@ export function buildReadinessEvidenceCatalogue(
     const stored = SourceReferenceSchema.parse(reference);
     references.set(referenceKey(stored), stored);
     if (references.size > MAX_READINESS_EVIDENCE_CHOICES)
-      throw new Error(
+      throw new ReadinessEvidenceScopeError(
         "The selected evidence exceeds the bounded repair catalogue.",
       );
   };
@@ -186,22 +189,48 @@ export function requiredReadinessQuotationChoices(
     .filter((choice) => choice.referenceHandles.length > 0);
 }
 
-export function readinessRepairSchema(
+export function verifiedEvidenceHandleSchema(
   catalogue: readonly ReadinessEvidenceChoice[],
+  maximumChoices = MAX_READINESS_EVIDENCE_CHOICES,
 ) {
   const handles = catalogue.map((choice) => choice.handle);
   if (
-    handles.length > MAX_READINESS_EVIDENCE_CHOICES ||
+    handles.length > maximumChoices ||
     new Set(handles).size !== handles.length
   )
     throw new Error("Repair evidence handles must be bounded and unique.");
+  return handles.length
+    ? z.array(z.enum(handles as [string, ...string[]])).max(12)
+    : z.array(z.string().min(1).max(32)).max(0);
+}
+
+export function expandVerifiedEvidenceHandles(
+  project: CanonicalProject,
+  referenceHandles: string[],
+  catalogue: readonly ReadinessEvidenceChoice[],
+): SourceReference[] {
+  const parsed =
+    verifiedEvidenceHandleSchema(catalogue).parse(referenceHandles);
+  if (new Set(parsed).size !== parsed.length)
+    throw new Error("Evidence handles cannot repeat within a selection.");
+  return parsed.map((handle) => {
+    const reference = catalogue.find(
+      (choice) => choice.handle === handle,
+    )?.reference;
+    if (!reference || !isExactReadinessReference(project, reference))
+      throw new Error("Evidence handle no longer matches its selected source.");
+    return structuredClone(reference);
+  });
+}
+
+export function readinessRepairSchema(
+  catalogue: readonly ReadinessEvidenceChoice[],
+) {
   return ReadinessEvidenceRepairSchema.extend({
     corrections: z
       .array(
         ReadinessEvidenceCorrectionSchema.extend({
-          referenceHandles: handles.length
-            ? z.array(z.enum(handles as [string, ...string[]])).max(12)
-            : z.array(z.string().min(1).max(32)).max(0),
+          referenceHandles: verifiedEvidenceHandleSchema(catalogue),
         }),
       )
       .max(12),

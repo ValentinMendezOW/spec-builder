@@ -37,6 +37,23 @@ const request = {
   schema: ReadinessAnalysisSchema,
 };
 
+function structuredResponse(id: string, data: unknown, usage?: unknown) {
+  const text = JSON.stringify(data);
+  return {
+    id,
+    status: "completed",
+    output_text: text,
+    output: [
+      {
+        type: "message",
+        role: "assistant",
+        content: [{ type: "output_text", text, annotations: [] }],
+      },
+    ],
+    usage,
+  };
+}
+
 describe("model providers", () => {
   it("uses BRD authoring, review, and revision prompts in the active scope", () => {
     expect(PROMPT_FILES.readiness).toBe("prompts/readiness-v4.md");
@@ -86,15 +103,13 @@ describe("model providers", () => {
       output_tokens_details: { reasoning_tokens: 1 },
       total_tokens: 15,
     };
-    const parse = vi
+    const create = vi
       .fn()
-      .mockResolvedValueOnce({ id: "response-bad", output_parsed: null, usage })
-      .mockResolvedValueOnce({
-        id: "response-good",
-        output_parsed: { status: "ok" },
-        usage,
-      });
-    const fakeClient = { responses: { parse } } as unknown as OpenAI;
+      .mockResolvedValueOnce(structuredResponse("response-bad", null, usage))
+      .mockResolvedValueOnce(
+        structuredResponse("response-good", { status: "ok" }, usage),
+      );
+    const fakeClient = { responses: { create } } as unknown as OpenAI;
     let tick = 0;
     const provider = new OpenAIModelProvider({
       model: "configured-model",
@@ -102,7 +117,7 @@ describe("model providers", () => {
       now: () => new Date(1_700_000_000_000 + tick++ * 25),
     });
     const result = await provider.generate(structuredRequest);
-    expect(parse).toHaveBeenCalledTimes(2);
+    expect(create).toHaveBeenCalledTimes(2);
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.usage.retryCount).toBe(1);
@@ -117,14 +132,13 @@ describe("model providers", () => {
       schemaName: "simple_result",
       schema: z.object({ status: z.literal("ok") }).strict(),
     };
-    const parse = vi.fn().mockResolvedValue({
-      id: "response-good",
-      output_parsed: { status: "ok" },
-    });
+    const create = vi
+      .fn()
+      .mockResolvedValue(structuredResponse("response-good", { status: "ok" }));
     const provider = new OpenAIModelProvider({
       model: "fast-model",
       reviewModel: "quality-model",
-      client: { responses: { parse } } as unknown as OpenAI,
+      client: { responses: { create } } as unknown as OpenAI,
     });
 
     await provider.generate({
@@ -138,7 +152,9 @@ describe("model providers", () => {
     });
 
     expect(
-      parse.mock.calls.map(([payload]) => (payload as { model: string }).model),
+      create.mock.calls.map(
+        ([payload]) => (payload as { model: string }).model,
+      ),
     ).toEqual(["fast-model", "quality-model", "quality-model"]);
   });
 
@@ -158,7 +174,7 @@ describe("model providers", () => {
 
     const fakeClient = {
       responses: {
-        parse: vi.fn().mockRejectedValue(new Error("Request timed out")),
+        create: vi.fn().mockRejectedValue(new Error("Request timed out")),
       },
     } as unknown as OpenAI;
     const timeout = await new OpenAIModelProvider({
