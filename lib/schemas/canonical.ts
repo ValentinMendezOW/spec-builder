@@ -695,6 +695,7 @@ export const IntakeConsistencySchema = z
       .default(null),
     contradictions: z.array(text.max(2_000)),
     questionIds: z.array(id),
+    reviewedBlockerIds: z.array(id).default([]),
   })
   .strict()
   .nullable()

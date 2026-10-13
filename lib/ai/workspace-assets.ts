@@ -107,6 +107,11 @@ export async function readWorkspaceAsset(
         path.join(process.cwd(), "prompts/intake-consistency-v2.md"),
         "utf8",
       );
+    case "prompts/intake-consistency-v3.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/intake-consistency-v3.md"),
+        "utf8",
+      );
     case "config/templates/brd-standard-v1.json":
       return readFile(
         path.join(process.cwd(), "config/templates/brd-standard-v1.json"),

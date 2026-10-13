@@ -45,11 +45,18 @@ function fixture() {
 describe("bounded private consistency evidence selection", () => {
   it("rehydrates exact server passages and metadata and preserves human questions/blockers while forcing status Open", async () => {
     const { project, catalogue, wire } = fixture();
-    wire.criticalBlockers = [
-      "The accountable owner must confirm a source decision.",
+    const blocker = "The accountable owner must confirm a source decision.";
+    wire.clarificationQuestions[0]!.purpose = "Contradiction";
+    wire.clarificationQuestions[0]!.priority = "Critical";
+    wire.assessments = [
+      {
+        classification: "Active conflict",
+        description: blocker,
+        questionIndex: 0,
+      },
     ];
     const canonical = expandIntakeConsistencyEvidence(project, wire, catalogue);
-    expect(canonical.criticalBlockers).toEqual(wire.criticalBlockers);
+    expect(canonical.criticalBlockers).toEqual([blocker]);
     expect(canonical.clarificationQuestions[0]).toMatchObject({
       question: wire.clarificationQuestions[0]!.question,
       priority: wire.clarificationQuestions[0]!.priority,
@@ -71,7 +78,7 @@ describe("bounded private consistency evidence selection", () => {
     expect(reviewed.approvals).toEqual([]);
     expect(reviewed.modelUsage).toHaveLength(1);
     expect(reviewed.intakeConsistency!.promptVersion).toBe(
-      "intake-consistency-v2",
+      "intake-consistency-v3",
     );
     expect(JSON.stringify(reviewed.clarificationQuestions)).not.toContain(
       "referenceHandles",
@@ -85,12 +92,20 @@ describe("bounded private consistency evidence selection", () => {
 
   it("allows uncited material decisions while retaining their question, priority and blocker", () => {
     const { project, catalogue, wire } = fixture();
-    wire.criticalBlockers = [
-      "A human business decision needs explicit owner confirmation.",
+    const blocker =
+      "A human business decision needs explicit owner confirmation.";
+    wire.clarificationQuestions[0]!.purpose = "Contradiction";
+    wire.clarificationQuestions[0]!.priority = "Critical";
+    wire.assessments = [
+      {
+        classification: "Active conflict",
+        description: blocker,
+        questionIndex: 0,
+      },
     ];
     wire.clarificationQuestions[0]!.referenceHandles = [];
     const canonical = expandIntakeConsistencyEvidence(project, wire, catalogue);
-    expect(canonical.criticalBlockers).toEqual(wire.criticalBlockers);
+    expect(canonical.criticalBlockers).toEqual([blocker]);
     expect(canonical.clarificationQuestions[0]!.sourceReferences).toEqual([]);
     expect(canonical.clarificationQuestions[0]!.question).toBe(
       wire.clarificationQuestions[0]!.question,
@@ -178,7 +193,7 @@ describe("bounded private consistency evidence selection", () => {
       expect(failure).toMatchObject({
         providerCode: "MALFORMED_OUTPUT",
         usage: { outcome: "Failure" },
-        promptRecord: { version: "intake-consistency-v2" },
+        promptRecord: { version: "intake-consistency-v3" },
       });
       expect(calls).toBe(1);
       recordModelFailure(project, failure!, "corr-rejected-consistency");

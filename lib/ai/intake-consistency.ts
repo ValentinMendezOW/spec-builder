@@ -11,8 +11,9 @@ import { LiveModelCallError } from "@/lib/ai/workflow-orchestrator";
 import { transitionWorkflow } from "@/lib/workflow/state-machine";
 import { buildAuthoredEvidenceCatalogue } from "@/lib/ai/authored-evidence";
 import {
-  expandIntakeConsistencyEvidence,
+  decodeIntakeConsistencyReview,
   intakeConsistencyEvidenceSchema,
+  recordedIntakeResolutionCatalogue,
 } from "@/lib/ai/intake-consistency-evidence";
 import {
   addIntakeBlockers,
@@ -24,6 +25,18 @@ import {
 
 function digest(value: unknown) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+}
+function questionContext(question: ClarificationQuestion) {
+  const {
+    questionId: _id,
+    projectId: _project,
+    status: _status,
+    ...context
+  } = question;
+  void _id;
+  void _project;
+  void _status;
+  return context;
 }
 function evidenceFingerprint(project: CanonicalProject): string {
   return digest({
@@ -47,7 +60,7 @@ function evidenceFingerprint(project: CanonicalProject): string {
 }
 export function intakeFingerprint(project: CanonicalProject): string {
   return digest([
-    "intake-consistency-check-v3",
+    "intake-consistency-check-v4",
     evidenceFingerprint(project),
     project.clarificationQuestions,
     project.clarificationAnswers.map((answer) => [
@@ -58,6 +71,7 @@ export function intakeFingerprint(project: CanonicalProject): string {
     ]),
     project.intakeBlockers,
     project.intakeDraftOverride,
+    recordedIntakeResolutionCatalogue(project),
   ]);
 }
 
@@ -162,7 +176,7 @@ export async function checkIntakeConsistency(
     ? null
     : await loadWorkspacePrompt(
         project,
-        "prompts/intake-consistency-v2.md",
+        "prompts/intake-consistency-v3.md",
         "readiness",
       );
   if (
@@ -175,11 +189,18 @@ export async function checkIntakeConsistency(
   let contradictions = demoContradictions(project);
   let critical: string[] = [];
   let modelQuestions: ClarificationQuestion[] = [];
+  let activeConflictQuestions = new Map<string, ClarificationQuestion>();
+  let criticalQuestions = new Map<string, ClarificationQuestion>();
+  let reviewedBlockerIds: string[] = [];
   if (!project.metadata.demoMode) {
     if (!provider)
       throw new Error("A model provider is required for intake consistency.");
     const evidenceCatalogue = buildAuthoredEvidenceCatalogue(project);
-    const wireSchema = intakeConsistencyEvidenceSchema(evidenceCatalogue);
+    const recordedResolutions = recordedIntakeResolutionCatalogue(project);
+    const wireSchema = intakeConsistencyEvidenceSchema(
+      evidenceCatalogue,
+      recordedResolutions,
+    );
     const sourceCatalogue = project.sources
       .filter(
         (source) => source.included && source.extractionStatus === "Extracted",
@@ -202,6 +223,7 @@ export async function checkIntakeConsistency(
       questions: project.clarificationQuestions,
       sourceCatalogue,
       evidenceCatalogue,
+      recordedResolutions,
     });
     if (input.length > 200_000)
       throw Object.assign(
@@ -217,7 +239,7 @@ export async function checkIntakeConsistency(
       promptVersion: prompt!.record.version,
       systemPrompt: prompt!.content,
       input,
-      schemaName: "intake_consistency_evidence_v2",
+      schemaName: "intake_consistency_evidence_v3",
       schema: wireSchema,
       maxOutputTokens: 8_000,
     });
@@ -238,11 +260,16 @@ export async function checkIntakeConsistency(
       );
     let review: ReadinessAnalysis;
     try {
-      review = expandIntakeConsistencyEvidence(
+      const decoded = decodeIntakeConsistencyReview(
         project,
         parsed.data,
         evidenceCatalogue,
+        recordedResolutions,
       );
+      review = decoded.analysis;
+      activeConflictQuestions = decoded.activeConflictQuestions;
+      criticalQuestions = decoded.criticalQuestions;
+      reviewedBlockerIds = decoded.reviewedBlockerIds;
     } catch {
       throw new LiveModelCallError(
         "The consistency review returned unsupported evidence selections.",
@@ -269,7 +296,12 @@ export async function checkIntakeConsistency(
   const questionIds: string[] = [];
   for (const contradiction of contradictions) {
     if (critical.includes(contradiction)) continue;
-    const questionId = `cq-consistency-${digest([evidenceHash, contradiction]).slice(0, 20)}`;
+    const proposed = activeConflictQuestions.get(contradiction);
+    const questionId = `cq-consistency-${digest(
+      proposed
+        ? [evidenceHash, contradiction, questionContext(proposed)]
+        : [evidenceHash, contradiction],
+    ).slice(0, 20)}`;
     const existing = project.clarificationQuestions.find(
       (question) => question.questionId === questionId,
     );
@@ -278,15 +310,14 @@ export async function checkIntakeConsistency(
       existing?.status === "Not applicable"
     )
       continue;
-    const proposed = modelQuestions.find(
-      (question) =>
-        question.purpose === "Contradiction" &&
-        `${question.question} ${question.rationale}`.includes(
-          contradiction.slice(0, 100),
-        ),
-    );
     questionIds.push(questionId);
-    if (!existing)
+    if (!existing && proposed)
+      project.clarificationQuestions.push({
+        ...proposed,
+        questionId,
+        status: "Open",
+      });
+    else if (!existing)
       project.clarificationQuestions.push({
         questionId,
         projectId: project.metadata.projectId,
@@ -308,7 +339,13 @@ export async function checkIntakeConsistency(
         status: "Open",
       });
   }
-  addIntakeBlockers(project, critical, "Consistency", modelQuestions);
+  addIntakeBlockers(
+    project,
+    critical,
+    "Consistency",
+    modelQuestions,
+    criticalQuestions,
+  );
   refreshIntakeBlockers(project);
   questionIds.push(
     ...openIntakeBlockers(project)
@@ -320,13 +357,12 @@ export async function checkIntakeConsistency(
   );
   for (const proposed of modelQuestions.filter(
     (question) =>
-      !contradictions.some((contradiction) =>
-        `${question.question} ${question.rationale}`.includes(
-          contradiction.slice(0, 100),
-        ),
-      ),
+      ![
+        ...activeConflictQuestions.values(),
+        ...criticalQuestions.values(),
+      ].some((bound) => bound.questionId === question.questionId),
   )) {
-    const questionId = `cq-consistency-gap-${digest([evidenceHash, proposed.question, proposed.targetRole]).slice(0, 20)}`;
+    const questionId = `cq-consistency-gap-${digest([evidenceHash, questionContext(proposed)]).slice(0, 20)}`;
     const existing = project.clarificationQuestions.find(
       (question) => question.questionId === questionId,
     );
@@ -360,6 +396,7 @@ export async function checkIntakeConsistency(
     promptChecksum: prompt?.record.checksum ?? null,
     contradictions,
     questionIds,
+    reviewedBlockerIds,
   };
   if (questionIds.length || !intakeDraftAllowed(project)) {
     const run = project.workflowRuns.at(-1)!;

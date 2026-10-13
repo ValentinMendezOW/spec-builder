@@ -200,8 +200,12 @@ describe("collaborative intake and review boundaries", () => {
         ],
       })),
     );
-    expect(checked.workflowRuns.at(-1)?.state).toBe("CLARIFICATION_REQUIRED");
+    expect(checked.workflowRuns.at(-1)?.state).toBe("BLOCKED");
     expect(checked.clarificationQuestions).toHaveLength(2);
+    expect(checked.intakeBlockers).toHaveLength(2);
+    expect(
+      checked.intakeBlockers.every((entry) => entry.status === "Open"),
+    ).toBe(true);
     expect(
       checked.clarificationQuestions.every((entry) => entry.status === "Open"),
     ).toBe(true);

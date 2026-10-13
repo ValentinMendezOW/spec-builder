@@ -19,7 +19,7 @@ import { transitionWorkflow } from "@/lib/workflow/state-machine";
 function digest(value: unknown): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
-function descriptionKey(description: string): string {
+export function intakeBlockerDescriptionKey(description: string): string {
   return description
     .normalize("NFKC")
     .trim()
@@ -134,6 +134,7 @@ export function addIntakeBlockers(
   descriptions: readonly string[],
   origin: IntakeBlocker["origin"],
   candidateQuestions: readonly ClarificationQuestion[] = project.clarificationQuestions,
+  boundQuestions: ReadonlyMap<string, ClarificationQuestion> = new Map(),
 ): void {
   const runId = project.workflowRuns.at(-1)!.runId;
   for (const description of descriptions) {
@@ -141,18 +142,21 @@ export function addIntakeBlockers(
       project.intakeBlockers.some(
         (entry) =>
           entry.runId === runId &&
-          descriptionKey(entry.description) === descriptionKey(description),
+          intakeBlockerDescriptionKey(entry.description) ===
+            intakeBlockerDescriptionKey(description),
       )
     )
       continue;
-    const blockerId = `intake-blocker-${digest([project.metadata.projectId, runId, origin, descriptionKey(description)]).slice(0, 40)}`;
+    const blockerId = `intake-blocker-${digest([project.metadata.projectId, runId, origin, intakeBlockerDescriptionKey(description)]).slice(0, 40)}`;
     if (project.intakeBlockers.some((entry) => entry.blockerId === blockerId))
       continue;
-    const candidate = candidateQuestions.find((question) =>
-      descriptionKey(`${question.question} ${question.rationale}`).includes(
-        descriptionKey(description).slice(0, 100),
-      ),
-    );
+    const candidate =
+      boundQuestions.get(description) ??
+      candidateQuestions.find((question) =>
+        intakeBlockerDescriptionKey(
+          `${question.question} ${question.rationale}`,
+        ).includes(intakeBlockerDescriptionKey(description).slice(0, 100)),
+      );
     const targetRole =
       candidate?.targetRole ??
       (/privacy|retention|control|risk|privacidad|retención|riesgo/i.test(
@@ -180,6 +184,17 @@ export function addIntakeBlockers(
       resolutions: [],
     });
     project.intakeBlockers.push(blocker);
+    // Typed live bindings retain the actual question and its review context. Only
+    // identifiers and human disposition are assigned by the server.
+    if (boundQuestions.has(description) && candidate)
+      project.clarificationQuestions.push({
+        ...structuredClone(candidate),
+        questionId: blocker.questionId,
+        projectId: blocker.projectId,
+        sourceReferences: structuredClone(blocker.sourceReferences),
+        priority: "Critical",
+        status: "Open",
+      });
   }
 }
 

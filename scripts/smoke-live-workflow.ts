@@ -285,7 +285,7 @@ export function syntheticOfflineProvider(
   return new MockModelProvider((request) => {
     if (
       request.schemaName === "readiness_analysis" ||
-      request.schemaName === "intake_consistency_evidence_v2"
+      request.schemaName === "intake_consistency_evidence_v3"
     )
       return {
         analysisId: "synthetic-readiness",

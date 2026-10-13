@@ -405,10 +405,16 @@ describe("opt-in reviewed synthetic workflow resume", () => {
       } = readiness.clarificationQuestions[0]!;
       void _refs;
       void _status;
+      const {
+        contradictions: _conflicts,
+        criticalBlockers: _blockers,
+        ...report
+      } = readiness;
+      void _conflicts;
+      void _blockers;
       const provider = new MockModelProvider(() => ({
-        ...readiness,
-        contradictions: [],
-        criticalBlockers: [],
+        ...report,
+        assessments: [],
         clarificationQuestions: [
           {
             ...question,
@@ -439,7 +445,7 @@ describe("opt-in reviewed synthetic workflow resume", () => {
         ),
       );
       expect(proof.rejectedCalls[0].promptRecord).toMatchObject({
-        version: "intake-consistency-v2",
+        version: "intake-consistency-v3",
         checksum: expect.stringMatching(/^[a-f0-9]{64}$/),
       });
       expect(await readdir(directory)).not.toContain("2-request.json");

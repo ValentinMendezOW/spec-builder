@@ -113,18 +113,12 @@ export class MockModelProvider implements ModelProvider {
             };
         }
       }
-      if (request.schemaName === "intake_consistency_evidence_v2") {
+      if (request.schemaName === "intake_consistency_evidence_v3") {
         const { evidenceCatalogue } = JSON.parse(request.input) as {
           evidenceCatalogue: AuthoredEvidenceCatalogue;
         };
-        const value = raw as {
-          clarificationQuestions: Record<string, unknown>[];
-        };
-        if (
-          !value.clarificationQuestions.some(
-            (question) => "referenceHandles" in question,
-          )
-        )
+        const value = raw as Record<string, unknown>;
+        if (!("assessments" in value))
           raw = intakeConsistencyFixtureWire(
             ReadinessAnalysisSchema.parse(raw),
             evidenceCatalogue,
