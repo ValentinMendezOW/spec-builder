@@ -16,6 +16,10 @@ import {
 } from "@/lib/schemas";
 import { runDemoAction } from "@/lib/workflow";
 import { stakeholderChecklist } from "@/lib/workflow/intake-discovery";
+import {
+  intakeDraftAllowed,
+  refreshIntakeBlockers,
+} from "@/lib/workflow/intake-blockers";
 import { isEligibleForTargetedRevision } from "@/lib/workflow/revision-policy";
 import { artifactLabel, downstreamDeliveryEnabled } from "@/lib/product-scope";
 import { validateSourceReference } from "@/lib/validation/deterministic-validator";
@@ -24,6 +28,14 @@ import {
   readWorkspaceAsset,
 } from "@/lib/ai/workspace-assets";
 import { CONFIG_FILES, PROMPT_FILES } from "./prompt-registry";
+import {
+  assertAuthoredEnumBudget,
+  authoredEvidenceSchema,
+  buildAuthoredEvidenceCatalogue,
+  evidenceHash,
+  expandAuthoredEvidence,
+  type AuthoredEvidenceCatalogue,
+} from "@/lib/ai/authored-evidence";
 import {
   applyReadinessMetadataRepair,
   buildReadinessEvidenceCatalogue,
@@ -232,6 +244,8 @@ async function modelInput(
     sourceCatalogue: sourceCatalogue(project, inputLimit),
     clarificationAnswers: project.clarificationAnswers,
     stakeholderInputs: project.stakeholderInputs,
+    intakeBlockers: project.intakeBlockers,
+    intakeDraftOverride: project.intakeDraftOverride,
   };
   const payload =
     step === "readiness"
@@ -314,6 +328,50 @@ async function request<T>(
       prompt.record,
     );
   return { ...result, data: parsed.data, promptRecord: prompt.record };
+}
+
+async function authoredInput(
+  project: CanonicalProject,
+  step: "authoring" | "revision",
+  evidenceCatalogue: AuthoredEvidenceCatalogue,
+  findings?: ReviewFinding[],
+): Promise<string> {
+  const context = JSON.parse(
+    await modelInput(project, step, modelInputLimit(), findings),
+  ) as Record<string, unknown>;
+  return JSON.stringify({ ...context, evidenceCatalogue });
+}
+
+function recordEvidenceTransformation(
+  project: CanonicalProject,
+  usage: ModelUsage,
+  catalogue: AuthoredEvidenceCatalogue,
+  wireOutput: unknown,
+  canonicalOutput: unknown,
+): void {
+  project.auditEvents.push({
+    eventId: `audit-evidence-${usage.callId}`,
+    projectId: project.metadata.projectId,
+    runId: project.workflowRuns.at(-1)?.runId ?? usage.runId,
+    previousState: null,
+    newState: null,
+    timestamp: new Date().toISOString(),
+    actorType: "System",
+    actorId: "evidence-resolver-v1",
+    reason:
+      "Expanded model-selected evidence handles from the exact selected-source snapshot.",
+    relatedArtifactVersion: project.prd?.version ?? null,
+    modelCallId: usage.callId,
+    correlationId: `${usage.callId}-evidence`,
+    metadata: {
+      transformationVersion: "authored-evidence-v1",
+      sourceHash: catalogue.sourceHash,
+      catalogueHash: evidenceHash(catalogue),
+      wireOutputHash: evidenceHash(wireOutput),
+      canonicalOutputHash: evidenceHash(canonicalOutput),
+      evidenceChoiceCount: catalogue.choices.length,
+    },
+  });
 }
 
 function workflowConflict(message: string): Error {
@@ -837,6 +895,13 @@ export async function runLiveModelAction(
   const project = structuredClone(current);
   project.metadata.demoMode = false;
   assertActionState(project, action);
+  if (action === "generate-prd") {
+    refreshIntakeBlockers(project);
+    if (!intakeDraftAllowed(project))
+      throw workflowConflict(
+        "Resolve each intake blocker and open question, or record the applicable human drafting decision, before generating a draft.",
+      );
+  }
 
   if (action === "analyze-readiness") {
     project.stakeholderInputs = stakeholderChecklist(project);
@@ -979,27 +1044,49 @@ export async function runLiveModelAction(
   }
 
   if (action === "generate-prd") {
+    const evidenceCatalogue = buildAuthoredEvidenceCatalogue(project);
     const result = await request(
       project,
       provider,
       "authoring",
-      "prd_document",
-      ModelPrdDocumentSchema,
+      "prd_document_evidence_v4",
+      authoredEvidenceSchema(evidenceCatalogue),
+      undefined,
+      {
+        promptPath: downstreamDeliveryEnabled
+          ? "prompts/prd-authoring-evidence-v2.md"
+          : "prompts/brd-authoring-evidence-v4.md",
+        input: await authoredInput(project, "authoring", evidenceCatalogue),
+      },
     );
     project.modelUsage.push(result.usage);
-    return applyValidatedOutput(result.usage, result.promptRecord, () =>
-      runDemoAction(project, action, {
-        prd: normalizePrd(
-          project,
-          result.data,
-          result.usage.model,
-          result.usage.promptVersion,
-        ),
+    return applyValidatedOutput(result.usage, result.promptRecord, () => {
+      const expanded = expandAuthoredEvidence(
+        project,
+        result.data,
+        evidenceCatalogue,
+      );
+      const prd = normalizePrd(
+        project,
+        expanded,
+        result.usage.model,
+        result.usage.promptVersion,
+      );
+      const applied = runDemoAction(project, action, {
+        prd,
         modelActorId: result.usage.model,
         modelCallId: result.usage.callId,
         correlationId: options.correlationId,
-      }),
-    );
+      });
+      recordEvidenceTransformation(
+        applied,
+        result.usage,
+        evidenceCatalogue,
+        result.data,
+        expanded,
+      );
+      return applied;
+    });
   }
 
   if (action === "run-review") {
@@ -1171,20 +1258,45 @@ export async function runLiveModelAction(
     });
   }
   const findings = selectedRevisionFindings(project, options.findingIds);
+  const evidenceCatalogue = buildAuthoredEvidenceCatalogue(project);
+  const revisionSchema = ModelTargetedRevisionResponseSchema.extend({
+    revisedPrd: authoredEvidenceSchema(evidenceCatalogue),
+  });
+  assertAuthoredEnumBudget(revisionSchema);
   const result = await request(
     project,
     provider,
     "revision",
-    "targeted_revision",
-    ModelTargetedRevisionResponseSchema,
+    "targeted_revision_evidence_v2",
+    revisionSchema,
     findings,
+    {
+      promptPath: downstreamDeliveryEnabled
+        ? "prompts/targeted-revision-evidence-v2.md"
+        : "prompts/brd-targeted-revision-evidence-v2.md",
+      input: await authoredInput(
+        project,
+        "revision",
+        evidenceCatalogue,
+        findings,
+      ),
+    },
   );
   try {
     project.modelUsage.push(result.usage);
-    return runDemoAction(project, action, {
+    const expanded = expandAuthoredEvidence(
+      project,
+      result.data.revisedPrd,
+      evidenceCatalogue,
+    );
+    const applied = runDemoAction(project, action, {
       revision: normalizeRevision(
         project,
-        canonicalRevisionResponse(project, result.data, result.usage.callId),
+        canonicalRevisionResponse(
+          project,
+          { ...result.data, revisedPrd: expanded },
+          result.usage.callId,
+        ),
         findings,
         result.usage,
       ),
@@ -1192,6 +1304,14 @@ export async function runLiveModelAction(
       modelCallId: result.usage.callId,
       correlationId: options.correlationId,
     });
+    recordEvidenceTransformation(
+      applied,
+      result.usage,
+      evidenceCatalogue,
+      result.data,
+      expanded,
+    );
+    return applied;
   } catch {
     project.modelUsage[project.modelUsage.length - 1] = {
       ...result.usage,

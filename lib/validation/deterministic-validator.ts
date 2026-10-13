@@ -9,6 +9,7 @@ import {
 import { isTransitionAllowed } from "@/lib/workflow/state-machine";
 import brdStandardTemplate from "@/config/templates/brd-standard-v1.json";
 import prdStandardTemplate from "@/config/templates/prd-standard-v1.json";
+import { intakeReconciliationFindings } from "@/lib/validation/intake-reconciliation";
 const mandatoryLanguage =
   /\b(?:must|shall|is required to|debe|debera|deberan)\b/;
 const placeholderLanguage = /\b(?:TODO|TBD|FIXME|lorem ipsum|placeholder)\b/i;
@@ -178,7 +179,7 @@ export function validateCanonicalInput(
 export function validateCanonicalProject(
   project: CanonicalProject,
 ): ReviewFinding[] {
-  const findings: ReviewFinding[] = [];
+  const findings: ReviewFinding[] = intakeReconciliationFindings(project);
   const prd = project.prd;
   if (!prd) {
     return [

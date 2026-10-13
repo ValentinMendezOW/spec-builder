@@ -210,6 +210,60 @@ export const ClarificationAnswerSchema = z
   })
   .strict();
 
+export const IntakeBlockerResolutionSchema = z
+  .object({
+    resolutionId: id,
+    response: text.min(10).max(4_000),
+    evidence: text.min(10).max(4_000),
+    sourceReferences: z.array(SourceReferenceSchema).max(50),
+    actorId: text.max(160),
+    actorDisplayName: text.max(200),
+    resolvedAt: isoDateTime,
+    inputFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    artifactVersion: z
+      .string()
+      .regex(/^\d+\.\d+(?:-approved)?$/)
+      .nullable()
+      .default(null),
+  })
+  .strict();
+
+/** Server-owned intake decisions; model reports cannot resolve these records. */
+export const IntakeBlockerSchema = z
+  .object({
+    blockerId: id,
+    projectId: id,
+    runId: id,
+    origin: z.enum(["Readiness", "Consistency"]),
+    description: text.max(2_000),
+    questionId: id,
+    targetRole: ClarificationTargetRoleSchema,
+    sourceReferences: z.array(SourceReferenceSchema).max(50),
+    status: z.enum(["Open", "Resolved"]),
+    inputFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    resolutions: z.array(IntakeBlockerResolutionSchema),
+  })
+  .strict()
+  .refine(
+    (record) => record.status !== "Resolved" || record.resolutions.length > 0,
+    {
+      path: ["resolutions"],
+      message: "A resolved blocker requires a human decision.",
+    },
+  );
+
+export const IntakeDraftOverrideSchema = z
+  .object({
+    overrideId: id,
+    blockerIds: z.array(id).min(1),
+    rationale: text.min(10).max(4_000),
+    actorId: text.max(160),
+    actorDisplayName: text.max(200),
+    createdAt: isoDateTime,
+    inputFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+  })
+  .strict();
+
 export const StakeholderInputSchema = z
   .object({
     stakeholderId: id,
@@ -661,6 +715,8 @@ export const IntakeArchiveSchema = z
     clarificationQuestions: z.array(ClarificationQuestionSchema),
     clarificationAnswers: z.array(ClarificationAnswerSchema),
     stakeholderInputs: z.array(StakeholderInputSchema),
+    intakeBlockers: z.array(IntakeBlockerSchema).default([]),
+    intakeDraftOverride: IntakeDraftOverrideSchema.nullable().default(null),
     qualityReport: QualityReportSchema.nullable(),
     reviewFindings: z.array(ReviewFindingSchema),
     jiraWorkItems: z.array(JiraWorkItemSchema),
@@ -678,6 +734,8 @@ export const CanonicalProjectSchema = z
     clarificationQuestions: z.array(ClarificationQuestionSchema),
     clarificationAnswers: z.array(ClarificationAnswerSchema),
     stakeholderInputs: z.array(StakeholderInputSchema).default([]),
+    intakeBlockers: z.array(IntakeBlockerSchema).default([]),
+    intakeDraftOverride: IntakeDraftOverrideSchema.nullable().default(null),
     draftFeedback: z.array(DraftFeedbackSchema).default([]),
     intakeConsistency: IntakeConsistencySchema,
     intakeArchives: z.array(IntakeArchiveSchema).default([]),
@@ -719,6 +777,11 @@ export type SourceDocument = z.infer<typeof SourceDocumentSchema>;
 export type SourceReference = z.infer<typeof SourceReferenceSchema>;
 export type ClarificationQuestion = z.infer<typeof ClarificationQuestionSchema>;
 export type ClarificationAnswer = z.infer<typeof ClarificationAnswerSchema>;
+export type IntakeBlockerResolution = z.infer<
+  typeof IntakeBlockerResolutionSchema
+>;
+export type IntakeBlocker = z.infer<typeof IntakeBlockerSchema>;
+export type IntakeDraftOverride = z.infer<typeof IntakeDraftOverrideSchema>;
 export type StakeholderInput = z.infer<typeof StakeholderInputSchema>;
 export type DraftFeedback = z.infer<typeof DraftFeedbackSchema>;
 export type IntakeArchive = z.infer<typeof IntakeArchiveSchema>;

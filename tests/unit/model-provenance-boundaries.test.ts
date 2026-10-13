@@ -70,7 +70,7 @@ describe("model provenance and consistency trust boundaries", () => {
     expect(calls).toBe(1);
     expect(reviewed.intakeConsistency?.mode).toBe("Model");
     expect(reviewed.intakeConsistency?.promptChecksum).toBe(
-      sha(await readWorkspaceAsset("prompts/intake-consistency-v1.md")),
+      sha(await readWorkspaceAsset("prompts/intake-consistency-v2.md")),
     );
     expect(reviewed.workflowRuns.at(-1)?.state).toBe("CLARIFICATION_REQUIRED");
   });

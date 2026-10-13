@@ -12,6 +12,92 @@ import {
 } from "@/components/SpecBuilderApp";
 
 describe("SpecBuilder quality normalization", () => {
+  it("offers one passage navigation label while retaining distinct literal evidence excerpts", () => {
+    const references = [
+      {
+        documentId: "source-review",
+        chunkId: "passage-scope",
+        pageNumber: null,
+        sectionHeading: "Scope",
+        sourceAuthority: "Authoritative",
+        shortEvidenceSnippet: "The first scope boundary is confirmed.",
+      },
+      {
+        documentId: "source-review",
+        chunkId: "passage-scope",
+        pageNumber: null,
+        sectionHeading: "Scope",
+        sourceAuthority: "Authoritative",
+        shortEvidenceSnippet: "The second scope boundary remains deferred.",
+      },
+    ];
+    const canonical = {
+      metadata: { projectId: "multi-excerpt-evidence" },
+      prd: {
+        version: "0.1",
+        requirements: [
+          { requirementId: "scope-review", sourceReferences: references },
+        ],
+      },
+      clarificationQuestions: [
+        { questionId: "scope-question", sourceReferences: references },
+      ],
+    };
+    const original = structuredClone(canonical);
+    const project = normalizeProject(canonical);
+    expect(project.requirements[0]?.citations).toEqual([
+      "source-review · passage-scope",
+    ]);
+    expect(project.questions[0]?.sourceReferences).toEqual(references);
+    expect(canonical).toEqual(original);
+  });
+
+  it("retains open intake blockers independently from scoped drafting permission", () => {
+    const blocker = {
+      blockerId: "intake-retention",
+      projectId: "intake-review",
+      runId: "run-intake",
+      origin: "Readiness",
+      description: "The accountable owner must confirm retention.",
+      questionId: "question-retention",
+      targetRole: "Risk or Control Reviewer",
+      sourceReferences: [],
+      inputFingerprint: "a".repeat(64),
+      status: "Open",
+      resolutions: [],
+    };
+    const override = {
+      overrideId: "draft-permission",
+      blockerIds: [blocker.blockerId],
+      rationale:
+        "Create an early draft while retaining the open owner decision.",
+      actorId: "business-analyst",
+      actorDisplayName: "Business Analyst",
+      createdAt: "2026-10-13T22:00:00.000Z",
+      inputFingerprint: blocker.inputFingerprint,
+    };
+    const project = normalizeProject({
+      metadata: { projectId: blocker.projectId },
+      readiness: { criticalBlockers: [blocker.description] },
+      intakeBlockers: [blocker],
+      intakeDraftOverride: override,
+      workflowRuns: [{ state: "READY_TO_GENERATE" }],
+    });
+    expect(project.intakeBlockers).toEqual([blocker]);
+    expect(project.intakeBlockers[0]?.status).toBe("Open");
+    expect(project.criticalBlockers).toEqual([blocker.description]);
+    expect(project.intakeDraftOverride).toEqual(override);
+    expect(project.approval).toBe("Draft");
+    expect(project.currentExportApproval.allowed).toBe(false);
+    expect(
+      normalizeProject({
+        metadata: { projectId: blocker.projectId },
+        readiness: { criticalBlockers: [blocker.description] },
+        intakeBlockers: [{ ...blocker, status: "Resolved" }],
+      }).intakeBlockers,
+    ).toEqual([]);
+  });
+
   it("uses validated server export decisions and denies absent or malformed approval projections", () => {
     const denied = normalizeProject({
       metadata: { projectId: "draft-exports" },

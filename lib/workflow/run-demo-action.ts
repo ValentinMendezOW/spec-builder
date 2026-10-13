@@ -28,6 +28,13 @@ import {
   approvedVersionFor,
 } from "@/lib/workflow/artifact-versions";
 import { enrichReadinessIntake } from "@/lib/workflow/intake-discovery";
+import {
+  hasOpenQuestionsBlockingDraft,
+  intakeDraftAllowed,
+  openIntakeBlockers,
+  refreshIntakeBlockers,
+  updateIntakeBlockerState,
+} from "@/lib/workflow/intake-blockers";
 
 export const DEMO_ACTIONS = [
   "analyze-readiness",
@@ -119,6 +126,7 @@ function analyzeReadiness(
     project.readiness.analyzedAt = nextTimestamp(project);
     for (const question of project.readiness.clarificationQuestions) {
       question.projectId = project.metadata.projectId;
+      if (input.readiness) question.status = "Open";
       if (
         input.readiness &&
         (question.questionId === "cq-core-problem" ||
@@ -143,6 +151,7 @@ function analyzeReadiness(
     );
   }
   enrichReadinessIntake(project);
+  refreshIntakeBlockers(project);
   setState(
     project,
     "READINESS_ANALYZED",
@@ -154,7 +163,7 @@ function analyzeReadiness(
     input.modelCallId ?? null,
     input.correlationId,
   );
-  if ((project.readiness?.criticalBlockers.length ?? 0) > 0) {
+  if (openIntakeBlockers(project).length > 0) {
     setState(
       project,
       "BLOCKED",
@@ -195,6 +204,7 @@ function answerClarification(
   project: CanonicalProject,
   input: DemoActionInput,
 ): void {
+  refreshIntakeBlockers(project);
   const question = input.questionId
     ? project.clarificationQuestions.find(
         (candidate) => candidate.questionId === input.questionId,
@@ -204,6 +214,15 @@ function answerClarification(
       );
   if (!question)
     throw new Error("No matching clarification question was found.");
+  if (
+    project.prd &&
+    project.intakeBlockers.some(
+      (blocker) => blocker.questionId === question.questionId,
+    )
+  )
+    throw new Error(
+      "Use the specific blocker resolution to record a post-draft decision and renew document reconciliation and quality review.",
+    );
   if (question.status !== "Open" && question.status !== "Deferred")
     throw new Error(
       `Clarification ${question.questionId} is already ${question.status}.`,
@@ -272,34 +291,25 @@ function answerClarification(
   const noOpenQuestions = !project.clarificationQuestions.some(
     (candidate) => candidate.status === "Open",
   );
-  const criticalQuestions = project.clarificationQuestions.filter(
-    (candidate) => candidate.priority === "Critical",
-  );
-  const criticalQuestionsAnswered =
-    criticalQuestions.length > 0 &&
-    criticalQuestions.every((candidate) =>
-      project.clarificationAnswers.some(
-        (answer) =>
-          answer.questionId === candidate.questionId &&
-          answer.disposition === "Answered",
-      ),
-    );
   const currentState = project.workflowRuns.at(-1)?.state;
   if (
+    project.prd &&
     noOpenQuestions &&
-    (currentState !== "BLOCKED" || criticalQuestionsAnswered) &&
-    currentState !== "READY_TO_GENERATE"
+    currentState === "CLARIFICATION_REQUIRED"
   ) {
     setState(
       project,
       "READY_TO_GENERATE",
-      criticalQuestionsAnswered
-        ? "A human answered every Critical readiness question."
-        : "All readiness questions were answered or explicitly deferred.",
+      "All readiness questions were answered or explicitly deferred.",
       "Human",
       input.actorId ?? "demo-product-owner",
     );
   }
+  updateIntakeBlockerState(
+    project,
+    input.actorId ?? "local-product-owner",
+    input.correlationId ?? `corr-${randomUUID()}`,
+  );
 }
 
 function rebaseDemoPrdSources(
@@ -341,14 +351,14 @@ function rebaseDemoPrdSources(
 }
 
 function generatePrd(project: CanonicalProject, input: DemoActionInput): void {
-  if (
-    !project.prd &&
-    project.clarificationQuestions.some(
-      (question) => question.status === "Open",
-    )
-  )
+  refreshIntakeBlockers(project);
+  if (!project.prd && hasOpenQuestionsBlockingDraft(project))
     throw new Error(
       "Resolve or explicitly defer the open intake questions before drafting.",
+    );
+  if (!project.prd && !intakeDraftAllowed(project))
+    throw new Error(
+      "Resolve each Critical intake blocker or explicitly authorize drafting with those blockers still visible.",
     );
   const seededDemoPrd =
     !input.prd && !project.prd && project.metadata.demoMode
@@ -856,7 +866,7 @@ export function runDemoAction(
   action: DemoAction,
   input: DemoActionInput = {},
 ): CanonicalProject {
-  const project = structuredClone(current);
+  const project = CanonicalProjectSchema.parse(structuredClone(current));
   switch (action) {
     case "analyze-readiness":
       analyzeReadiness(project, input);

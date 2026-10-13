@@ -8,6 +8,7 @@ import {
 import {
   StartNewVersionPayloadSchema,
   ClarificationPayloadSchema,
+  ResolveIntakeBlockerPayloadSchema,
 } from "@/lib/api/intake-payloads";
 import { PrdEditPayloadSchema } from "@/lib/api/prd-edit-schema";
 import { executeProjectAction, publicProject } from "@/lib/api/project-service";
@@ -30,6 +31,12 @@ const ActionRequestSchema = z.discriminatedUnion("action", [
         "RESET_DEMO",
       ]),
       payload: EmptyPayloadSchema.default({}),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("RESOLVE_INTAKE_BLOCKER"),
+      payload: ResolveIntakeBlockerPayloadSchema,
     })
     .strict(),
   z

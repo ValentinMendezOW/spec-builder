@@ -5574,6 +5574,125 @@ p {
 .discovery-question-list {
   padding: 14px 20px;
 }
+.intake-blocker-review {
+  padding: 24px;
+}
+.intake-blocker {
+  padding: 18px 0;
+  border-top: 1px solid #e0e6eb;
+}
+.intake-blocker__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.intake-blocker h3 {
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.intake-blocker__status {
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.intake-blocker__status--open {
+  color: #a13e2f;
+}
+.intake-blocker__status--resolved {
+  color: #08786c;
+}
+.intake-blocker p,
+.intake-blocker blockquote {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.intake-blocker__owner,
+.intake-blocker__question > p,
+.intake-blocker__resolution form > p {
+  color: #586677;
+  font-size: 12px;
+}
+.intake-blocker__question-link {
+  height: auto;
+  padding: 0;
+  text-align: left;
+  white-space: normal;
+  justify-content: flex-start;
+}
+.intake-blocker details {
+  margin: 12px 0;
+  font-size: 13px;
+}
+.intake-blocker summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.intake-blocker blockquote small {
+  display: block;
+  margin-top: 5px;
+}
+.intake-blocker__resolution form {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  margin-top: 12px;
+  border: 1px solid #dde6e8;
+  border-radius: 8px;
+}
+.intake-blocker__resolution label {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.intake-blocker__resolution .intake-blocker__confirmation,
+.intake-blocker__source-selection label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.intake-blocker__source-selection input,
+.intake-blocker__confirmation input {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.intake-blocker__source-selection label {
+  padding: 12px 0;
+  border-bottom: 1px solid #e0e6eb;
+}
+.intake-blocker__source-selection span span {
+  display: block;
+  margin-top: 7px;
+  white-space: pre-wrap;
+}
+.intake-blocker__history > div {
+  margin: 14px 0;
+}
+.intake-blocker-review__draft-permission,
+.intake-blocker-review__locked {
+  padding: 12px 14px;
+  background: #eef7f5;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.intake-blocker-review__reconciliation,
+.intake-blocker-review__export-lock {
+  padding: 12px 14px;
+  margin: 12px 0;
+  border-left: 3px solid #c99b5d;
+  background: #fff8ed;
+  font-size: 13px;
+}
+.intake-blocker:focus-visible,
+.intake-blocker-review:focus-visible,
+[id^="current-clarification-"]:focus-visible,
+[id^="recorded-clarification-"]:focus-visible {
+  outline: 3px solid #0b8b82;
+  outline-offset: 4px;
+}
 .discovery-question-list > summary {
   cursor: pointer;
   font-weight: 600;

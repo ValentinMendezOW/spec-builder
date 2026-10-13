@@ -1,15 +1,26 @@
 import { createHash } from "node:crypto";
 import {
   CanonicalProjectSchema,
-  ReadinessAnalysisSchema,
   type CanonicalProject,
   type ClarificationQuestion,
+  type ReadinessAnalysis,
 } from "@/lib/schemas";
 import { loadWorkspacePrompt } from "@/lib/ai/workspace-assets";
 import type { ModelProvider } from "@/lib/ai/provider";
 import { LiveModelCallError } from "@/lib/ai/workflow-orchestrator";
 import { transitionWorkflow } from "@/lib/workflow/state-machine";
-import { validateSourceReference } from "@/lib/validation/deterministic-validator";
+import { buildAuthoredEvidenceCatalogue } from "@/lib/ai/authored-evidence";
+import {
+  expandIntakeConsistencyEvidence,
+  intakeConsistencyEvidenceSchema,
+} from "@/lib/ai/intake-consistency-evidence";
+import {
+  addIntakeBlockers,
+  hasCurrentIntakeDraftOverride,
+  intakeDraftAllowed,
+  openIntakeBlockers,
+  refreshIntakeBlockers,
+} from "@/lib/workflow/intake-blockers";
 
 function digest(value: unknown) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -36,7 +47,7 @@ function evidenceFingerprint(project: CanonicalProject): string {
 }
 export function intakeFingerprint(project: CanonicalProject): string {
   return digest([
-    "intake-consistency-check-v2",
+    "intake-consistency-check-v3",
     evidenceFingerprint(project),
     project.clarificationQuestions,
     project.clarificationAnswers.map((answer) => [
@@ -45,6 +56,8 @@ export function intakeFingerprint(project: CanonicalProject): string {
       answer.response,
       answer.answeredBy,
     ]),
+    project.intakeBlockers,
+    project.intakeDraftOverride,
   ]);
 }
 
@@ -132,12 +145,11 @@ export async function checkIntakeConsistency(
   correlationId = "intake-consistency",
 ): Promise<CanonicalProject> {
   const project = CanonicalProjectSchema.parse(structuredClone(raw));
+  refreshIntakeBlockers(project);
   const fingerprint = intakeFingerprint(project);
   if (
     project.workflowRuns.at(-1)?.state !== "READY_TO_GENERATE" ||
-    project.clarificationQuestions.some(
-      (question) => question.status === "Open",
-    )
+    !intakeDraftAllowed(project)
   )
     throw Object.assign(
       new Error(
@@ -150,7 +162,7 @@ export async function checkIntakeConsistency(
     ? null
     : await loadWorkspacePrompt(
         project,
-        "prompts/intake-consistency-v1.md",
+        "prompts/intake-consistency-v2.md",
         "readiness",
       );
   if (
@@ -166,6 +178,8 @@ export async function checkIntakeConsistency(
   if (!project.metadata.demoMode) {
     if (!provider)
       throw new Error("A model provider is required for intake consistency.");
+    const evidenceCatalogue = buildAuthoredEvidenceCatalogue(project);
+    const wireSchema = intakeConsistencyEvidenceSchema(evidenceCatalogue);
     const sourceCatalogue = project.sources
       .filter(
         (source) => source.included && source.extractionStatus === "Extracted",
@@ -177,15 +191,17 @@ export async function checkIntakeConsistency(
           chunkId: chunk.chunkId,
           pageNumber: chunk.pageNumber,
           sectionHeading: chunk.sectionHeading,
-          text: chunk.text,
         })),
       }));
     const input = JSON.stringify({
       metadata: project.metadata,
       stakeholders: project.stakeholderInputs,
       humanAnswers: project.clarificationAnswers,
+      intakeBlockers: project.intakeBlockers,
+      draftingOverride: project.intakeDraftOverride,
       questions: project.clarificationQuestions,
       sourceCatalogue,
+      evidenceCatalogue,
     });
     if (input.length > 200_000)
       throw Object.assign(
@@ -201,8 +217,8 @@ export async function checkIntakeConsistency(
       promptVersion: prompt!.record.version,
       systemPrompt: prompt!.content,
       input,
-      schemaName: "intake_consistency_analysis",
-      schema: ReadinessAnalysisSchema,
+      schemaName: "intake_consistency_evidence_v2",
+      schema: wireSchema,
       maxOutputTokens: 8_000,
     });
     if (!result.ok)
@@ -212,7 +228,7 @@ export async function checkIntakeConsistency(
         result.usage,
         prompt!.record,
       );
-    const parsed = ReadinessAnalysisSchema.safeParse(result.data);
+    const parsed = wireSchema.safeParse(result.data);
     if (!parsed.success)
       throw new LiveModelCallError(
         "The consistency review did not match the canonical contract.",
@@ -220,20 +236,21 @@ export async function checkIntakeConsistency(
         { ...result.usage, outcome: "Failure" },
         prompt!.record,
       );
-    const review = parsed.data;
-    if (
-      review.clarificationQuestions.some((question) =>
-        question.sourceReferences.some(
-          (reference) => validateSourceReference(project, reference).length > 0,
-        ),
-      )
-    )
+    let review: ReadinessAnalysis;
+    try {
+      review = expandIntakeConsistencyEvidence(
+        project,
+        parsed.data,
+        evidenceCatalogue,
+      );
+    } catch {
       throw new LiveModelCallError(
-        "The consistency review returned invalid source evidence.",
+        "The consistency review returned unsupported evidence selections.",
         "MALFORMED_OUTPUT",
         { ...result.usage, outcome: "Failure" },
         prompt!.record,
       );
+    }
     contradictions = [
       ...new Set([
         ...contradictions,
@@ -251,6 +268,7 @@ export async function checkIntakeConsistency(
   const evidenceHash = evidenceFingerprint(project);
   const questionIds: string[] = [];
   for (const contradiction of contradictions) {
+    if (critical.includes(contradiction)) continue;
     const questionId = `cq-consistency-${digest([evidenceHash, contradiction]).slice(0, 20)}`;
     const existing = project.clarificationQuestions.find(
       (question) => question.questionId === questionId,
@@ -290,6 +308,16 @@ export async function checkIntakeConsistency(
         status: "Open",
       });
   }
+  addIntakeBlockers(project, critical, "Consistency", modelQuestions);
+  refreshIntakeBlockers(project);
+  questionIds.push(
+    ...openIntakeBlockers(project)
+      .filter(
+        (blocker) =>
+          !project.intakeDraftOverride?.blockerIds.includes(blocker.blockerId),
+      )
+      .map((blocker) => blocker.questionId),
+  );
   for (const proposed of modelQuestions.filter(
     (question) =>
       !contradictions.some((contradiction) =>
@@ -333,10 +361,14 @@ export async function checkIntakeConsistency(
     contradictions,
     questionIds,
   };
-  if (questionIds.length) {
+  if (questionIds.length || !intakeDraftAllowed(project)) {
     const run = project.workflowRuns.at(-1)!;
     const transition = transitionWorkflow(run, {
-      newState: "CLARIFICATION_REQUIRED",
+      newState:
+        openIntakeBlockers(project).length &&
+        !hasCurrentIntakeDraftOverride(project)
+          ? "BLOCKED"
+          : "CLARIFICATION_REQUIRED",
       timestamp,
       actorType: "System",
       actorId: "intake-consistency-policy",

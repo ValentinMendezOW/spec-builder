@@ -283,7 +283,7 @@ function offlineProvider(project: CanonicalProject): ModelProvider {
   return new MockModelProvider((request) => {
     if (
       request.schemaName === "readiness_analysis" ||
-      request.schemaName === "intake_consistency_analysis"
+      request.schemaName === "intake_consistency_evidence_v2"
     )
       return {
         analysisId: "synthetic-readiness",
@@ -316,7 +316,7 @@ function offlineProvider(project: CanonicalProject): ModelProvider {
         findings: [],
         summary: "Offline fixture validation only; no human approval.",
       };
-    if (request.schemaName !== "prd_document")
+    if (request.schemaName !== "prd_document_evidence_v4")
       throw new Error("UNEXPECTED_SMOKE_STAGE");
     const requirements = rules.map((rule, index) => ({
       requirementId: `REQ-${rule.prefix}-${String(index + 1).padStart(3, "0")}`,

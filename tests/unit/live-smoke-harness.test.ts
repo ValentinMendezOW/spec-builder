@@ -79,12 +79,12 @@ describe("isolated deployment smoke harness", () => {
             ...baseQuestion,
             projectId: request.projectId,
             questionId:
-              request.schemaName === "intake_consistency_analysis"
+              request.schemaName === "intake_consistency_evidence_v2"
                 ? "cq-new-unresolved-conflict"
                 : "cq-initial-owner-input",
             priority: "Critical",
             purpose:
-              request.schemaName === "intake_consistency_analysis"
+              request.schemaName === "intake_consistency_evidence_v2"
                 ? "Contradiction"
                 : "Scope",
           },

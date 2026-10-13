@@ -604,7 +604,7 @@ test("complete demo journey produces a signed-off BRD package", async ({
   ).toBeDisabled();
 });
 
-test("one approval starts BRD generation from a readiness decision", async ({
+test("draft authorization starts generation while critical blockers remain open", async ({
   page,
 }) => {
   const decision =
@@ -619,6 +619,21 @@ test("one approval starts BRD generation from a readiness decision", async ({
     },
     sources: [],
     readiness: { criticalBlockers: [decision] },
+    intakeBlockers: [
+      {
+        blockerId: "blocker-retention",
+        projectId: "demo",
+        runId: "run-blocked",
+        origin: "Readiness",
+        description: decision,
+        questionId: "question-retention",
+        targetRole: "Risk or Control Reviewer",
+        sourceReferences: [],
+        inputFingerprint: "a".repeat(64),
+        status: "Open",
+        resolutions: [],
+      },
+    ],
     clarificationQuestions: [],
     clarificationAnswers: [],
     workflowRuns: [{ state }],
@@ -672,7 +687,9 @@ test("one approval starts BRD generation from a readiness decision", async ({
 
   await page.goto("/");
   await page.getByTestId("nav-readiness").click();
-  await expect(page.getByText(decision)).toBeVisible();
+  await expect(
+    page.getByTestId("readiness-blockers").getByText(decision, { exact: true }),
+  ).toBeVisible();
   await expect(page.getByTestId("chat-input")).toHaveCount(0);
   await page.getByTestId("approve-critical-and-continue").click();
 
@@ -680,6 +697,21 @@ test("one approval starts BRD generation from a readiness decision", async ({
   await expect(page.getByTestId("page-title")).toHaveText(
     "Alta Digital PyME BRD",
   );
+  expect(actions).toEqual(["OVERRIDE_BLOCKER", "GENERATE_PRD"]);
+  await page.getByTestId("nav-readiness").click();
+  const blockers = page.getByTestId("readiness-blockers");
+  await expect(blockers.getByText(decision, { exact: true })).toBeVisible();
+  await expect(blockers.locator(".intake-blocker__status")).toHaveText("Open");
+  await expect(blockers).toContainText(
+    "Reconcile the draft with the human decision",
+  );
+  await expect(
+    blockers.getByRole("button", { name: "Review the draft" }),
+  ).toBeVisible();
+  await page.getByTestId("nav-exports").click();
+  await expect(
+    page.getByRole("button", { name: "Download BRD in DOCX", exact: true }),
+  ).toBeDisabled();
   expect(actions).toEqual(["OVERRIDE_BLOCKER", "GENERATE_PRD"]);
 });
 

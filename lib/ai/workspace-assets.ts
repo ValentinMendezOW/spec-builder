@@ -14,6 +14,29 @@ export async function readWorkspaceAsset(
   relativePath: string,
 ): Promise<string> {
   switch (relativePath) {
+    case "prompts/brd-authoring-evidence-v4.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/brd-authoring-evidence-v4.md"),
+        "utf8",
+      );
+    case "prompts/prd-authoring-evidence-v2.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/prd-authoring-evidence-v2.md"),
+        "utf8",
+      );
+    case "prompts/brd-targeted-revision-evidence-v2.md":
+      return readFile(
+        path.join(
+          process.cwd(),
+          "prompts/brd-targeted-revision-evidence-v2.md",
+        ),
+        "utf8",
+      );
+    case "prompts/targeted-revision-evidence-v2.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/targeted-revision-evidence-v2.md"),
+        "utf8",
+      );
     case "prompts/readiness-v4.md":
       return readFile(
         path.join(process.cwd(), "prompts/readiness-v4.md"),
@@ -77,6 +100,11 @@ export async function readWorkspaceAsset(
     case "prompts/intake-consistency-v1.md":
       return readFile(
         path.join(process.cwd(), "prompts/intake-consistency-v1.md"),
+        "utf8",
+      );
+    case "prompts/intake-consistency-v2.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/intake-consistency-v2.md"),
         "utf8",
       );
     case "config/templates/brd-standard-v1.json":
