@@ -301,13 +301,15 @@ function offlineProvider(project: CanonicalProject): ModelProvider {
         recommendedSourceAdditions: [],
         analyzedAt: new Date().toISOString(),
       };
-    if (request.schemaName === "clarification_answer_suggestion")
+    if (request.schemaName === "clarification_answer_suggestion_v3")
       return {
         suggestion: context,
         basis: "Source-backed",
         rationale:
           "The synthetic context explicitly states the sandbox problem, scope and success target.",
-        sourceReferences: [reference(project)],
+        referenceHandles: [
+          JSON.parse(request.input).evidenceCatalogue[0].handle,
+        ],
       };
     if (request.schemaName === "model_review")
       return {
@@ -445,7 +447,7 @@ export async function runSyntheticWorkflowSmoke(options: {
       const budget =
         request.workflowStep === "authoring"
           ? 30_000
-          : request.schemaName === "clarification_answer_suggestion"
+          : request.schemaName === "clarification_answer_suggestion_v3"
             ? 1_500
             : request.workflowStep === "review"
               ? 10_000

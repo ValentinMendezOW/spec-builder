@@ -69,6 +69,11 @@ export async function readWorkspaceAsset(
         path.join(process.cwd(), "prompts/clarification-suggestion-v2.md"),
         "utf8",
       );
+    case "prompts/clarification-suggestion-v3.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/clarification-suggestion-v3.md"),
+        "utf8",
+      );
     case "prompts/intake-consistency-v1.md":
       return readFile(
         path.join(process.cwd(), "prompts/intake-consistency-v1.md"),

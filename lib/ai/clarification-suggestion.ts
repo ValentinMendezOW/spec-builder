@@ -1,10 +1,19 @@
 import {
   ClarificationSuggestionSchema,
+  ClarificationEvidenceSuggestionSchema,
   type CanonicalProject,
   type ClarificationQuestion,
 } from "@/lib/schemas";
-import { validateSourceReference } from "@/lib/validation/deterministic-validator";
-import { LiveModelCallError } from "@/lib/ai/workflow-orchestrator";
+import {
+  LiveModelCallError,
+  LiveModelInputError,
+} from "@/lib/ai/workflow-orchestrator";
+import {
+  buildReadinessEvidenceCatalogue,
+  expandVerifiedEvidenceHandles,
+  isExactReadinessReference,
+  verifiedEvidenceHandleSchema,
+} from "@/lib/ai/readiness-semantics";
 import { loadWorkspacePrompt } from "@/lib/ai/workspace-assets";
 import type { ModelProvider } from "@/lib/ai/provider";
 
@@ -32,6 +41,17 @@ export async function suggestClarificationAnswer(
   }
   if (!provider)
     throw new Error("A model provider is required outside demo mode.");
+  const evidenceCatalogue = buildReadinessEvidenceCatalogue(project, {
+    clarificationQuestions: [question],
+  });
+  if (evidenceCatalogue.length > 998)
+    throw new LiveModelInputError(
+      "The selected evidence exceeds the bounded suggestion catalogue.",
+    );
+  // basis consumes two enum values; the API permits 1000 enum values in total.
+  const wireSchema = ClarificationEvidenceSuggestionSchema.extend({
+    referenceHandles: verifiedEvidenceHandleSchema(evidenceCatalogue, 998),
+  });
   const sourceContext = project.sources
     .filter(
       (source) => source.included && source.extractionStatus === "Extracted",
@@ -49,24 +69,35 @@ export async function suggestClarificationAnswer(
     .slice(0, 30);
   const prompt = await loadWorkspacePrompt(
     project,
-    "prompts/clarification-suggestion-v2.md",
+    "prompts/clarification-suggestion-v3.md",
     "readiness",
   );
+  const input = JSON.stringify({
+    project: project.metadata,
+    question,
+    previousAnswers: project.clarificationAnswers,
+    stakeholders: project.stakeholderInputs,
+    sourceContext,
+    evidenceCatalogue,
+  });
+  const configuredLimit = Number(process.env.MODEL_MAX_INPUT_CHARS);
+  const inputLimit =
+    Number.isInteger(configuredLimit) && configuredLimit >= 10_000
+      ? Math.min(configuredLimit, 2_000_000)
+      : 200_000;
+  if (input.length > inputLimit)
+    throw new LiveModelInputError(
+      "The selected suggestion context exceeds the configured model input limit.",
+    );
   const result = await provider.generate({
     projectId: project.metadata.projectId,
     runId: project.workflowRuns.at(-1)!.runId,
     workflowStep: "readiness",
     promptVersion: prompt.record.version,
     systemPrompt: prompt.content,
-    input: JSON.stringify({
-      project: project.metadata,
-      question,
-      previousAnswers: project.clarificationAnswers,
-      stakeholders: project.stakeholderInputs,
-      sourceContext,
-    }),
-    schemaName: "clarification_answer_suggestion",
-    schema: ClarificationSuggestionSchema,
+    input,
+    schemaName: "clarification_answer_suggestion_v3",
+    schema: wireSchema,
     maxOutputTokens: 1_500,
   });
   if (!result.ok)
@@ -76,7 +107,7 @@ export async function suggestClarificationAnswer(
       result.usage,
       prompt.record,
     );
-  const parsed = ClarificationSuggestionSchema.safeParse(result.data);
+  const parsed = wireSchema.safeParse(result.data);
   if (!parsed.success)
     throw new LiveModelCallError(
       "The suggested answer did not match the canonical contract.",
@@ -84,10 +115,28 @@ export async function suggestClarificationAnswer(
       { ...result.usage, outcome: "Failure" },
       prompt.record,
     );
-  const suggestion = parsed.data;
+  let suggestion: ReturnType<typeof ClarificationSuggestionSchema.parse>;
+  try {
+    const { referenceHandles, ...answer } = parsed.data;
+    suggestion = ClarificationSuggestionSchema.parse({
+      ...answer,
+      sourceReferences: expandVerifiedEvidenceHandles(
+        project,
+        referenceHandles,
+        evidenceCatalogue,
+      ),
+    });
+  } catch {
+    throw new LiveModelCallError(
+      "The suggested answer selected unknown, repeated or invalid source evidence.",
+      "MALFORMED_OUTPUT",
+      { ...result.usage, outcome: "Failure" },
+      prompt.record,
+    );
+  }
   if (
     suggestion.sourceReferences.some(
-      (reference) => validateSourceReference(project, reference).length > 0,
+      (reference) => !isExactReadinessReference(project, reference),
     ) ||
     (suggestion.basis === "Source-backed" &&
       !suggestion.sourceReferences.length)

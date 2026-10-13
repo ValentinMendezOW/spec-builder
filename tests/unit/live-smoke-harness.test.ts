@@ -62,14 +62,14 @@ describe("isolated deployment smoke harness", () => {
       status: "Open" as const,
     };
     const provider = new MockModelProvider((request) => {
-      if (request.schemaName === "clarification_answer_suggestion")
+      if (request.schemaName === "clarification_answer_suggestion_v3")
         return {
           suggestion:
             "The supplied synthetic policy describes the owner's retry identity and scope.",
           basis: "Proposed assumption",
           rationale:
             "The accountable contributor must explicitly review the draft answer.",
-          sourceReferences: [],
+          referenceHandles: [],
         };
       return {
         ...readiness,
