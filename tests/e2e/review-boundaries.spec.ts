@@ -96,6 +96,11 @@ for (const speechMode of ["supported", "unsupported"] as const) {
     page,
   }) => {
     await monitorPausedVoice(page, speechMode === "supported");
+    // The dialog belongs to draft review; RESET_DEMO starts at intake.
+    const project = createDemoProject();
+    await page.route(/\/api\/projects\/demo$/, (route) =>
+      route.fulfill({ json: { data: project } }),
+    );
     const actions: unknown[] = [];
     page.on("request", (request) => {
       if (request.method() === "POST" && request.url().endsWith("/actions"))
