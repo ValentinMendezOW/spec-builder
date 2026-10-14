@@ -35,7 +35,7 @@ describe("product scope flag", () => {
     );
     expect(promptRegistry.PROMPT_FILES).toMatchObject({
       authoring: "prompts/brd-authoring-evidence-v5.md",
-      review: "prompts/brd-independent-review-v3.md",
+      review: "prompts/brd-independent-review-v4.md",
       revision: "prompts/brd-targeted-revision-evidence-v3.md",
     });
     expect(promptRegistry.CONFIG_FILES.brdTemplate).toBe(
@@ -56,7 +56,7 @@ describe("product scope flag", () => {
     );
     expect(promptRegistry.PROMPT_FILES).toMatchObject({
       authoring: "prompts/prd-authoring-evidence-v3.md",
-      review: "prompts/independent-review-v1.md",
+      review: "prompts/independent-review-v2.md",
       revision: "prompts/targeted-revision-evidence-v3.md",
     });
   });

@@ -58,7 +58,7 @@ describe("model providers", () => {
   it("uses BRD authoring, review, and revision prompts in the active scope", () => {
     expect(PROMPT_FILES.readiness).toBe("prompts/readiness-v4.md");
     expect(PROMPT_FILES.authoring).toBe("prompts/brd-authoring-evidence-v5.md");
-    expect(PROMPT_FILES.review).toBe("prompts/brd-independent-review-v3.md");
+    expect(PROMPT_FILES.review).toBe("prompts/brd-independent-review-v4.md");
     expect(PROMPT_FILES.revision).toBe(
       "prompts/brd-targeted-revision-evidence-v3.md",
     );

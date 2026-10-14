@@ -28,6 +28,7 @@ import {
   readWorkspaceAsset,
 } from "@/lib/ai/workspace-assets";
 import { CONFIG_FILES, PROMPT_FILES } from "./prompt-registry";
+import { projectReviewContext } from "@/lib/ai/review-context";
 import {
   assertAuthoredEnumBudget,
   authoredEvidenceSchema,
@@ -102,7 +103,7 @@ function modelInputLimit(): number {
 
 function inputLimitError(inputLimit: number): LiveModelInputError {
   return new LiveModelInputError(
-    `The selected source set exceeds the live-model input limit of ${inputLimit.toLocaleString("en-US")} characters. Exclude sources or raise MODEL_MAX_INPUT_CHARS deliberately.`,
+    `The selected workflow context exceeds the live-model input limit of ${inputLimit.toLocaleString("en-US")} characters. Review the complete source, intake and document scope before retrying.`,
   );
 }
 
@@ -275,7 +276,11 @@ async function modelInput(
                 prd: project.prd,
                 fieldMapping: await configuration(project, step),
               };
-  return JSON.stringify(payload);
+  const original = JSON.stringify(payload);
+  // Preserve the existing JSON serialization of optional legacy/config fields.
+  return step === "review"
+    ? JSON.stringify(projectReviewContext(JSON.parse(original)))
+    : original;
 }
 
 async function request<T>(

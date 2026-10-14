@@ -14,6 +14,16 @@ export async function readWorkspaceAsset(
   relativePath: string,
 ): Promise<string> {
   switch (relativePath) {
+    case "prompts/brd-independent-review-v4.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/brd-independent-review-v4.md"),
+        "utf8",
+      );
+    case "prompts/independent-review-v2.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/independent-review-v2.md"),
+        "utf8",
+      );
     case "prompts/brd-authoring-evidence-v5.md":
       return readFile(
         path.join(process.cwd(), "prompts/brd-authoring-evidence-v5.md"),

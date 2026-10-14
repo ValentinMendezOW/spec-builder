@@ -7,8 +7,8 @@ export const PROMPT_FILES: Record<ModelWorkflowStep, string> = {
     ? "prompts/prd-authoring-evidence-v3.md"
     : "prompts/brd-authoring-evidence-v5.md",
   review: downstreamDeliveryEnabled
-    ? "prompts/independent-review-v1.md"
-    : "prompts/brd-independent-review-v3.md",
+    ? "prompts/independent-review-v2.md"
+    : "prompts/brd-independent-review-v4.md",
   revision: downstreamDeliveryEnabled
     ? "prompts/targeted-revision-evidence-v3.md"
     : "prompts/brd-targeted-revision-evidence-v3.md",
