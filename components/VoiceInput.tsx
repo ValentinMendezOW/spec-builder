@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { voiceInputEnabled } from "@/lib/product-scope";
 
 interface SpeechResult {
   isFinal: boolean;
@@ -28,13 +29,17 @@ const browserSpeechAvailable = () => {
   return Boolean(browser.SpeechRecognition ?? browser.webkitSpeechRecognition);
 };
 
-export function VoiceInput({
-  disabled = false,
-  onConfirm,
-}: {
+type VoiceInputProps = {
   disabled?: boolean;
   onConfirm: (transcript: string) => void;
-}) {
+};
+
+export function VoiceInput(props: VoiceInputProps) {
+  if (!voiceInputEnabled) return null;
+  return <BrowserVoiceInput {...props} />;
+}
+
+function BrowserVoiceInput({ disabled = false, onConfirm }: VoiceInputProps) {
   const recognition = useRef<SpeechRecognitionInstance | null>(null);
   const available = useSyncExternalStore(
     subscribeToBrowser,
