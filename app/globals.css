@@ -546,10 +546,11 @@ p {
   color: var(--teal-700);
 }
 
-.workflow-journey__step--active {
-  border-color: #b9d9d7;
-  background: white;
-  color: var(--navy-900);
+.workflow-journey__step--active,
+.workflow-journey__step--active:hover:not(:disabled) {
+  border-color: var(--teal-700);
+  background: var(--teal-100);
+  color: var(--teal-700);
   box-shadow: var(--shadow-sm);
 }
 
@@ -2005,6 +2006,18 @@ p {
 
 .paste-source .field--wide {
   grid-column: 1 / -1;
+}
+
+.screen--readiness {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(18px, 2vw, 28px);
+}
+
+.screen--readiness > .screen-header,
+.screen--readiness > .card,
+.screen--readiness > .readiness-grid {
+  margin-bottom: 0;
 }
 
 .readiness-hero {

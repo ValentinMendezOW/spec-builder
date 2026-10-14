@@ -1,7 +1,11 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import {
+  createDemoProject,
+  createDemoStarterProject,
+} from "@/fixtures/demo-project";
 import type { CanonicalProject } from "@/lib/schemas";
 import { demoIntakeAnswer } from "@/tests/e2e/demo-intake";
 
@@ -745,3 +749,147 @@ test("primary dashboard has valid share metadata and no serious accessibility vi
     ),
   ).toEqual([]);
 });
+
+for (const viewport of [
+  { name: "desktop", width: 1440, height: 1000 },
+  { name: "mobile", width: 390, height: 844 },
+]) {
+  test(`workflow navigation retains the clicked step and puts the intake agent first on ${viewport.name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    let project = createDemoProject();
+    project.workflowRuns[0]!.state = "HUMAN_REVIEW";
+    project.readiness!.criticalBlockers = [
+      "The Product Owner must confirm the disputed branch-assisted pilot scope.",
+    ];
+    const attemptedWrites: string[] = [];
+    await page.route("**/*", async (route) => {
+      const request = route.request();
+      if (!["GET", "HEAD"].includes(request.method())) {
+        attemptedWrites.push(
+          `${request.method()} ${new URL(request.url()).pathname}`,
+        );
+        await route.abort("blockedbyclient");
+        return;
+      }
+      await route.continue();
+    });
+    await page.route(/\/api\/projects\/demo$/, (route) =>
+      route.fulfill({ json: { data: project } }),
+    );
+    await page.goto("/");
+    await expect(page.getByTestId("dashboard-screen")).toBeVisible();
+
+    const journey = page.getByRole("navigation", { name: "BRD workflow" });
+    const step = (name: string) =>
+      journey.getByRole("button", { name, exact: true });
+    async function expectSelected(name: string) {
+      await expect(step(name)).toHaveAttribute("aria-current", "page");
+      await expect(step(name)).toHaveClass(/workflow-journey__step--active/);
+      await expect(journey.locator('[aria-current="page"]')).toHaveCount(1);
+      await expect(
+        journey.locator(".workflow-journey__step--active"),
+      ).toHaveCount(1);
+      const colors = await journey.evaluate((nav) => {
+        const selected = nav.querySelector('[aria-current="page"]')!;
+        const other = [...nav.querySelectorAll("button")].find(
+          (button) => button !== selected && !button.disabled,
+        )!;
+        return {
+          selected: getComputedStyle(selected).backgroundColor,
+          other: getComputedStyle(other).backgroundColor,
+        };
+      });
+      expect(colors.selected).not.toBe(colors.other);
+    }
+    async function navigateSidebar(testId: string) {
+      if (viewport.name === "mobile") {
+        await page.getByRole("button", { name: "Open navigation" }).click();
+      }
+      await page.getByTestId(testId).click();
+    }
+
+    await expectSelected("Approve BRD");
+    await step("Ask questions").click();
+    await expect(page.getByTestId("readiness-screen")).toBeVisible();
+    await expectSelected("Ask questions");
+    await step("Answer & decide").focus();
+    await step("Answer & decide").press("Enter");
+    await expect(page.getByTestId("readiness-screen")).toBeVisible();
+    await expectSelected("Answer & decide");
+    await step("Ask questions").click();
+    await expectSelected("Ask questions");
+
+    const readiness = page.getByTestId("readiness-screen");
+    await page.evaluate(() => document.fonts.ready);
+    const sections = [
+      readiness.locator(":scope > .screen-header"),
+      page.getByTestId("clarification-chat"),
+      page.getByTestId("readiness-blockers"),
+      page.getByTestId("stakeholder-checklist"),
+      readiness.locator(":scope > .discovery-question-list"),
+    ];
+    const bounds = await Promise.all(
+      sections.map((section) => section.boundingBox()),
+    );
+    for (let index = 1; index < bounds.length; index++) {
+      const previous = bounds[index - 1];
+      const current = bounds[index];
+      expect(previous).not.toBeNull();
+      expect(current).not.toBeNull();
+      const gap = current!.y - previous!.y - previous!.height;
+      expect(gap).toBeGreaterThanOrEqual(17.5);
+      expect(gap).toBeLessThanOrEqual(28.5);
+    }
+    await expect(readiness.locator(":scope > .screen-header")).toBeInViewport();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await mkdir("output/playwright", { recursive: true });
+    await page.screenshot({
+      path: `output/playwright/spec-readiness-agent-first-${viewport.name}.png`,
+      fullPage: true,
+    });
+
+    await step("Draft & review").click();
+    await expect(page.getByTestId("quality-review-screen")).toBeVisible();
+    await expectSelected("Draft & review");
+    await step("Approve BRD").click();
+    await expect(page.getByTestId("quality-review-screen")).toBeVisible();
+    await expectSelected("Approve BRD");
+    await step("Draft & review").click();
+    await expectSelected("Draft & review");
+
+    await navigateSidebar("nav-readiness");
+    await expectSelected("Answer & decide");
+    await navigateSidebar("nav-sources");
+    await expectSelected("Add sources");
+    await navigateSidebar("nav-prd-workspace");
+    await expectSelected("Draft & review");
+    await navigateSidebar("nav-run-history");
+    await expect(page.getByTestId("run-history-screen")).toBeVisible();
+    await expect(journey.locator('[aria-current="page"]')).toHaveCount(0);
+    await expect(
+      journey.locator(".workflow-journey__step--active"),
+    ).toHaveCount(0);
+    await navigateSidebar("nav-settings");
+    await expect(page.getByTestId("settings-screen")).toBeVisible();
+    await expect(journey.locator('[aria-current="page"]')).toHaveCount(0);
+    await navigateSidebar("nav-dashboard");
+    await expectSelected("Approve BRD");
+
+    project = createDemoStarterProject();
+    await page.reload();
+    await expect(page.getByTestId("dashboard-screen")).toBeVisible();
+    await expectSelected("Add sources");
+    for (const name of [
+      "Ask questions",
+      "Answer & decide",
+      "Draft & review",
+      "Approve BRD",
+    ]) {
+      await expect(step(name)).toBeDisabled();
+      await expect(step(name)).not.toHaveAttribute("aria-current", "page");
+    }
+    expect(attemptedWrites).toEqual([]);
+  });
+}
