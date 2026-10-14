@@ -1580,6 +1580,9 @@ type Operation =
 
 export function SpecBuilderApp() {
   const [activeView, setActiveView] = useState<View>("dashboard");
+  const [selectedWorkflowStep, setSelectedWorkflowStep] = useState<
+    number | null
+  >(null);
   const [project, setProject] = useState<DemoProject>(demoProject);
   const [loading, setLoading] = useState(true);
   const [operation, setOperation] = useState<Operation>(null);
@@ -1667,6 +1670,7 @@ export function SpecBuilderApp() {
           "New contradictory input needs clarification before the draft can be generated.",
         );
         setActiveView("readiness");
+        setSelectedWorkflowStep(null);
         return false;
       }
       if (action === "APPROVE_PRD") {
@@ -1679,7 +1683,10 @@ export function SpecBuilderApp() {
           "New version started. Review the updated scope, source evidence, and stakeholder input before drafting.",
         );
       }
-      if (action === "RESET_DEMO") setActiveView("dashboard");
+      if (action === "RESET_DEMO") {
+        setActiveView("dashboard");
+        setSelectedWorkflowStep(null);
+      }
       return true;
     } catch (requestError) {
       setError(
@@ -1812,9 +1819,14 @@ export function SpecBuilderApp() {
     }
   }
 
-  function navigate(view: View, target: ReviewTarget = {}) {
+  function navigate(
+    view: View,
+    target: ReviewTarget = {},
+    workflowStep: number | null = null,
+  ) {
     setReviewTarget(target);
     setActiveView(view);
+    setSelectedWorkflowStep(workflowStep);
     setSidebarOpen(false);
     requestAnimationFrame(() => {
       document.querySelector<HTMLElement>("main")?.focus({
@@ -1931,8 +1943,9 @@ export function SpecBuilderApp() {
 
         <WorkflowJourney
           activeView={activeView}
+          selectedStep={selectedWorkflowStep}
           project={project}
-          onNavigate={navigate}
+          onNavigate={(view, step) => navigate(view, {}, step)}
         />
 
         {(error || notice) && (
@@ -2312,26 +2325,72 @@ export function workflowStepDestination(index: number, hasPrd: boolean): View {
   return downstreamDeliveryEnabled ? "jira-backlog" : "prd-workspace";
 }
 
+export function workflowStepSelection(
+  view: View,
+  current: number,
+  hasPrd: boolean,
+  preferredStep: number | null = null,
+): number | null {
+  if (
+    preferredStep !== null &&
+    journeySteps[preferredStep] &&
+    preferredStep <= current &&
+    workflowStepDestination(preferredStep, hasPrd) === view
+  )
+    return preferredStep;
+
+  const step =
+    view === "project-setup"
+      ? 0
+      : view === "sources"
+        ? 1
+        : view === "readiness"
+          ? current <= 2
+            ? 2
+            : 3
+          : view === "prd-workspace"
+            ? 4
+            : view === "quality-review"
+              ? current >= 5
+                ? 5
+                : 4
+              : view === "jira-backlog" && downstreamDeliveryEnabled
+                ? 6
+                : view === "dashboard"
+                  ? current
+                  : null;
+  return step !== null && step <= current ? step : null;
+}
+
 function WorkflowJourney({
+  activeView,
+  selectedStep,
   project,
   onNavigate,
 }: {
   activeView: View;
+  selectedStep: number | null;
   project: DemoProject;
-  onNavigate: (view: View) => void;
+  onNavigate: (view: View, step: number) => void;
 }) {
   const current = workflowStage(project.state, {
     hasPrd: project.hasPrd,
     approval: project.approval,
     jiraCount: project.jira.length,
   });
+  const selected = workflowStepSelection(
+    activeView,
+    current,
+    project.hasPrd,
+    selectedStep,
+  );
   return (
     <nav className="workflow-journey" aria-label={`${artifactLabel} workflow`}>
       {journeySteps.map((step, index) => (
         <button
           type="button"
-          className={`workflow-journey__step ${index < current ? "workflow-journey__step--done" : ""} ${index === current ? "workflow-journey__step--active" : ""}`}
-          aria-current={index === current ? "step" : undefined}
+          className={`workflow-journey__step ${index < current ? "workflow-journey__step--done" : ""} ${index === selected ? "workflow-journey__step--active" : ""}`}
+          aria-current={index === selected ? "page" : undefined}
           disabled={index > current}
           title={
             index > current
@@ -2339,7 +2398,7 @@ function WorkflowJourney({
               : `Open ${step.label}`
           }
           onClick={() =>
-            onNavigate(workflowStepDestination(index, project.hasPrd))
+            onNavigate(workflowStepDestination(index, project.hasPrd), index)
           }
           key={`${step.actor}-${step.label}`}
         >
@@ -4137,10 +4196,8 @@ function ReadinessScreen({
   }
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "nearest",
-    });
+    const messages = chatEndRef.current?.parentElement;
+    if (messages) messages.scrollTop = messages.scrollHeight;
   }, [busy, activeQuestion?.id, project.answers.length]);
 
   async function sendAnswer(
@@ -4255,7 +4312,7 @@ function ReadinessScreen({
   }
 
   return (
-    <div className="screen" data-testid="readiness-screen">
+    <div className="screen screen--readiness" data-testid="readiness-screen">
       <ScreenHeader
         eyebrow="Build · Step 3 of 4"
         title="Readiness & clarifications"
@@ -4286,85 +4343,6 @@ function ReadinessScreen({
           </>
         }
       />
-
-      <IntakeBlockerReview
-        blockers={project.intakeBlockers}
-        descriptions={project.criticalBlockers}
-        questions={project.questions}
-        answers={project.answers}
-        sources={project.sourceDocuments}
-        draftOverride={project.intakeDraftOverride}
-        persona={persona}
-        disabled={Boolean(busy)}
-        locked={project.approval === "Approved"}
-        hasDraft={project.hasPrd}
-        onQuestion={reviewQuestion}
-        onSave={(input) =>
-          onAction("RESOLVE_INTAKE_BLOCKER", {
-            ...input,
-            actorId: persona.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
-            actorDisplayName: persona,
-          })
-        }
-        onStartNewVersion={onStartNewVersion}
-        onReviewDraft={() => onNavigate("prd-workspace")}
-        canAuthorizeDraft={canAuthorizeDraft}
-        onAuthorizeDraft={() => void approveDecisionAndContinue()}
-        reconciliationFindings={project.findings.filter(
-          (finding) =>
-            finding.status === "Open" &&
-            finding.title === "Intake decision reconciliation",
-        )}
-        exportDecision={project.currentExportApproval}
-        draftVersion={project.hasPrd ? project.version : null}
-      />
-
-      <StakeholderChecklist
-        stakeholders={project.stakeholderInputs}
-        questions={project.questions}
-        disabled={Boolean(busy) || project.hasPrd}
-        locked={project.hasPrd}
-        onSave={(input) => onSaveRecord("stakeholders", input)}
-        onQuestion={(id) => {
-          setSelectedQuestionId(id);
-          document
-            .getElementById("clarifications")
-            ?.scrollIntoView({ behavior: "smooth" });
-        }}
-      />
-
-      {project.questions.length ? (
-        <details className="card discovery-question-list">
-          <summary>
-            Discovery questions · {project.questions.length} total ·{" "}
-            {questions.length} open
-          </summary>
-          <ol>
-            {project.questions.map((question) => (
-              <li key={question.id}>
-                <button
-                  type="button"
-                  disabled={
-                    question.status !== "Open" && question.status !== "Deferred"
-                  }
-                  onClick={() => {
-                    setSelectedQuestionId(question.id);
-                    document
-                      .getElementById("clarifications")
-                      ?.scrollIntoView({ behavior: "smooth" });
-                  }}
-                >
-                  {question.title}
-                </button>
-                <span>
-                  {question.owner} · {question.purpose ?? "Source gap"} ·{" "}
-                  {question.status}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </details>
-      ) : null}
 
       <Card
         id="clarifications"
@@ -4525,7 +4503,7 @@ function ReadinessScreen({
                 <h3>Authorize {artifactLabel} drafting</h3>
                 <p>
                   This records permission to begin drafting. Open blockers stay
-                  visible above, and each needs its own human resolution before
+                  visible below, and each needs its own human resolution before
                   final sign-off. The drafting agent starts after your decision.
                 </p>
               </div>
@@ -4629,10 +4607,89 @@ function ReadinessScreen({
         {currentQuestion && project.hasPrd ? (
           <p className="intake-blocker__owner">
             Discovery responses are preserved with this draft. Use the blocker
-            resolution controls above to record a new accountable decision.
+            resolution controls below to record a new accountable decision.
           </p>
         ) : null}
       </Card>
+
+      <IntakeBlockerReview
+        blockers={project.intakeBlockers}
+        descriptions={project.criticalBlockers}
+        questions={project.questions}
+        answers={project.answers}
+        sources={project.sourceDocuments}
+        draftOverride={project.intakeDraftOverride}
+        persona={persona}
+        disabled={Boolean(busy)}
+        locked={project.approval === "Approved"}
+        hasDraft={project.hasPrd}
+        onQuestion={reviewQuestion}
+        onSave={(input) =>
+          onAction("RESOLVE_INTAKE_BLOCKER", {
+            ...input,
+            actorId: persona.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
+            actorDisplayName: persona,
+          })
+        }
+        onStartNewVersion={onStartNewVersion}
+        onReviewDraft={() => onNavigate("prd-workspace")}
+        canAuthorizeDraft={canAuthorizeDraft}
+        onAuthorizeDraft={() => void approveDecisionAndContinue()}
+        reconciliationFindings={project.findings.filter(
+          (finding) =>
+            finding.status === "Open" &&
+            finding.title === "Intake decision reconciliation",
+        )}
+        exportDecision={project.currentExportApproval}
+        draftVersion={project.hasPrd ? project.version : null}
+      />
+
+      <StakeholderChecklist
+        stakeholders={project.stakeholderInputs}
+        questions={project.questions}
+        disabled={Boolean(busy) || project.hasPrd}
+        locked={project.hasPrd}
+        onSave={(input) => onSaveRecord("stakeholders", input)}
+        onQuestion={(id) => {
+          setSelectedQuestionId(id);
+          document
+            .getElementById("clarifications")
+            ?.scrollIntoView({ behavior: "smooth" });
+        }}
+      />
+
+      {project.questions.length ? (
+        <details className="card discovery-question-list">
+          <summary>
+            Discovery questions · {project.questions.length} total ·{" "}
+            {questions.length} open
+          </summary>
+          <ol>
+            {project.questions.map((question) => (
+              <li key={question.id}>
+                <button
+                  type="button"
+                  disabled={
+                    question.status !== "Open" && question.status !== "Deferred"
+                  }
+                  onClick={() => {
+                    setSelectedQuestionId(question.id);
+                    document
+                      .getElementById("clarifications")
+                      ?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                >
+                  {question.title}
+                </button>
+                <span>
+                  {question.owner} · {question.purpose ?? "Source gap"} ·{" "}
+                  {question.status}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </details>
+      ) : null}
 
       <Card className="readiness-hero readiness-hero--focused">
         <div className="readiness-summary">
