@@ -3,6 +3,10 @@
 export const downstreamDeliveryEnabled =
   process.env.NEXT_PUBLIC_ENABLE_DOWNSTREAM_DELIVERY === "true";
 
+// Voice input is paused at the product boundary. Set this to true in a reviewed
+// code change to restore the preserved browser speech implementation.
+export const voiceInputEnabled = false;
+
 export const artifactLabel = downstreamDeliveryEnabled ? "PRD" : "BRD";
 export const artifactSlug = artifactLabel.toLowerCase();
 export const activeTemplateId = downstreamDeliveryEnabled

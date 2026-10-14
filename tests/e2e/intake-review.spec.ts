@@ -1,7 +1,86 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import type { CanonicalProject } from "@/lib/schemas";
 import { demoIntakeAnswer } from "@/tests/e2e/demo-intake";
+
+type VoiceActivity = {
+  speechApiReads: number;
+  recognizersCreated: number;
+  recognitionStarts: number;
+  microphoneRequests: number;
+};
+
+async function monitorPausedVoice(page: Page, supported = true) {
+  await page.addInitScript((hasSpeechSupport) => {
+    const activity = {
+      speechApiReads: 0,
+      recognizersCreated: 0,
+      recognitionStarts: 0,
+      microphoneRequests: 0,
+    };
+    Object.defineProperty(window, "__pausedVoiceActivity", {
+      value: activity,
+      configurable: true,
+    });
+    class SpeechRecognition {
+      lang = "en-US";
+      continuous = false;
+      interimResults = false;
+      onresult = null;
+      onerror = null;
+      onend = null;
+      constructor() {
+        activity.recognizersCreated++;
+      }
+      start() {
+        activity.recognitionStarts++;
+      }
+      stop() {}
+      abort() {}
+    }
+    // Supported APIs must remain entirely untouched while the feature is paused.
+    for (const name of ["SpeechRecognition", "webkitSpeechRecognition"]) {
+      Object.defineProperty(window, name, {
+        configurable: true,
+        get() {
+          activity.speechApiReads++;
+          return hasSpeechSupport ? SpeechRecognition : undefined;
+        },
+      });
+    }
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        async getUserMedia() {
+          activity.microphoneRequests++;
+          return new MediaStream();
+        },
+      },
+    });
+  }, supported);
+}
+
+async function expectVoicePaused(page: Page) {
+  await expect(page.locator(".voice-input")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", {
+      name: /^(Start recording|Use reviewed transcript)$/,
+    }),
+  ).toHaveCount(0);
+  await expect(page.getByLabel("Review voice transcript")).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as Window & { __pausedVoiceActivity?: VoiceActivity })
+          .__pausedVoiceActivity,
+    ),
+  ).toEqual({
+    speechApiReads: 0,
+    recognizersCreated: 0,
+    recognitionStarts: 0,
+    microphoneRequests: 0,
+  });
+}
 
 test.beforeEach(async ({ request }) => {
   expect(
@@ -13,53 +92,16 @@ test.beforeEach(async ({ request }) => {
   ).toBeTruthy();
 });
 
-test("voice capture requires transcript review and a separate human send", async ({
+test("paused voice leaves written clarification editable until a separate human send", async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    class SpeechRecognition {
-      lang = "en-US";
-      continuous = false;
-      interimResults = false;
-      onresult:
-        | ((event: {
-            results: Array<{ isFinal: boolean; 0: { transcript: string } }>;
-          }) => void)
-        | null = null;
-      onerror = null;
-      onend: (() => void) | null = null;
-      start() {
-        window.setTimeout(() => {
-          this.onresult?.({
-            results: [
-              {
-                isFinal: true,
-                0: {
-                  transcript:
-                    "Reduce onboarding delays across the agreed pilot journey.",
-                },
-              },
-            ],
-          });
-          this.onend?.();
-        }, 0);
-      }
-      stop() {
-        this.onend?.();
-      }
-      abort() {}
-    }
-    Object.defineProperty(window, "SpeechRecognition", {
-      value: SpeechRecognition,
-      configurable: true,
-    });
-  });
+  await monitorPausedVoice(page);
   const actions: Array<{ action: string; payload: Record<string, unknown> }> =
     [];
   const project = {
     metadata: {
       projectId: "demo",
-      name: "Voice intake",
+      name: "Written intake",
       product: "Onboarding",
       demoMode: true,
     },
@@ -95,7 +137,7 @@ test("voice capture requires transcript review and a separate human send", async
           ],
           clarificationAnswers: [
             {
-              answerId: "voice-answer",
+              answerId: "written-answer",
               questionId: "problem",
               response: actions[0]?.payload.answer,
               answeredBy: "Business Analyst",
@@ -112,22 +154,14 @@ test("voice capture requires transcript review and a separate human send", async
     "microphone=(self)",
   );
   await page.getByTestId("nav-readiness").click();
-  const voice = page.locator(".agent-chat__composer .voice-input");
-  await voice.locator("summary").click();
-  await voice.getByRole("button", { name: "Start recording" }).click();
-  const transcript = voice.getByLabel("Review voice transcript");
-  await expect(transcript).toHaveValue(
-    "Reduce onboarding delays across the agreed pilot journey.",
-  );
-  expect(actions).toEqual([]);
+  await expectVoicePaused(page);
   await expect(page.getByTestId("chat-input")).toHaveValue("");
-  await transcript.fill(
-    "Reduce avoidable onboarding delays while retaining the compliance review.",
-  );
-  await voice.getByRole("button", { name: "Use reviewed transcript" }).click();
-  await expect(page.getByTestId("chat-input")).toHaveValue(
-    "Reduce avoidable onboarding delays while retaining the compliance review.",
-  );
+  await expect(page.getByTestId("send-chat-answer")).toBeDisabled();
+  const answer =
+    "Reduce avoidable onboarding delays while retaining the compliance review.";
+  await page.getByTestId("chat-input").fill(answer);
+  await expect(page.getByTestId("chat-input")).toHaveValue(answer);
+  await expect(page.getByTestId("send-chat-answer")).toBeEnabled();
   expect(actions).toEqual([]);
   await page.getByTestId("send-chat-answer").click();
   await expect(page.getByTestId("chat-input")).toHaveCount(0);
@@ -144,13 +178,16 @@ test("voice capture requires transcript review and a separate human send", async
       },
     },
   ]);
+  await expectVoicePaused(page);
 });
 
 test("stakeholders can record input and open their tailored discovery questions", async ({
   page,
 }) => {
+  await monitorPausedVoice(page);
   await page.goto("/");
   await page.getByTestId("nav-project-setup").click();
+  await expectVoicePaused(page);
   await page
     .locator('[name="projectName"]')
     .fill(`Stakeholder discovery ${Date.now()}`);
@@ -178,10 +215,19 @@ test("stakeholders can record input and open their tailored discovery questions"
     .fill(
       "Operations needs an accountable case owner and evidence of a measurable reduction in avoidable onboarding delays.",
     );
-  await entry.getByRole("button", { name: "Save stakeholder input" }).click();
-  await expect(entry.locator(":scope > summary")).toContainText("Contributed");
+  await expectVoicePaused(page);
   const projectId = new URL(page.url()).searchParams.get("project");
   expect(projectId).not.toBeNull();
+  const beforeSave = (
+    await (await page.request.get(`/api/projects/${projectId}`)).json()
+  ).data as CanonicalProject;
+  expect(
+    beforeSave.stakeholderInputs.find(
+      (stakeholder) => stakeholder.name === "Ana Operations",
+    ),
+  ).toMatchObject({ inputStatus: "Pending", response: "" });
+  await entry.getByRole("button", { name: "Save stakeholder input" }).click();
+  await expect(entry.locator(":scope > summary")).toContainText("Contributed");
   const saved = (
     await (await page.request.get(`/api/projects/${projectId}`)).json()
   ).data as CanonicalProject;
@@ -204,6 +250,7 @@ test("stakeholders can record input and open their tailored discovery questions"
       .locator(".stakeholder-entry")
       .filter({ hasText: "Ana Operations" }),
   ).toContainText("Contributed");
+  await expectVoicePaused(page);
   await page.reload();
   await page.getByTestId("nav-readiness").click();
   await expect(page.getByTestId("stakeholder-checklist")).toContainText(
@@ -212,6 +259,7 @@ test("stakeholders can record input and open their tailored discovery questions"
   await expect(page.getByTestId("stakeholder-checklist")).toContainText(
     "Contributed",
   );
+  await expectVoicePaused(page);
 });
 
 test("saved versions show section diffs and dashboard review links target the exact requirement", async ({
@@ -386,46 +434,10 @@ test("saved versions show section diffs and dashboard review links target the ex
   ).toHaveClass(/prd-document-section--changed/);
 });
 
-test("switching questions clears suggestions and voice staging, and edited proposals need a human disposition", async ({
+test("switching questions clears written suggestions, and edited proposals need a human disposition while voice is paused", async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    class SpeechRecognition {
-      lang = "en-US";
-      continuous = false;
-      interimResults = false;
-      onresult:
-        | ((event: {
-            results: Array<{ isFinal: boolean; 0: { transcript: string } }>;
-          }) => void)
-        | null = null;
-      onerror = null;
-      onend: (() => void) | null = null;
-      start() {
-        window.setTimeout(() => {
-          this.onresult?.({
-            results: [
-              {
-                isFinal: true,
-                0: {
-                  transcript: "Unconfirmed voice text for the first question.",
-                },
-              },
-            ],
-          });
-          this.onend?.();
-        }, 0);
-      }
-      stop() {
-        this.onend?.();
-      }
-      abort() {}
-    }
-    Object.defineProperty(window, "SpeechRecognition", {
-      value: SpeechRecognition,
-      configurable: true,
-    });
-  });
+  await monitorPausedVoice(page);
   const actions: Array<{ action: string; payload: Record<string, unknown> }> =
     [];
   let project = {
@@ -520,12 +532,8 @@ test("switching questions clears suggestions and voice staging, and edited propo
   await page
     .getByRole("combobox", { name: "Record this response as", exact: true })
     .selectOption("Continue with assumption");
-  const firstVoice = page.locator(".agent-chat__composer .voice-input");
-  await firstVoice.locator("summary").click();
-  await firstVoice.getByRole("button", { name: "Start recording" }).click();
-  await expect(firstVoice.getByLabel("Review voice transcript")).toHaveValue(
-    "Unconfirmed voice text for the first question.",
-  );
+  await expectVoicePaused(page);
+  expect(actions).toEqual([]);
   await page.locator(".discovery-question-list > summary").click();
   await page
     .locator(".discovery-question-list")
@@ -542,17 +550,14 @@ test("switching questions clears suggestions and voice staging, and edited propo
   await expect(
     page.locator(".agent-chat__composer .ai-draft-note"),
   ).toHaveCount(0);
-  const secondVoice = page.locator(".agent-chat__composer .voice-input");
-  await secondVoice.locator("summary").click();
-  await expect(secondVoice.getByLabel("Review voice transcript")).toHaveCount(
-    0,
-  );
+  await expectVoicePaused(page);
   expect(actions).toEqual([]);
   await page
     .getByTestId("chat-input")
     .fill(
       "The confirmed release serves mobile and Web PyME applicants in the agreed pilot.",
     );
+  expect(actions).toEqual([]);
   await page.getByTestId("send-chat-answer").click();
   await expect(page.locator(".agent-chat__composer")).toHaveAttribute(
     "data-question-id",
@@ -577,6 +582,7 @@ test("switching questions clears suggestions and voice staging, and edited propo
       "The Product Owner confirmed that repeated document uploads are the problem and approved this measured improvement objective.",
     );
   await expect(page.getByTestId("send-chat-answer")).toBeDisabled();
+  expect(actions).toHaveLength(1);
   await page
     .getByRole("combobox", { name: "Record this response as", exact: true })
     .selectOption("Answered");
@@ -588,4 +594,6 @@ test("switching questions clears suggestions and voice staging, and edited propo
     answer:
       "The Product Owner confirmed that repeated document uploads are the problem and approved this measured improvement objective.",
   });
+  expect(actions).toHaveLength(2);
+  await expectVoicePaused(page);
 });
