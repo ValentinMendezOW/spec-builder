@@ -183,7 +183,7 @@ export function StakeholderChecklist({
       {locked ? (
         <p>
           Stakeholder contributions are preserved with the generated draft.
-          Review their decisions in the conversation below.
+          Review their decisions in the intake conversation.
         </p>
       ) : null}
       {stakeholders.map((stakeholder) => (
