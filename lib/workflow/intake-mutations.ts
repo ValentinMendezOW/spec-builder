@@ -7,6 +7,7 @@ import { CanonicalProjectSchema, type CanonicalProject } from "@/lib/schemas";
 import { stakeholderQuestion } from "@/lib/workflow/intake-discovery";
 import { runDemoAction } from "@/lib/workflow/run-demo-action";
 import { transitionWorkflow } from "@/lib/workflow/state-machine";
+import { updateIntakeBlockerState } from "@/lib/workflow/intake-blockers";
 
 function conflict(message: string): never {
   throw Object.assign(new Error(message), { code: "CONFLICT" });
@@ -123,6 +124,7 @@ export function saveStakeholderInput(
     correlationId,
     { stakeholderId, inputStatus: input.inputStatus },
   );
+  updateIntakeBlockerState(project, "local-user", correlationId);
   return CanonicalProjectSchema.parse(project);
 }
 

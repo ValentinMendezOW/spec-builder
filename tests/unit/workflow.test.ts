@@ -199,7 +199,7 @@ describe("workflow state policy", () => {
     ).toBe(false);
   });
 
-  it("clears a readiness blocker after every Critical question is answered", () => {
+  it("does not clear an unlinked blocked decision merely because every Critical question is answered", () => {
     let project = runDemoAction(createDemoProject(), "analyze-readiness");
     const blocked = transitionWorkflow(project.workflowRuns.at(-1)!, {
       newState: "BLOCKED",
@@ -214,7 +214,7 @@ describe("workflow state policy", () => {
       disposition: "Answered",
       response: "The named human owner selected the documented pilot rule.",
     });
-    expect(project.workflowRuns.at(-1)?.state).toBe("READY_TO_GENERATE");
+    expect(project.workflowRuns.at(-1)?.state).toBe("BLOCKED");
   });
 
   it("blocks approval when a Critical finding remains open", () => {

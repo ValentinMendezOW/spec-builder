@@ -79,12 +79,12 @@ describe("isolated deployment smoke harness", () => {
             ...baseQuestion,
             projectId: request.projectId,
             questionId:
-              request.schemaName === "intake_consistency_analysis"
+              request.schemaName === "intake_consistency_evidence_v3"
                 ? "cq-new-unresolved-conflict"
                 : "cq-initial-owner-input",
             priority: "Critical",
             purpose:
-              request.schemaName === "intake_consistency_analysis"
+              request.schemaName === "intake_consistency_evidence_v3"
                 ? "Contradiction"
                 : "Scope",
           },
@@ -116,7 +116,13 @@ describe("isolated deployment smoke harness", () => {
           ),
         ),
       );
-      expect(project.workflowRuns.at(-1)?.state).toBe("CLARIFICATION_REQUIRED");
+      expect(project.workflowRuns.at(-1)?.state).toBe("BLOCKED");
+      expect(
+        project.intakeBlockers.some(
+          (blocker) =>
+            blocker.origin === "Consistency" && blocker.status === "Open",
+        ),
+      ).toBe(true);
       expect(
         project.clarificationQuestions.some(
           (question) =>

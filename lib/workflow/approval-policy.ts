@@ -1,6 +1,7 @@
 import type { Approval, CanonicalProject } from "@/lib/schemas";
 import { downstreamDeliveryEnabled } from "@/lib/product-scope";
 import { isEligibleForTargetedRevision } from "./revision-policy";
+import { intakeReconciliationFindings } from "@/lib/validation/intake-reconciliation";
 
 export type ApprovalDecision =
   | { allowed: true }
@@ -39,6 +40,18 @@ export function evaluatePrdApproval(
   const reasons: string[] = [];
   const run = project.workflowRuns.at(-1);
   if (!project.prd) reasons.push("A canonical PRD is required.");
+  if (project.intakeBlockers.some((blocker) => blocker.status === "Open"))
+    reasons.push(
+      "Resolve every Critical intake blocker in a new review cycle before final sign-off. Permission to draft does not resolve those decisions.",
+    );
+  if (
+    intakeReconciliationFindings(project).some(
+      (finding) => finding.status === "Open",
+    )
+  )
+    reasons.push(
+      "Review and reconcile the latest human intake decisions against this exact draft version before final sign-off.",
+    );
   if (run?.state !== "HUMAN_REVIEW" && run?.state !== "BLOCKED") {
     reasons.push(
       "The workflow must be in HUMAN_REVIEW or an explicitly overridden BLOCKED state.",

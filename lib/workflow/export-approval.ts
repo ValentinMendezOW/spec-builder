@@ -3,6 +3,7 @@ import {
   type CanonicalProject,
   type ExportApprovalDecision,
 } from "@/lib/schemas";
+import { intakeReconciliationFindings } from "@/lib/validation/intake-reconciliation";
 
 /** Bind downloads to the exact document snapshot a person approved. */
 export function evaluateCanonicalExportApproval(
@@ -15,6 +16,22 @@ export function evaluateCanonicalExportApproval(
       reason: "The project does not match the canonical contract.",
     };
   const project = parsed.data;
+  if (project.intakeBlockers.some((blocker) => blocker.status === "Open"))
+    return {
+      allowed: false,
+      reason:
+        "Unresolved Critical intake decisions block final exports; permission to draft is not final approval.",
+    };
+  if (
+    intakeReconciliationFindings(project).some(
+      (finding) => finding.status === "Open",
+    )
+  )
+    return {
+      allowed: false,
+      reason:
+        "The current draft still requires human reconciliation of its recorded intake decisions.",
+    };
   const prd = project.prd;
   if (!prd || prd.status !== "Approved")
     return {

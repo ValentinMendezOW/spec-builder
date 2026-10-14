@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto";
 import { createDemoProject } from "@/fixtures/demo-project";
 import type { ModelUsage } from "@/lib/schemas";
+import { PRDDocumentSchema, ReadinessAnalysisSchema } from "@/lib/schemas";
+import { intakeConsistencyFixtureWire } from "@/lib/ai/intake-consistency-evidence";
+import {
+  authoredFixtureWire,
+  type AuthoredEvidenceCatalogue,
+} from "@/lib/ai/authored-evidence";
 import {
   failedUsage,
   normalizeGeneratedPunctuation,
@@ -78,7 +84,72 @@ export class MockModelProvider implements ModelProvider {
     const callId = `mock-${request.workflowStep}-${String(this.#sequence).padStart(3, "0")}`;
     const startedAt = "2026-01-15T15:00:00.000Z";
     try {
-      const raw = await this.resolver(request as ModelRequest<unknown>);
+      let raw = await this.resolver(request as ModelRequest<unknown>);
+      // Existing canonical demo fixtures simulate choosing known evidence IDs.
+      // The live provider never performs this fixture-only conversion.
+      if (
+        ["prd_document_evidence_v5", "targeted_revision_evidence_v3"].includes(
+          request.schemaName,
+        )
+      ) {
+        const { evidenceCatalogue } = JSON.parse(request.input) as {
+          evidenceCatalogue: AuthoredEvidenceCatalogue;
+        };
+        const value = raw as Record<string, unknown>;
+        const canonicalFixture = (document: Record<string, unknown>) =>
+          !Object.prototype.hasOwnProperty.call(document, "evidenceBindings") &&
+          Array.isArray(document.sections) &&
+          document.sections.some(
+            (section) =>
+              section &&
+              typeof section === "object" &&
+              "sourceReferences" in section,
+          ) &&
+          ![
+            "sections",
+            "objectives",
+            "userJourneys",
+            "requirements",
+            "dependencies",
+            "decisions",
+          ].some(
+            (kind) =>
+              Array.isArray(document[kind]) &&
+              document[kind].some(
+                (artifact: unknown) =>
+                  artifact &&
+                  typeof artifact === "object" &&
+                  "referenceHandles" in artifact,
+              ),
+          );
+        if (request.workflowStep === "authoring" && canonicalFixture(value)) {
+          raw = authoredFixtureWire(
+            PRDDocumentSchema.parse({ ...value, changeLog: [] }),
+            evidenceCatalogue,
+          );
+        } else if (request.workflowStep === "revision") {
+          const revised = value.revisedPrd as Record<string, unknown>;
+          if (canonicalFixture(revised))
+            raw = {
+              ...value,
+              revisedPrd: authoredFixtureWire(
+                PRDDocumentSchema.parse({ ...revised, changeLog: [] }),
+                evidenceCatalogue,
+              ),
+            };
+        }
+      }
+      if (request.schemaName === "intake_consistency_evidence_v3") {
+        const { evidenceCatalogue } = JSON.parse(request.input) as {
+          evidenceCatalogue: AuthoredEvidenceCatalogue;
+        };
+        const value = raw as Record<string, unknown>;
+        if (!("assessments" in value))
+          raw = intakeConsistencyFixtureWire(
+            ReadinessAnalysisSchema.parse(raw),
+            evidenceCatalogue,
+          );
+      }
       const parsed = request.schema.safeParse(
         normalizeGeneratedPunctuation(raw),
       );

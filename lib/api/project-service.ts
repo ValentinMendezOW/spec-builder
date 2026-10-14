@@ -40,6 +40,11 @@ import { PrdEditPayloadSchema } from "@/lib/api/prd-edit-schema";
 import { checkIntakeConsistency } from "@/lib/ai/intake-consistency";
 import { calculateSectionQuality } from "@/lib/validation/section-quality";
 import {
+  recordIntakeDraftOverride,
+  refreshIntakeBlockers,
+  resolveIntakeBlocker,
+} from "@/lib/workflow/intake-blockers";
+import {
   recordDraftFeedback,
   saveStakeholderInput,
 } from "@/lib/workflow/intake-mutations";
@@ -54,7 +59,9 @@ const actionMap: Record<
   | "save-stakeholder"
   | "record-feedback"
   | "start-version"
+  | "resolve-intake-blocker"
 > = {
+  RESOLVE_INTAKE_BLOCKER: "resolve-intake-blocker",
   SAVE_STAKEHOLDER: "save-stakeholder",
   RECORD_FEEDBACK: "record-feedback",
   START_NEW_VERSION: "start-version",
@@ -112,6 +119,8 @@ function resetProject(demoMode: boolean): CanonicalProject {
   project.stakeholderInputs = [];
   project.draftFeedback = [];
   project.intakeConsistency = null;
+  project.intakeBlockers = [];
+  project.intakeDraftOverride = null;
   project.intakeArchives = [];
   project.prd = null;
   project.prdVersions = [];
@@ -539,17 +548,35 @@ function overrideBlocker(
     const next = structuredClone(project);
     const run = next.workflowRuns.at(-1)!;
     const timestamp = new Date().toISOString();
+    const actorId =
+      typeof payload.actorId === "string" ? payload.actorId : "local-user";
+    const actorDisplayName =
+      typeof payload.actorDisplayName === "string"
+        ? payload.actorDisplayName
+        : "Product Owner";
+    recordIntakeDraftOverride(
+      next,
+      rationale,
+      actorId,
+      actorDisplayName,
+      timestamp,
+    );
     const transition = transitionWorkflow(run, {
       newState: "READY_TO_GENERATE",
       timestamp,
       actorType: "Human",
-      actorId:
-        typeof payload.actorId === "string" ? payload.actorId : "local-user",
-      reason: `Human approved the open readiness decision and authorized PRD drafting: ${rationale}`,
+      actorId,
+      reason:
+        "A human explicitly authorized drafting with the listed intake blockers still unresolved; final sign-off and export remain gated.",
       correlationId,
     });
     next.workflowRuns[next.workflowRuns.length - 1] = transition.run;
     next.auditEvents.push(transition.auditEvent);
+    transition.auditEvent.metadata = {
+      actorDisplayName,
+      overrideId: next.intakeDraftOverride?.overrideId ?? null,
+      blockerCount: next.intakeDraftOverride?.blockerIds.length ?? 0,
+    };
     next.metadata.updatedAt = timestamp;
     return CanonicalProjectSchema.parse(next);
   }
@@ -609,6 +636,12 @@ function overrideBlocker(
       : "Product Owner";
   const timestampMs = Math.max(
     Date.now(),
+    Date.parse(next.metadata.updatedAt) + 1,
+    ...next.intakeBlockers.flatMap((blocker) =>
+      blocker.resolutions.map(
+        (resolution) => Date.parse(resolution.resolvedAt) + 1,
+      ),
+    ),
     Date.parse(next.auditEvents.at(-1)?.timestamp ?? "") + 1 || 0,
   );
   const auditRationale = rationale.slice(0, 1_500);
@@ -675,6 +708,8 @@ export function publicProject(
     string,
     unknown
   > {
+  project = CanonicalProjectSchema.parse(structuredClone(project));
+  refreshIntakeBlockers(project);
   const state = project.workflowRuns.at(-1)?.state ?? "DRAFT_INTAKE";
   const demoMode = runtimeDemoMode();
   const draftSectionScores = SectionQualityScoreSchema.array().parse(
@@ -717,6 +752,7 @@ async function executeProjectActionUnlocked(
   }
   let current = await getProject(identifier);
   current.metadata.demoMode = demoMode;
+  refreshIntakeBlockers(current);
   if (
     mapped === "generate-prd" &&
     current.stakeholderInputs.length &&
@@ -740,7 +776,11 @@ async function executeProjectActionUnlocked(
       }
       throw error;
     }
-    if (current.workflowRuns.at(-1)?.state === "CLARIFICATION_REQUIRED")
+    if (
+      ["CLARIFICATION_REQUIRED", "BLOCKED"].includes(
+        current.workflowRuns.at(-1)?.state ?? "",
+      )
+    )
       return persistProjectSnapshot(
         current,
         identifier === "demo" ? "demo" : undefined,
@@ -749,6 +789,8 @@ async function executeProjectActionUnlocked(
   let next: CanonicalProject;
   if (mapped === "start-version")
     next = startNewVersion(current, payload, options.correlationId);
+  else if (mapped === "resolve-intake-blocker")
+    next = resolveIntakeBlocker(current, payload, options.correlationId);
   else if (mapped === "save-stakeholder")
     next = saveStakeholderInput(current, payload, options.correlationId);
   else if (mapped === "record-feedback")

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { zodTextFormat } from "openai/helpers/zod";
+import { structuredOutputFormat } from "@/lib/ai/structured-output-format";
 import template from "@/config/templates/brd-standard-v1.json";
 import {
   MockModelProvider,
@@ -279,11 +279,13 @@ function reference(project: CanonicalProject, ordinal = 0) {
     sourceAuthority: source.authority,
   };
 }
-function offlineProvider(project: CanonicalProject): ModelProvider {
+export function syntheticOfflineProvider(
+  project: CanonicalProject,
+): ModelProvider {
   return new MockModelProvider((request) => {
     if (
       request.schemaName === "readiness_analysis" ||
-      request.schemaName === "intake_consistency_analysis"
+      request.schemaName === "intake_consistency_evidence_v3"
     )
       return {
         analysisId: "synthetic-readiness",
@@ -316,7 +318,7 @@ function offlineProvider(project: CanonicalProject): ModelProvider {
         findings: [],
         summary: "Offline fixture validation only; no human approval.",
       };
-    if (request.schemaName !== "prd_document")
+    if (request.schemaName !== "prd_document_evidence_v5")
       throw new Error("UNEXPECTED_SMOKE_STAGE");
     const requirements = rules.map((rule, index) => ({
       requirementId: `REQ-${rule.prefix}-${String(index + 1).padStart(3, "0")}`,
@@ -432,7 +434,7 @@ export async function runSyntheticWorkflowSmoke(options: {
   const underlying =
     options.provider ??
     (options.offline
-      ? offlineProvider(project)
+      ? syntheticOfflineProvider(project)
       : OpenAIModelProvider.fromEnv());
   let calls = 0;
   const metrics: ModelUsage[] = [];
@@ -456,7 +458,10 @@ export async function runSyntheticWorkflowSmoke(options: {
         ...request,
         maxOutputTokens: Math.min(request.maxOutputTokens ?? budget, budget),
       };
-      const schema = zodTextFormat(request.schema, request.schemaName).schema;
+      const schema = structuredOutputFormat(
+        request.schema,
+        request.schemaName,
+      ).schema;
       await save(`${ordinal}-request.json`, {
         synthetic: true,
         projectId: request.projectId,

@@ -239,7 +239,27 @@ describe.sequential("source ingestion and persisted workflow", () => {
       actorType: "Human",
       actorId: "business-analyst",
     });
-    expect(transition?.reason).toContain(rationale);
+    expect(transition?.reason).toContain("still unresolved");
+    expect(approved.intakeDraftOverride).toMatchObject({
+      rationale,
+      actorId: "business-analyst",
+      actorDisplayName: "Business Analyst",
+      blockerIds: approved.intakeBlockers.map((blocker) => blocker.blockerId),
+      inputFingerprint: approved.intakeBlockers[0]!.inputFingerprint,
+    });
+    expect(approved.intakeBlockers).toHaveLength(1);
+    expect(approved.intakeBlockers[0]).toMatchObject({
+      status: "Open",
+      description: decision,
+      resolutions: [],
+    });
+    expect(
+      approved.clarificationQuestions.find(
+        (question) =>
+          question.questionId === approved.intakeBlockers[0]!.questionId,
+      )?.status,
+    ).toBe("Open");
+    expect(approved.approvals).toEqual([]);
     expect(auditEvent).toMatchObject({
       previousState: "BLOCKED",
       newState: "READY_TO_GENERATE",
@@ -247,7 +267,15 @@ describe.sequential("source ingestion and persisted workflow", () => {
       actorId: "business-analyst",
       correlationId: "corr-readiness-approval-test",
     });
-    expect(auditEvent?.reason).toContain(rationale);
+    expect(auditEvent?.reason).toContain(
+      "final sign-off and export remain gated",
+    );
+    expect(auditEvent?.metadata).toMatchObject({
+      actorDisplayName: "Business Analyst",
+      overrideId: approved.intakeDraftOverride!.overrideId,
+      blockerCount: 1,
+    });
+    expect(JSON.stringify(auditEvent)).not.toContain(rationale);
   });
 
   it("allows explicit confirmation of a non-Critical human-owned finding", async () => {

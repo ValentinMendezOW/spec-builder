@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   ClarificationTargetRoleSchema,
   DraftFeedbackSchema,
+  IntakeBlockerResolutionSchema,
 } from "@/lib/schemas";
 
 export const StakeholderPayloadSchema = z
@@ -60,6 +61,22 @@ export const ClarificationPayloadSchema = z
     message:
       "Write or explicitly confirm an answer or disposition rationale before submitting.",
   });
+
+export const ResolveIntakeBlockerPayloadSchema =
+  IntakeBlockerResolutionSchema.pick({
+    response: true,
+    evidence: true,
+  })
+    .extend({
+      blockerId: z.string().trim().min(1).max(160),
+      inputFingerprint: IntakeBlockerResolutionSchema.shape.inputFingerprint,
+      sourceReferences:
+        IntakeBlockerResolutionSchema.shape.sourceReferences.default([]),
+      confirmed: z.literal(true),
+      actorId: z.string().trim().min(1).max(160).optional(),
+      actorDisplayName: z.string().trim().min(1).max(200).optional(),
+    })
+    .strict();
 
 export const StartNewVersionPayloadSchema = z
   .object({

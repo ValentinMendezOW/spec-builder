@@ -3,6 +3,10 @@ import { createDemoProject } from "@/fixtures/demo-project";
 import { MockModelProvider, runLiveModelAction } from "@/lib/ai";
 import { CanonicalProjectSchema, type CanonicalProject } from "@/lib/schemas";
 import { isEligibleForTargetedRevision, runDemoAction } from "@/lib/workflow";
+import {
+  authoredFixtureWire,
+  buildAuthoredEvidenceCatalogue,
+} from "@/lib/ai/authored-evidence";
 
 function freshLiveProject(): CanonicalProject {
   const project = createDemoProject();
@@ -239,8 +243,10 @@ describe("live workflow orchestration", () => {
     project = await runLiveModelAction(project, "generate-prd", provider);
     expect(project.prd?.status).toBe("Draft");
     expect(project.prd?.approval).toBeNull();
-    expect(project.prd?.promptVersion).toBe("brd-authoring-v3");
-    expect(project.modelUsage.at(-1)?.promptVersion).toBe("brd-authoring-v3");
+    expect(project.prd?.promptVersion).toBe("brd-authoring-evidence-v5");
+    expect(project.modelUsage.at(-1)?.promptVersion).toBe(
+      "brd-authoring-evidence-v5",
+    );
     expect(
       project.prd?.requirements.every(
         (requirement) => requirement.humanApprovalStatus === "Not approved",
@@ -288,7 +294,7 @@ describe("live workflow orchestration", () => {
     ).toBe(true);
   });
 
-  it("sanitizes fabricated evidence and dangling PRD references before validation", async () => {
+  it("normalizes dangling relationship IDs without discarding valid source evidence", async () => {
     let project = await runLiveModelAction(
       freshLiveProject(),
       "analyze-readiness",
@@ -320,7 +326,7 @@ describe("live workflow orchestration", () => {
         chunkId: chunk.chunkId,
         pageNumber: chunk.pageNumber,
         sectionHeading: chunk.sectionHeading,
-        shortEvidenceSnippet: "Fabricated evidence absent from every source.",
+        shortEvidenceSnippet: chunk.text.slice(0, 300),
         sourceAuthority: source.authority,
       },
     ];
@@ -335,8 +341,8 @@ describe("live workflow orchestration", () => {
       new MockModelProvider(() => authoredPrd),
     );
     const normalizedRequirement = project.prd?.requirements[0];
-    expect(normalizedRequirement?.sourceReferences).toEqual([]);
-    expect(normalizedRequirement?.inference).toBe(true);
+    expect(normalizedRequirement?.sourceReferences).toHaveLength(1);
+    expect(normalizedRequirement?.inference).toBe(false);
     expect(normalizedRequirement?.dependencies).not.toContain(
       "dependency-not-real",
     );
@@ -367,6 +373,47 @@ describe("live workflow orchestration", () => {
       ),
     ).toEqual([]);
   });
+
+  it.each(["unknown handle", "free citation"])(
+    "rejects %s without changing the current draft or hiding rejected evidence",
+    async (kind) => {
+      let project = await runLiveModelAction(
+        freshLiveProject(),
+        "analyze-readiness",
+        new MockModelProvider(),
+      );
+      for (const question of [...project.clarificationQuestions])
+        project = runDemoAction(project, "answer-clarification", {
+          questionId: question.questionId,
+          response: "Recorded accountable fixture response.",
+          disposition: "Answered",
+        });
+      const catalogue = buildAuthoredEvidenceCatalogue(project);
+      const wire = authoredFixtureWire(createDemoProject().prd!, catalogue);
+      const malicious = structuredClone(wire);
+      if (kind === "unknown handle")
+        malicious.sections[0]!.referenceHandles = ["ev-fabricated-source"];
+      else
+        Object.assign(malicious.requirements[0]!, {
+          sourceReferences: [{ shortEvidenceSnippet: "Invented evidence." }],
+        });
+      const before = structuredClone(project);
+      await expect(
+        runLiveModelAction(
+          project,
+          "generate-prd",
+          new MockModelProvider(() => malicious),
+        ),
+      ).rejects.toMatchObject({
+        code: "EXTERNAL_SERVICE_ERROR",
+        providerCode: "MALFORMED_OUTPUT",
+        usage: { outcome: "Failure" },
+      });
+      expect(project).toEqual(before);
+      expect(project.prd).toBeNull();
+      expect(project.prdVersions).toEqual([]);
+    },
+  );
 
   it("assigns application-owned review IDs and drops unknown requirement links", async () => {
     const provider = new MockModelProvider();
@@ -487,9 +534,7 @@ describe("live workflow orchestration", () => {
     const before = criterion.statement;
     criterion.statement =
       "Given a supported digital channel, when consent is submitted, then the recorded choice and evidence are confirmed.";
-    target.sourceReferences = [
-      { ...sourceReference, chunkId: "missing-revision-chunk" },
-    ];
+    target.sourceReferences = [sourceReference];
     drifted.requirementStatement = "Unrelated requirement drift.";
     revisedPrd.requirements = revisedPrd.requirements.filter(
       (requirement) => requirement.requirementId !== omitted.requirementId,
@@ -550,14 +595,10 @@ describe("live workflow orchestration", () => {
       ),
     ).toBe(false);
     expect(
-      projectAfterRevision.prd?.requirements
-        .find(
-          (requirement) => requirement.requirementId === target.requirementId,
-        )
-        ?.sourceReferences.some(
-          (reference) => reference.chunkId === "missing-revision-chunk",
-        ),
-    ).toBe(false);
+      projectAfterRevision.prd?.requirements.find(
+        (requirement) => requirement.requirementId === target.requirementId,
+      )?.sourceReferences,
+    ).toEqual([sourceReference]);
     expect(
       projectAfterRevision.reviewFindings.find(
         (candidate) => candidate.findingId === finding.findingId,
@@ -667,10 +708,7 @@ describe("live workflow orchestration", () => {
     target.order += 10;
     target.requirementLevel = "Optional";
     target.requirementIds = [];
-    target.sourceReferences.push({
-      ...sourceReference,
-      chunkId: "missing-section-revision-chunk",
-    });
+    target.sourceReferences = [sourceReference];
     untargeted.content = "Unrelated section drift.";
 
     const result = await runLiveModelAction(

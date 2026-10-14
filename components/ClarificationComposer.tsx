@@ -116,8 +116,8 @@ export function ClarificationComposer({
         <details className="question-evidence">
           <summary>Sources behind the suggested answer</summary>
           <ul>
-            {suggestion.sourceReferences.map((reference) => (
-              <li key={`${reference.documentId}-${reference.chunkId}`}>
+            {suggestion.sourceReferences.map((reference, index) => (
+              <li key={`${reference.documentId}-${reference.chunkId}-${index}`}>
                 <strong>
                   {sources.find((source) => source.id === reference.documentId)
                     ?.name ?? reference.documentId}

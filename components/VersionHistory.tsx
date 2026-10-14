@@ -326,6 +326,45 @@ function VersionArchive({
               ))}
             </ul>
           </details>
+          {archive.intakeBlockers.length ? (
+            <details>
+              <summary>
+                Archived critical blockers · {archive.intakeBlockers.length}
+              </summary>
+              {archive.intakeDraftOverride ? (
+                <p>
+                  {archive.intakeDraftOverride.actorDisplayName} authorized
+                  drafting. The blocker decisions below retain their own status.
+                </p>
+              ) : null}
+              <ul className="archive-decisions">
+                {archive.intakeBlockers.map((blocker) => (
+                  <li key={blocker.blockerId}>
+                    <strong>{blocker.description}</strong>
+                    <small>
+                      {blocker.targetRole} · {blocker.status}
+                    </small>
+                    {blocker.resolutions.map((resolution) => (
+                      <div key={resolution.resolutionId}>
+                        <p>
+                          {resolution.actorDisplayName}: {resolution.response}
+                        </p>
+                        <p>Evidence: {resolution.evidence}</p>
+                        {resolution.sourceReferences.map((reference, index) => (
+                          <blockquote key={`${reference.chunkId}-${index}`}>
+                            {reference.shortEvidenceSnippet}
+                            <small>
+                              {reference.documentId} · {reference.chunkId}
+                            </small>
+                          </blockquote>
+                        ))}
+                      </div>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
           <details>
             <summary>Quality review at this version</summary>
             {archive.qualityReport ? (

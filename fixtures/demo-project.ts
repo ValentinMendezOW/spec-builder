@@ -1023,6 +1023,8 @@ const PRD = createPrd();
 
 const baseProject: CanonicalProject = {
   schemaVersion: "1.0",
+  intakeBlockers: [],
+  intakeDraftOverride: null,
   metadata: {
     projectId: PROJECT_ID,
     name: "Digital Onboarding Consent Management",

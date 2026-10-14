@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/components/icons";
 import { ClarificationComposer } from "@/components/ClarificationComposer";
+import { IntakeBlockerReview } from "@/components/IntakeBlockerReview";
 import { RequirementDraftEditor } from "@/components/RequirementDraftEditor";
 import { StartVersionDialog } from "@/components/StartVersionDialog";
 import { DraftFeedbackForm } from "@/components/DraftFeedbackForm";
@@ -20,6 +21,8 @@ import {
 import {
   DraftFeedbackSchema,
   IntakeArchiveSchema,
+  IntakeBlockerSchema,
+  IntakeDraftOverrideSchema,
   ExportApprovalDecisionSchema,
   PRDVersionSchema,
   QualityReportSchema,
@@ -53,6 +56,7 @@ type ActionName =
   | "GENERATE_JIRA"
   | "JIRA_DRY_RUN"
   | "OVERRIDE_BLOCKER"
+  | "RESOLVE_INTAKE_BLOCKER"
   | "RESET_DEMO"
   | "START_NEW_VERSION";
 
@@ -181,9 +185,12 @@ interface DemoProject {
   mode: "Demo mode" | "Live-model mode";
   approval: "Draft" | "Approved";
   sources: SourceItem[];
+  sourceDocuments: CanonicalProject["sources"];
   questions: ClarificationItem[];
   answers: ClarificationAnswerItem[];
   criticalBlockers: string[];
+  intakeBlockers: CanonicalProject["intakeBlockers"];
+  intakeDraftOverride: CanonicalProject["intakeDraftOverride"];
   readinessFacts: {
     analyzedAt?: string;
     confirmedCount: number;
@@ -348,6 +355,9 @@ const demoProject: DemoProject = {
   questions: fallbackClarifications,
   answers: [],
   criticalBlockers: [],
+  intakeBlockers: [],
+  intakeDraftOverride: null,
+  sourceDocuments: [],
   readinessFacts: {
     confirmedCount: 0,
     missingCount: 0,
@@ -1063,10 +1073,14 @@ export function normalizeProject(value: unknown): DemoProject {
               "Acceptance criterion pending review.",
             ),
           ),
-          citations: references.map((reference) => {
-            const sourceReference = asRecord(reference);
-            return `${readString(sourceReference, ["documentId"], "Source")} · ${readString(sourceReference, ["chunkId"], "chunk")}`;
-          }),
+          citations: [
+            ...new Set(
+              references.map((reference) => {
+                const sourceReference = asRecord(reference);
+                return `${readString(sourceReference, ["documentId"], "Source")} · ${readString(sourceReference, ["chunkId"], "chunk")}`;
+              }),
+            ),
+          ],
         };
       })
     : hasCanonicalProject
@@ -1445,9 +1459,18 @@ export function normalizeProject(value: unknown): DemoProject {
     },
     approval: approvalValue === "Approved" ? "Approved" : "Draft",
     sources,
+    sourceDocuments:
+      SourceDocumentSchema.array().safeParse(project.sources ?? []).data ?? [],
     questions,
     answers,
     criticalBlockers,
+    intakeBlockers:
+      IntakeBlockerSchema.array().safeParse(project.intakeBlockers ?? [])
+        .data ?? [],
+    intakeDraftOverride:
+      IntakeDraftOverrideSchema.nullable().safeParse(
+        project.intakeDraftOverride ?? null,
+      ).data ?? null,
     readinessFacts,
     requirements,
     qualityScore,
@@ -4053,6 +4076,7 @@ function ReadinessScreen({
   onNavigate,
   onSaveRecord,
   reviewTarget,
+  onStartNewVersion,
 }: ScreenProps) {
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(
     reviewTarget.questionId ?? null,
@@ -4085,11 +4109,32 @@ function ReadinessScreen({
       ? selectedQuestion
       : nextOpenQuestion;
   const currentQuestion = activeQuestion;
-  const decisionsToConfirm = project.criticalBlockers.length
-    ? project.criticalBlockers
-    : project.questions
-        .filter((question) => question.severity === "Blocking")
-        .map((question) => `${question.title} ${question.detail}`);
+  const openOrdinaryQuestions = questions.some(
+    (question) =>
+      !project.intakeBlockers.some(
+        (blocker) =>
+          blocker.status === "Open" && blocker.questionId === question.id,
+      ),
+  );
+  const canAuthorizeDraft =
+    project.state === "BLOCKED" && !project.hasPrd && !openOrdinaryQuestions;
+  function reviewQuestion(id: string) {
+    const question = project.questions.find((item) => item.id === id);
+    if (!question) return;
+    const editable =
+      question.status === "Open" || question.status === "Deferred";
+    if (editable) setSelectedQuestionId(id);
+    const answer = project.answers.findLast((item) => item.questionId === id);
+    requestAnimationFrame(() => {
+      const target = document.getElementById(
+        editable
+          ? `current-clarification-${id}`
+          : `recorded-clarification-${answer?.id}`,
+      );
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+      target?.focus({ preventScroll: true });
+    });
+  }
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({
@@ -4158,7 +4203,7 @@ function ReadinessScreen({
   }
 
   async function approveDecisionAndContinue() {
-    if (project.state !== "BLOCKED" || activeQuestion) return;
+    if (!canAuthorizeDraft) return;
     const rationale = `Reviewed the displayed readiness decision and approved ${artifactLabel} drafting. The open decision remains visible for its accountable owner.`;
     if (
       !(await onAction("OVERRIDE_BLOCKER", {
@@ -4240,6 +4285,38 @@ function ReadinessScreen({
             </Button>
           </>
         }
+      />
+
+      <IntakeBlockerReview
+        blockers={project.intakeBlockers}
+        descriptions={project.criticalBlockers}
+        questions={project.questions}
+        answers={project.answers}
+        sources={project.sourceDocuments}
+        draftOverride={project.intakeDraftOverride}
+        persona={persona}
+        disabled={Boolean(busy)}
+        locked={project.approval === "Approved"}
+        hasDraft={project.hasPrd}
+        onQuestion={reviewQuestion}
+        onSave={(input) =>
+          onAction("RESOLVE_INTAKE_BLOCKER", {
+            ...input,
+            actorId: persona.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
+            actorDisplayName: persona,
+          })
+        }
+        onStartNewVersion={onStartNewVersion}
+        onReviewDraft={() => onNavigate("prd-workspace")}
+        canAuthorizeDraft={canAuthorizeDraft}
+        onAuthorizeDraft={() => void approveDecisionAndContinue()}
+        reconciliationFindings={project.findings.filter(
+          (finding) =>
+            finding.status === "Open" &&
+            finding.title === "Intake decision reconciliation",
+        )}
+        exportDecision={project.currentExportApproval}
+        draftVersion={project.hasPrd ? project.version : null}
       />
 
       <StakeholderChecklist
@@ -4337,7 +4414,12 @@ function ReadinessScreen({
               (question) => question.id === answer.questionId,
             );
             return (
-              <div className="chat-exchange" key={answer.id}>
+              <div
+                className="chat-exchange"
+                key={answer.id}
+                id={`recorded-clarification-${answer.id}`}
+                tabIndex={-1}
+              >
                 {answeredQuestion ? (
                   <div className="chat-message chat-message--agent">
                     <span className="chat-message__avatar">
@@ -4366,7 +4448,11 @@ function ReadinessScreen({
           })}
 
           {currentQuestion ? (
-            <div className="chat-message chat-message--agent">
+            <div
+              className="chat-message chat-message--agent"
+              id={`current-clarification-${currentQuestion.id}`}
+              tabIndex={-1}
+            >
               <span className="chat-message__avatar">
                 <Icon name="sparkle" size={14} />
               </span>
@@ -4404,22 +4490,24 @@ function ReadinessScreen({
                   <details className="question-evidence">
                     <summary>Inspect source evidence</summary>
                     <ul>
-                      {currentQuestion.sourceReferences.map((reference) => (
-                        <li
-                          key={`${reference.documentId}-${reference.chunkId}`}
-                        >
-                          <strong>
-                            {project.sources.find(
-                              (source) => source.id === reference.documentId,
-                            )?.name ?? reference.documentId}
-                            {reference.sectionHeading
-                              ? ` · ${reference.sectionHeading}`
-                              : ""}
-                          </strong>
-                          <p>{reference.shortEvidenceSnippet}</p>
-                          <small>{reference.chunkId}</small>
-                        </li>
-                      ))}
+                      {currentQuestion.sourceReferences.map(
+                        (reference, index) => (
+                          <li
+                            key={`${reference.documentId}-${reference.chunkId}-${index}`}
+                          >
+                            <strong>
+                              {project.sources.find(
+                                (source) => source.id === reference.documentId,
+                              )?.name ?? reference.documentId}
+                              {reference.sectionHeading
+                                ? ` · ${reference.sectionHeading}`
+                                : ""}
+                            </strong>
+                            <p>{reference.shortEvidenceSnippet}</p>
+                            <small>{reference.chunkId}</small>
+                          </li>
+                        ),
+                      )}
                     </ul>
                   </details>
                 ) : null}
@@ -4434,31 +4522,12 @@ function ReadinessScreen({
                 <small>
                   {artifactLabel} intake agent · Decision to confirm
                 </small>
-                <h3>Confirm this item to continue</h3>
-                <ul className="chat-decision-list">
-                  {(decisionsToConfirm.length
-                    ? decisionsToConfirm
-                    : [
-                        `Confirm that ${artifactLabel} drafting may begin while the remaining owner decision stays visible.`,
-                      ]
-                  ).map((decision) => (
-                    <li key={decision}>{decision}</li>
-                  ))}
-                </ul>
+                <h3>Authorize {artifactLabel} drafting</h3>
                 <p>
-                  This approves drafting only, not final sign-off. The drafting
-                  agent starts automatically and keeps this decision visible for
-                  its accountable owner.
+                  This records permission to begin drafting. Open blockers stay
+                  visible above, and each needs its own human resolution before
+                  final sign-off. The drafting agent starts after your decision.
                 </p>
-                <Button
-                  variant="primary"
-                  icon="sparkle"
-                  busy={busy === "OVERRIDE_BLOCKER" || busy === "GENERATE_PRD"}
-                  data-testid="approve-critical-and-continue"
-                  onClick={() => void approveDecisionAndContinue()}
-                >
-                  Approve and continue
-                </Button>
               </div>
             </div>
           ) : project.state === "READY_TO_GENERATE" ? (
@@ -4550,12 +4619,18 @@ function ReadinessScreen({
             question={currentQuestion}
             persona={persona}
             sources={project.sources}
-            disabled={Boolean(busy)}
+            disabled={Boolean(busy) || project.hasPrd}
             onSuggest={() => requestAiSuggestion(currentQuestion)}
             onSend={(text, disposition) =>
               sendAnswer(text, disposition, currentQuestion)
             }
           />
+        ) : null}
+        {currentQuestion && project.hasPrd ? (
+          <p className="intake-blocker__owner">
+            Discovery responses are preserved with this draft. Use the blocker
+            resolution controls above to record a new accountable decision.
+          </p>
         ) : null}
       </Card>
 
@@ -4569,7 +4644,7 @@ function ReadinessScreen({
                   : questions.length
                     ? `${questions.length} human answer${questions.length === 1 ? "" : "s"} needed`
                     : project.state === "BLOCKED"
-                      ? "1 approval needed"
+                      ? "Drafting decision needed"
                       : "Ready for the next agent"
               }
               tone={
@@ -4586,7 +4661,7 @@ function ReadinessScreen({
             {!readinessAnalyzed
               ? "Analyze the sources to begin the guided discovery"
               : project.state === "BLOCKED"
-                ? `Review one item, then the ${artifactLabel} builds automatically`
+                ? `Review the blockers before authorizing a ${artifactLabel} draft`
                 : questions.length
                   ? "The readiness agent needs human decisions"
                   : "No open clarification is blocking the draft"}

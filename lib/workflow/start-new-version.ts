@@ -63,6 +63,8 @@ export function startNewVersion(
     clarificationQuestions: structuredClone(project.clarificationQuestions),
     clarificationAnswers: structuredClone(project.clarificationAnswers),
     stakeholderInputs: structuredClone(project.stakeholderInputs),
+    intakeBlockers: structuredClone(project.intakeBlockers),
+    intakeDraftOverride: structuredClone(project.intakeDraftOverride),
     qualityReport: structuredClone(project.qualityReport),
     reviewFindings: structuredClone(project.reviewFindings),
     jiraWorkItems: structuredClone(project.jiraWorkItems),
@@ -90,6 +92,8 @@ export function startNewVersion(
   project.qualityReport = null;
   project.reviewFindings = [];
   project.intakeConsistency = null;
+  project.intakeBlockers = [];
+  project.intakeDraftOverride = null;
   project.jiraWorkItems = [];
   project.stakeholderInputs = project.stakeholderInputs.map((entry) => ({
     ...entry,
