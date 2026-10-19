@@ -3238,7 +3238,7 @@ function DashboardScreen({
                     index + 1
                   )}
                 </span>
-                {stage}
+                {ui(stage)}
               </li>
             ))}
           </ol>
