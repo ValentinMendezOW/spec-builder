@@ -340,6 +340,23 @@ test("complete demo journey produces a signed-off BRD package", async ({
     );
     await expect(page.getByTestId("quality-review-screen")).toBeVisible();
     await expect(page.getByTestId("prd-workspace-screen")).toHaveCount(0);
+    await expect(page.getByTestId("workspace-quality-status")).toHaveText(
+      "Provisional checks",
+    );
+    await expect(page.getByTestId("signoff-brd-from-quality")).toHaveCount(0);
+    await expect(page.getByTestId("prepare-and-approve-brd")).toHaveCount(0);
+    await expect(page.getByTestId("approval-dialog")).toHaveCount(0);
+    expect(
+      (await page.request.get("/api/projects/demo/exports/prd-docx")).status(),
+    ).toBe(403);
+    await expect(page.getByTestId("run-quality-review")).toBeEnabled();
+    await page.getByTestId("run-quality-review").click();
+    await expect(page.getByTestId("workflow-notice")).toContainText(
+      "Run Review completed",
+    );
+    await expect(page.getByTestId("workspace-quality-status")).toHaveText(
+      "Formal review recorded",
+    );
   }
 
   const fixFindings = page.getByTestId("run-qa-remediation-agent");

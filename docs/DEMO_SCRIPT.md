@@ -10,7 +10,7 @@ These are release requirements, not a claim that the current candidate has compl
 
 ## 0:00–1:30 — Start with the business problem
 
-Open **New project**. Walk through the short setup steps: business problem, desired outcomes, scope, stakeholders, sources and Quality Guide. Use a concrete problem such as duplicate document requests; identify what is in and out of scope rather than starting with a desired feature.
+Open **Create BRD**. Walk through the short setup steps: business problem, desired outcomes, scope, stakeholders, sources and Quality Guide. Use a concrete problem such as duplicate document requests; identify what is in and out of scope rather than starting with a desired feature.
 
 Go back one step, then reload. Show that authored fields and the current step resume. Explain that a second tab cannot silently overwrite a newer saved draft. Choose the document's output language explicitly; switch the interface between English and Spanish and show that the entered words and output choice stay intact.
 

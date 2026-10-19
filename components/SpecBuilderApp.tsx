@@ -2143,7 +2143,8 @@ function SpecBuilderWorkspace() {
 
         <footer className="workspace-footer">
           <span>
-            <span className="status-dot status-dot--success" /> {project.mode}
+            <span className="status-dot status-dot--success" />{" "}
+            {ui(project.mode)}
             {project.mode === "Demo mode" ? ui(" healthy") : ui(" active")}
           </span>
           <span>

@@ -415,7 +415,34 @@ test("quality recommendations and persisted language retain evidence, human gate
     path: "output/playwright/workspace-traceability-mobile-es.png",
     fullPage: true,
   });
+  await page
+    .getByRole("button", { name: "Abrir navegación", exact: true })
+    .click();
+  await page.getByTestId("nav-quality-review").click();
+  await expect(page.getByTestId("quality-review-screen")).toBeVisible();
+  await expect(page.getByTestId("workspace-quality-status")).toHaveText(
+    "Revisión formal registrada",
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  const findingChips = page.locator(".finding-card .status-chip");
+  expect(await findingChips.count()).toBeGreaterThan(0);
+  expect(
+    await findingChips.evaluateAll((chips) =>
+      chips.every(
+        (chip) => chip.getBoundingClientRect().right <= window.innerWidth,
+      ),
+    ),
+  ).toBe(true);
+  await expectAccessible(page, ".workspace-quality-actions, .findings-section");
   await page.getByTestId("interface-language").selectOption("en");
+  await page
+    .getByRole("button", { name: "Open navigation", exact: true })
+    .click();
+  await page.getByTestId("nav-traceability").click();
   await expect(
     page.getByRole("heading", { name: "Sources & Traceability", exact: true }),
   ).toBeVisible();

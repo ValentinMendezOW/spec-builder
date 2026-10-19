@@ -303,6 +303,72 @@ function runActionSafely(
   }
 }
 
+/** Reuse existing state-graph paths for a new assessment of an unapproved draft. */
+function prepareForQualityReview(
+  project: CanonicalProject,
+  requestCorrelationId?: string,
+): CanonicalProject {
+  const run = project.workflowRuns.at(-1);
+  if (!project.prd)
+    throw requestError(
+      "Generate a document before running its quality review.",
+    );
+  if (project.prd.status === "Approved" || project.prd.approval)
+    throw requestError(
+      "Approved documents are locked. Start a new version before requesting another quality review.",
+    );
+  if (
+    !run ||
+    ![
+      "GENERATED",
+      "DETERMINISTIC_VALIDATION",
+      "HUMAN_REVIEW",
+      "REVISION_REQUIRED",
+      "FINAL_VALIDATION",
+      "BLOCKED",
+    ].includes(run.state)
+  )
+    throw requestError(
+      "Wait for the active operation to finish before requesting a quality review of an unapproved draft.",
+    );
+  let prepared = project;
+  if (
+    [
+      "HUMAN_REVIEW",
+      "REVISION_REQUIRED",
+      "FINAL_VALIDATION",
+      "BLOCKED",
+    ].includes(run.state)
+  ) {
+    prepared = structuredClone(project);
+    const timestamp = new Date(
+      Math.max(
+        Date.now(),
+        Date.parse(prepared.metadata.updatedAt) + 1,
+        Date.parse(prepared.auditEvents.at(-1)?.timestamp ?? "") + 1 || 0,
+      ),
+    ).toISOString();
+    const transition = transitionWorkflow(prepared.workflowRuns.at(-1)!, {
+      newState: "GENERATED",
+      timestamp,
+      actorType: "System",
+      actorId: "specbuilder-quality-review",
+      reason:
+        "Prepared the existing unapproved document for a fresh quality assessment; document content, human decisions and approval restrictions are unchanged.",
+      relatedArtifactVersion: prepared.prd!.version,
+      correlationId: requestCorrelationId ?? `corr-review-${randomUUID()}`,
+    });
+    prepared.workflowRuns[prepared.workflowRuns.length - 1] = transition.run;
+    prepared.auditEvents.push(transition.auditEvent);
+    prepared.metadata.updatedAt = timestamp;
+  }
+  return prepared.workflowRuns.at(-1)?.state === "GENERATED"
+    ? runActionSafely(prepared, "run-validation", {
+        correlationId: requestCorrelationId,
+      })
+    : prepared;
+}
+
 function manualEdit(
   project: CanonicalProject,
   payload: Record<string, unknown>,
@@ -842,14 +908,8 @@ async function executeProjectActionUnlocked(
         disposition: payload.disposition ?? "Answered",
       };
     }
-    if (
-      mapped === "run-review" &&
-      current.workflowRuns.at(-1)?.state === "GENERATED"
-    ) {
-      current = runActionSafely(current, "run-validation", {
-        correlationId: options.correlationId,
-      });
-    }
+    if (mapped === "run-review")
+      current = prepareForQualityReview(current, options.correlationId);
     const actionInput: DemoActionInput = {
       questionId:
         typeof payload.questionId === "string" ? payload.questionId : undefined,

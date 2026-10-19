@@ -826,6 +826,35 @@ export function interfaceText(language: UiLanguage, text: string): string {
   // version IDs and entered words are retained verbatim.
   const patterns: Array<[RegExp, (...parts: string[]) => string]> = [
     [
+      /^(\d+) findings? (?:is|are) ready to fix$/,
+      (count) =>
+        `${count} ${count === "1" ? "hallazgo listo" : "hallazgos listos"} para corregir`,
+    ],
+    [
+      /^Ready to fix (\d+) findings? in one controlled pass\.$/,
+      (count) =>
+        `Listo para corregir ${count} ${count === "1" ? "hallazgo" : "hallazgos"} en una revisión controlada.`,
+    ],
+    [
+      /^Apply the suggested fixes, then inspect the revised (BRD|PRD) before sign-off\.$/,
+      (artifact) =>
+        `Aplica las correcciones propuestas y revisa el ${artifact} actualizado antes de aprobar.`,
+    ],
+    [
+      /^(\d+) human decisions? (?:remains|remain)$/,
+      (count) =>
+        `${count} ${count === "1" ? "decisión humana pendiente" : "decisiones humanas pendientes"}`,
+    ],
+    [/^(\d+) open findings$/, (count) => `${count} hallazgos abiertos`],
+    [/^(BRD|PRD) workflow$/, (artifact) => `Flujo del ${artifact}`],
+    [
+      /^Open (Set up|Add sources|Ask questions|Answer & decide|Draft & review|Approve BRD)$/,
+      (step) => `Abrir ${spanish[step] ?? step}`,
+    ],
+    [/^Page (\d+)$/, (number) => `Página ${number}`],
+    [/^Extracted section (\d+)$/, (number) => `Sección extraída ${number}`],
+    [/^(\d+) extracted sections$/, (number) => `${number} secciones extraídas`],
+    [
       /^Turn fragmented source evidence into a traceable, review-ready (BRD|PRD) for (.+)\.$/,
       (artifact, product) =>
         `Convierte las fuentes en un ${artifact} trazable y listo para revisión para ${product}.`,

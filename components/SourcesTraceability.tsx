@@ -526,7 +526,7 @@ export function SourcesTraceability({
 
   return (
     <section
-      className="traceability-workspace"
+      className="screen traceability-workspace"
       data-testid="sources-traceability"
       aria-labelledby="traceability-title"
     >
