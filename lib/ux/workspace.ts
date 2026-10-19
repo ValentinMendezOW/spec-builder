@@ -1,5 +1,6 @@
 import type { CanonicalProject, SourceReference } from "@/lib/schemas";
 import { calculateQualityReport } from "@/lib/validation/quality-metrics";
+import { hasObservableAcceptanceCriterion } from "@/lib/validation/acceptance-criteria";
 import {
   validateCanonicalProject,
   validateSourceReference,
@@ -301,14 +302,7 @@ export function projectWorkspace(project: CanonicalProject): WorkspaceState {
     (requirement) => !hasExactEvidence(project, requirement.sourceReferences),
   );
   const hasObservableCriteria = (requirement: (typeof requirements)[number]) =>
-    requirement.acceptanceCriteria.some(
-      (criterion) =>
-        criterion.statement.trim().length >= 40 &&
-        ((criterion.given?.trim() && criterion.when?.trim()) ||
-          /\b(?:must|shall|then|verify|returns?|records?)\b/i.test(
-            criterion.statement,
-          )),
-    );
+    requirement.acceptanceCriteria.some(hasObservableAcceptanceCriterion);
   for (const requirement of unsupported) {
     const canonicalEvidenceValid =
       requirement.sourceReferences.length > 0 &&

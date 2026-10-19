@@ -3880,6 +3880,9 @@ function SourcesScreen({
             </div>
             <div
               className={`source-viewer__document ${selectedSource.name.toLowerCase().endsWith(".py") ? "source-viewer__document--code" : ""}`}
+              tabIndex={0}
+              role="region"
+              aria-label={ui("Extracted source passages")}
             >
               {selectedSource.contentBlocks.length ? (
                 selectedSource.contentBlocks.map((block, index) => (

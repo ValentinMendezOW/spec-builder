@@ -4,6 +4,29 @@
   min-width: 0;
 }
 
+.traceability-workspace .text-button,
+.workspace-quality-actions .text-button {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #b6d3d7;
+  border-radius: 7px;
+  background: #fff;
+  padding: 8px 12px;
+  color: #00676e;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+}
+
+.traceability-workspace .text-button:hover,
+.workspace-quality-actions .text-button:hover {
+  background: #eaf6f5;
+  border-color: #087e80;
+}
+
 .traceability-workspace {
   display: grid;
   gap: 24px;

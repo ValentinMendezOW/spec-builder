@@ -427,6 +427,7 @@ export function GuidedOnboarding({
       maxLength: options.max ?? 200,
       "aria-required": options.required || undefined,
       "aria-invalid": invalid || undefined,
+      "aria-labelledby": `onboarding-${name}-label`,
       "aria-describedby":
         options.hint || options.example ? `onboarding-${name}-hint` : undefined,
       onChange: (
@@ -435,7 +436,7 @@ export function GuidedOnboarding({
     };
     return (
       <label className="guided-onboarding__field" htmlFor={props.id}>
-        <span>
+        <span id={`onboarding-${name}-label`}>
           {label}
           {options.required ? (
             <span className="guided-onboarding__required">
@@ -651,8 +652,11 @@ export function GuidedOnboarding({
                     ),
                   },
                 )}
-                <label className="guided-onboarding__field">
-                  <span>
+                <label
+                  className="guided-onboarding__field"
+                  htmlFor="onboarding-targetAudience"
+                >
+                  <span id="onboarding-targetAudience-label">
                     {t(
                       "Who will benefit? (required)",
                       "¿Quién se beneficiará? (obligatorio)",
@@ -665,6 +669,7 @@ export function GuidedOnboarding({
                     rows={3}
                     maxLength={2000}
                     aria-required="true"
+                    aria-labelledby="onboarding-targetAudience-label"
                     aria-invalid={
                       (validation &&
                         !draft.targetAudience.some((item) => item.trim())) ||
@@ -749,9 +754,16 @@ export function GuidedOnboarding({
                       ),
                     },
                   )}
-                  <label className="guided-onboarding__field">
-                    <span>{t("Business risk", "Riesgo de negocio")}</span>
+                  <label
+                    className="guided-onboarding__field"
+                    htmlFor="onboarding-riskClassification"
+                  >
+                    <span id="onboarding-riskClassification-label">
+                      {t("Business risk", "Riesgo de negocio")}
+                    </span>
                     <select
+                      id="onboarding-riskClassification"
+                      aria-labelledby="onboarding-riskClassification-label"
                       name="riskClassification"
                       value={draft.riskClassification}
                       onChange={(event) =>
@@ -792,12 +804,17 @@ export function GuidedOnboarding({
                     )}
                   </p>
                   <div className="guided-onboarding__grid">
-                    <label className="guided-onboarding__field">
-                      <span>
+                    <label
+                      className="guided-onboarding__field"
+                      htmlFor="onboarding-outputLanguage"
+                    >
+                      <span id="onboarding-outputLanguage-label">
                         {t("BRD output language", "Idioma de salida del BRD")}
                       </span>
                       <select
                         name="outputLanguage"
+                        id="onboarding-outputLanguage"
+                        aria-labelledby="onboarding-outputLanguage-label"
                         value={draft.outputLanguage}
                         onChange={(event) =>
                           update({
@@ -814,12 +831,17 @@ export function GuidedOnboarding({
                         </option>
                       </select>
                     </label>
-                    <label className="guided-onboarding__field">
-                      <span>
+                    <label
+                      className="guided-onboarding__field"
+                      htmlFor="onboarding-technologyProfileId"
+                    >
+                      <span id="onboarding-technologyProfileId-label">
                         {t("Systems context", "Contexto de sistemas")}
                       </span>
                       <select
                         name="technologyProfileId"
+                        id="onboarding-technologyProfileId"
+                        aria-labelledby="onboarding-technologyProfileId-label"
                         value={draft.technologyProfileId}
                         onChange={(event) =>
                           update({
@@ -890,8 +912,11 @@ export function GuidedOnboarding({
                 </p>
                 {draft.stakeholders.map((stakeholder, index) => (
                   <div key={index} className="guided-onboarding__contributor">
-                    <label className="guided-onboarding__field">
-                      <span>
+                    <label
+                      className="guided-onboarding__field"
+                      htmlFor={`onboarding-contributor-${index}-name`}
+                    >
+                      <span id={`onboarding-contributor-${index}-name-label`}>
                         {t(
                           `Contributor ${index + 1} name`,
                           `Nombre del colaborador ${index + 1}`,
@@ -899,6 +924,8 @@ export function GuidedOnboarding({
                       </span>
                       <input
                         value={stakeholder.name}
+                        id={`onboarding-contributor-${index}-name`}
+                        aria-labelledby={`onboarding-contributor-${index}-name-label`}
                         maxLength={200}
                         onChange={(event) =>
                           update({
@@ -912,8 +939,11 @@ export function GuidedOnboarding({
                         }
                       />
                     </label>
-                    <label className="guided-onboarding__field">
-                      <span>
+                    <label
+                      className="guided-onboarding__field"
+                      htmlFor={`onboarding-contributor-${index}-role`}
+                    >
+                      <span id={`onboarding-contributor-${index}-role-label`}>
                         {t(
                           `Contributor ${index + 1} role`,
                           `Rol del colaborador ${index + 1}`,
@@ -921,6 +951,8 @@ export function GuidedOnboarding({
                       </span>
                       <select
                         value={stakeholder.role}
+                        id={`onboarding-contributor-${index}-role`}
+                        aria-labelledby={`onboarding-contributor-${index}-role-label`}
                         onChange={(event) =>
                           update({
                             stakeholders: draft.stakeholders.map(
@@ -1046,8 +1078,11 @@ export function GuidedOnboarding({
                       ),
                     },
                   )}
-                  <label className="guided-onboarding__field">
-                    <span>
+                  <label
+                    className="guided-onboarding__field"
+                    htmlFor="onboarding-qualityThreshold"
+                  >
+                    <span id="onboarding-qualityThreshold-label">
                       {t(
                         "Minimum quality score for sign-off",
                         "Puntuación mínima de calidad para la aprobación",
@@ -1056,6 +1091,9 @@ export function GuidedOnboarding({
                     <input
                       type="number"
                       name="qualityThreshold"
+                      id="onboarding-qualityThreshold"
+                      aria-labelledby="onboarding-qualityThreshold-label"
+                      aria-describedby="onboarding-qualityThreshold-hint"
                       min={1}
                       max={100}
                       value={draft.qualityThreshold}
@@ -1069,7 +1107,7 @@ export function GuidedOnboarding({
                           update({ qualityThreshold: value });
                       }}
                     />
-                    <small>
+                    <small id="onboarding-qualityThreshold-hint">
                       {t(
                         "The BRD must meet this score before sign-off. Blocking findings and explicit human approval still apply.",
                         "El BRD debe alcanzar esta puntuación antes de la aprobación. Siguen vigentes los hallazgos bloqueantes y la aprobación humana explícita.",

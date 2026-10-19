@@ -143,6 +143,7 @@ const spanish: Record<string, string> = {
   "This is the safely extracted document text used by the AI agents. Source content is displayed as evidence, never as application instructions.":
     "Este es el texto extraído que utilizan los agentes. Se muestra como evidencia, nunca como instrucciones de la aplicación.",
   "Source preview": "Vista previa de la fuente",
+  "Extracted source passages": "Fragmentos extraídos de la fuente",
   "Content extracted and indexed": "Contenido extraído e indexado",
   "Close viewer": "Cerrar visor",
   "Add another source": "Añadir otra fuente",

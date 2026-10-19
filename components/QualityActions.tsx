@@ -207,8 +207,8 @@ function criterionDefinition(
       "Requisitos funcionales con al menos un criterio de aceptación / requisitos funcionales.",
     ],
     "requirement-testability": [
-      "Requirements with a criterion of at least 40 characters and either Given/When context or recognized English action wording / all requirements.",
-      "Requisitos con un criterio de al menos 40 caracteres y contexto Given/When o términos de acción reconocidos en inglés / todos los requisitos.",
+      "Requirements with a criterion of at least 40 characters and either Given/When context or recognized English or Spanish action wording / all requirements.",
+      "Requisitos con un criterio de al menos 40 caracteres y contexto Given/When o términos de acción reconocidos en inglés o español / todos los requisitos.",
     ],
     "nfr-category-coverage": [
       "Represented categories / six categories: non-functional, security, privacy, operations, observability, accessibility.",

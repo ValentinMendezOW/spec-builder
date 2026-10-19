@@ -30,6 +30,11 @@ test("source evidence modal contains keyboard focus and restores its opener with
     name: "Close viewer",
     exact: true,
   });
+  const passages = dialog.getByRole("region", {
+    name: "Extracted source passages",
+    exact: true,
+  });
+  await expect(passages).toHaveAttribute("tabindex", "0");
   await expect
     .poll(() =>
       dialog.evaluate((element) => element.contains(document.activeElement)),
@@ -37,9 +42,11 @@ test("source evidence modal contains keyboard focus and restores its opener with
     .toBe(true);
   await expect(dialog.locator("#source-viewer-title")).toBeFocused();
 
-  // Both actual close controls participate in the cycle, in both directions.
+  // Both close controls and the keyboard-scrollable passages participate in the cycle.
   await page.keyboard.press("Tab");
   await expect(headerClose).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(passages).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(footerClose).toBeFocused();
   await page.keyboard.press("Tab");
