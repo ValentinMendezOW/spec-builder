@@ -128,7 +128,7 @@ export function StartVersionDialog({
         </label>
         {error ? (
           <p className="start-version-error" role="alert">
-            {error}
+            {ui(error)}
           </p>
         ) : null}
         <div className="modal-actions">

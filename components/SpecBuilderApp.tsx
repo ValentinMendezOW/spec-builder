@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/components/icons";
 import { ClarificationComposer } from "@/components/ClarificationComposer";
+import { ClarificationBatchReview } from "@/components/ClarificationBatchReview";
 import { IntakeBlockerReview } from "@/components/IntakeBlockerReview";
 import { RequirementDraftEditor } from "@/components/RequirementDraftEditor";
 import { StartVersionDialog } from "@/components/StartVersionDialog";
@@ -34,6 +35,9 @@ import {
 } from "@/lib/product-scope";
 import {
   DraftFeedbackSchema,
+  ClarificationBatchSuggestionResultSchema,
+  type ClarificationBatchSuggestionResult,
+  type ClarificationBatchApply,
   CanonicalProjectSchema,
   IntakeArchiveSchema,
   IntakeBlockerSchema,
@@ -1611,6 +1615,8 @@ type Operation =
   | "PROJECT_CREATE"
   | "STAKEHOLDER_SAVE"
   | "FEEDBACK_SAVE"
+  | "CLARIFICATION_SUGGEST_BATCH"
+  | "CLARIFICATION_BATCH"
   | null;
 
 export function SpecBuilderApp() {
@@ -1743,6 +1749,80 @@ function SpecBuilderWorkspace() {
         requestError instanceof Error
           ? requestError.message
           : `${actionLabel(action)} failed.`,
+      );
+      return false;
+    } finally {
+      setOperation(null);
+    }
+  }
+
+  async function suggestClarificationBatch(
+    questionIds: string[],
+  ): Promise<ClarificationBatchSuggestionResult> {
+    setOperation("CLARIFICATION_SUGGEST_BATCH");
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch(
+        `/api/projects/${encodeURIComponent(project.id)}/clarifications/suggest-batch`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            questionIds,
+            outputLanguage: language === "es" ? "Spanish" : "English",
+          }),
+        },
+      );
+      const body = (await response.json()) as ApiEnvelope;
+      setCorrelationId(body.correlationId ?? null);
+      if (!response.ok)
+        throw new Error(
+          apiMessage(body, "The AI agent could not draft an answer."),
+        );
+      return ClarificationBatchSuggestionResultSchema.parse(body.data);
+    } finally {
+      setOperation(null);
+    }
+  }
+
+  async function saveClarificationBatch(input: ClarificationBatchApply) {
+    setOperation("CLARIFICATION_BATCH");
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch(
+        `/api/projects/${encodeURIComponent(project.id)}/clarifications/batch`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            ...input,
+            actorId: persona.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
+            actorDisplayName: persona,
+          }),
+        },
+      );
+      const body = (await response.json()) as ApiEnvelope;
+      setCorrelationId(body.correlationId ?? null);
+      if (!response.ok)
+        throw new Error(apiMessage(body, "Your input could not be saved."));
+      setProject(normalizeProject(body));
+      setNotice(
+        "Reviewed discovery decisions recorded. Remaining blockers still require their own resolution.",
+      );
+      return true;
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Your input could not be saved.",
       );
       return false;
     } finally {
@@ -1993,6 +2073,8 @@ function SpecBuilderWorkspace() {
     persona,
     reviewTarget,
     onSaveRecord: saveRecord,
+    onSuggestClarificationBatch: suggestClarificationBatch,
+    onSaveClarificationBatch: saveClarificationBatch,
     onStartNewVersion: () => {
       setError(null);
       setNotice(null);
@@ -2064,6 +2146,17 @@ function SpecBuilderWorkspace() {
             <WorkspaceSkeleton />
           ) : (
             <>
+              {activeView !== "project-setup" &&
+              (language === "es") !== (project.outputLanguage === "Spanish") ? (
+                <p
+                  className="saved-content-language"
+                  data-testid="saved-content-language"
+                >
+                  {language === "es"
+                    ? `Idioma de salida del BRD: ${project.outputLanguage === "Spanish" ? "ES" : "EN"}. Las preguntas, las decisiones y las citas guardadas conservan su texto original. Las nuevas propuestas de respuesta usan ES; cambia el idioma del documento al iniciar otra versión.`
+                    : `BRD output language: ${project.outputLanguage === "Spanish" ? "ES" : "EN"}. Saved questions, decisions and source excerpts keep their original wording. New answer drafts use EN; change the document language when starting a new version.`}
+                </p>
+              ) : null}
               {project.workspace && activeView !== "project-setup" && (
                 <WorkflowProgress
                   workspace={project.workspace}
@@ -2212,6 +2305,12 @@ interface ScreenProps {
     input: Record<string, unknown>,
   ) => Promise<boolean>;
   onStartNewVersion: () => void;
+  onSuggestClarificationBatch: (
+    questionIds: string[],
+  ) => Promise<ClarificationBatchSuggestionResult>;
+  onSaveClarificationBatch: (
+    input: ClarificationBatchApply,
+  ) => Promise<boolean>;
   onApprove: () => void;
   onCreateProject: (input: Record<string, unknown>) => Promise<boolean>;
   persona: string;
@@ -2336,7 +2435,6 @@ function Topbar({
         </div>
       </div>
       <div className="topbar-actions">
-        <InterfaceLanguageSwitch />
         {project.hasPrd ? (
           <Button
             className="view-prd-button"
@@ -2412,6 +2510,7 @@ function Topbar({
             ))}
           </div>
         </details>
+        <InterfaceLanguageSwitch />
       </div>
     </header>
   );
@@ -3375,7 +3474,7 @@ function DashboardScreen({
                     {question ? (
                       <p>
                         {ui("Decision owner: ")}
-                        {question.owner}
+                        {ui(question.owner)}
                       </p>
                     ) : null}
                     <Button
@@ -3595,7 +3694,7 @@ function SourcesScreen({
           <h2>{ui("Scope for this version")}</h2>
           <p>{project.scopeNotes}</p>
           <small>
-            {project.outputLanguage}{" "}
+            {ui(project.outputLanguage)}{" "}
             {ui(
               " output · Review these boundaries against the source evidence and stakeholder decisions. ",
             )}
@@ -3640,8 +3739,8 @@ function SourcesScreen({
             >
               <span className="file-tile file-tile--blue">{ui("DOC")}</span>
               <span>
-                <strong>{file.label}</strong>
-                <small>{file.description}</small>
+                <strong>{ui(file.label)}</strong>
+                <small>{ui(file.description)}</small>
               </span>
               <Icon name="download" size={17} />
             </a>
@@ -3706,7 +3805,7 @@ function SourcesScreen({
                 <span className="source-row__body">
                   <strong>{source.name}</strong>
                   <small>
-                    {source.id} · {source.kind} · {source.chunks}{" "}
+                    {source.id} · {ui(source.kind)} · {source.chunks}{" "}
                     {ui(" chunks ")}
                   </small>
                   <span className="chip-row">
@@ -3760,11 +3859,11 @@ function SourcesScreen({
               <div className="source-meta">
                 <div>
                   <small>{ui("Type")}</small>
-                  <strong>{selectedSource.kind}</strong>
+                  <strong>{ui(selectedSource.kind)}</strong>
                 </div>
                 <div>
                   <small>{ui("Authority")}</small>
-                  <strong>{selectedSource.authority}</strong>
+                  <strong>{ui(selectedSource.authority)}</strong>
                 </div>
                 <div>
                   <small>{ui("Use in generation")}</small>
@@ -3854,7 +3953,10 @@ function SourcesScreen({
                   {selectedSource.name}
                 </h2>
                 <div className="chip-row">
-                  <StatusChip label={selectedSource.authority} tone="info" />
+                  <StatusChip
+                    label={ui(selectedSource.authority)}
+                    tone="info"
+                  />
                   <StatusChip label={selectedSource.status} />
                   <StatusChip
                     label={ui(`${selectedSource.chunks} extracted sections`)}
@@ -4037,10 +4139,13 @@ function ReadinessScreen({
   onAction,
   onNavigate,
   onSaveRecord,
+  onSuggestClarificationBatch,
+  onSaveClarificationBatch,
   reviewTarget,
   onStartNewVersion,
 }: ScreenProps) {
   const ui = useInterfaceText();
+  const { language } = useInterfaceLanguage();
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(
     reviewTarget.questionId ?? null,
   );
@@ -4063,6 +4168,10 @@ function ReadinessScreen({
   const deferredQuestions = project.questions.filter(
     (question) => question.status === "Deferred",
   );
+  const deferredReviewNeeded =
+    !questions.length &&
+    deferredQuestions.length > 0 &&
+    project.state === "CLARIFICATION_REQUIRED";
   const selectedQuestion = project.questions.find(
     (question) => question.id === selectedQuestionId,
   );
@@ -4151,7 +4260,10 @@ function ReadinessScreen({
           "Content-Type": "application/json",
           Accept: "application/json",
         },
-        body: JSON.stringify({ questionId: question.id }),
+        body: JSON.stringify({
+          questionId: question.id,
+          outputLanguage: language === "es" ? "Spanish" : "English",
+        }),
       },
     );
     const body = (await response.json()) as ApiEnvelope;
@@ -4200,7 +4312,9 @@ function ReadinessScreen({
       ? "Analyze the source package"
       : project.state === "READY_TO_GENERATE"
         ? `Generate the ${artifactLabel} with the drafting agent`
-        : questions.length || project.state === "BLOCKED"
+        : questions.length ||
+            deferredQuestions.length ||
+            project.state === "BLOCKED"
           ? "Review the next decision"
           : "Add source evidence";
   const recommendedLabel = project.hasPrd
@@ -4209,7 +4323,9 @@ function ReadinessScreen({
       ? "Analyze sources"
       : project.state === "READY_TO_GENERATE"
         ? `Generate ${artifactLabel} with agent`
-        : questions.length || project.state === "BLOCKED"
+        : questions.length ||
+            deferredQuestions.length ||
+            project.state === "BLOCKED"
           ? "Review decision"
           : "Add sources";
 
@@ -4223,7 +4339,13 @@ function ReadinessScreen({
       if (await onAction("GENERATE_PRD")) onNavigate("prd-workspace");
       return;
     }
-    if (questions.length || project.state === "BLOCKED") {
+    if (
+      questions.length ||
+      deferredQuestions.length ||
+      project.state === "BLOCKED"
+    ) {
+      if (!questions.length && deferredQuestions[0])
+        reviewQuestion(deferredQuestions[0].id);
       document
         .getElementById("clarifications")
         ?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -4267,6 +4389,26 @@ function ReadinessScreen({
           </>
         }
       />
+
+      {!project.hasPrd ? (
+        <ClarificationBatchReview
+          questions={project.questions}
+          disabled={Boolean(busy) || !readinessAnalyzed}
+          onSuggest={onSuggestClarificationBatch}
+          onSave={onSaveClarificationBatch}
+          onSpecificResolution={(questionId) => {
+            const blocker = project.intakeBlockers.find(
+              (entry) => entry.questionId === questionId,
+            );
+            if (blocker)
+              onNavigate("readiness", {
+                questionId,
+                blockerId: blocker.blockerId,
+              });
+            else reviewQuestion(questionId);
+          }}
+        />
+      ) : null}
 
       <Card
         id="clarifications"
@@ -4336,7 +4478,7 @@ function ReadinessScreen({
                     <div>
                       <small>
                         {artifactLabel} {ui(" intake agent · For")}{" "}
-                        {answeredQuestion.owner}
+                        {ui(answeredQuestion.owner)}
                       </small>
                       <p>{answeredQuestion.title}</p>
                     </div>
@@ -4394,7 +4536,7 @@ function ReadinessScreen({
                     <StatusChip label={ui("Approval needed")} tone="warning" />
                   ) : null}
                 </div>
-                <small>{currentQuestion.purpose ?? "Source gap"}</small>
+                <small>{ui(currentQuestion.purpose ?? "Source gap")}</small>
                 <h3>{currentQuestion.title}</h3>
                 <p>{currentQuestion.detail}</p>
                 {currentQuestion.sourceReferences?.length ? (
@@ -4470,6 +4612,24 @@ function ReadinessScreen({
                 >
                   {ui(" Generate ")}
                   {artifactLabel}
+                </Button>
+              </div>
+            </div>
+          ) : deferredReviewNeeded ? (
+            <div className="chat-message chat-message--agent">
+              <span className="chat-message__avatar">
+                <Icon name="warning" size={14} />
+              </span>
+              <div>
+                <p>
+                  {ui(
+                    "Deferred source conflicts still need an accountable decision before drafting. Revisit a question, review AI drafts, or record a specific blocker resolution.",
+                  )}
+                </p>
+                <Button
+                  onClick={() => reviewQuestion(deferredQuestions[0]!.id)}
+                >
+                  {ui("Review deferred question")}
                 </Button>
               </div>
             </div>
@@ -4550,6 +4710,22 @@ function ReadinessScreen({
             }
           />
         ) : null}
+        {currentQuestion && !project.hasPrd && questions.length > 1 ? (
+          <button
+            type="button"
+            className="button button--quiet"
+            disabled={Boolean(busy)}
+            onClick={() => {
+              const index = questions.findIndex(
+                (entry) => entry.id === currentQuestion.id,
+              );
+              const next = questions[(index + 1) % questions.length];
+              if (next) reviewQuestion(next.id);
+            }}
+          >
+            {ui("Review another pending question")}
+          </button>
+        ) : null}
         {currentQuestion && project.hasPrd ? (
           <p className="intake-blocker__owner">
             {ui(
@@ -4571,6 +4747,16 @@ function ReadinessScreen({
         locked={project.approval === "Approved"}
         hasDraft={project.hasPrd}
         onQuestion={reviewQuestion}
+        onSuggest={(questionId) => {
+          const question = project.questions.find(
+            (entry) => entry.id === questionId,
+          );
+          if (!question)
+            return Promise.reject(
+              new Error("The clarification question was not found."),
+            );
+          return requestAiSuggestion(question);
+        }}
         onSave={(input) =>
           onAction("RESOLVE_INTAKE_BLOCKER", {
             ...input,
@@ -4630,8 +4816,8 @@ function ReadinessScreen({
                   {question.title}
                 </button>
                 <span>
-                  {question.owner} · {question.purpose ?? "Source gap"} ·{" "}
-                  {ui(question.status)}
+                  {ui(question.owner)} · {ui(question.purpose ?? "Source gap")}{" "}
+                  · {ui(question.status)}
                 </span>
               </li>
             ))}
@@ -4652,10 +4838,14 @@ function ReadinessScreen({
                       )
                     : project.state === "BLOCKED"
                       ? ui("Drafting decision needed")
-                      : ui("Ready for the next agent")
+                      : deferredReviewNeeded
+                        ? ui("Deferred decisions need review")
+                        : ui("Ready for the next agent")
               }
               tone={
-                questions.length || project.state === "BLOCKED"
+                questions.length ||
+                deferredReviewNeeded ||
+                project.state === "BLOCKED"
                   ? "warning"
                   : "success"
               }
@@ -4673,7 +4863,10 @@ function ReadinessScreen({
                   )
                 : questions.length
                   ? ui("The readiness agent needs human decisions")
-                  : ui("No open clarification is blocking the draft")}
+                  : deferredQuestions.length &&
+                      project.state === "CLARIFICATION_REQUIRED"
+                    ? ui("Review the deferred decisions before drafting")
+                    : ui("No open clarification is blocking the draft")}
           </h2>
           <p>
             {ui(
@@ -4742,20 +4935,31 @@ function ReadinessScreen({
               <Icon name="user" />
             </span>
             <StatusChip
-              label={questions.length ? ui("Action needed") : ui("Complete")}
-              tone={questions.length ? "warning" : "success"}
+              label={
+                questions.length || deferredReviewNeeded
+                  ? ui("Action needed")
+                  : ui("Complete")
+              }
+              tone={
+                questions.length || deferredReviewNeeded ? "warning" : "success"
+              }
             />
           </div>
           <h3>{ui("Human decisions")}</h3>
-          <strong>{questions.length}</strong>
+          <strong>
+            {questions.length ||
+              (deferredReviewNeeded ? deferredQuestions.length : 0)}
+          </strong>
           <p>
             {questions.length
               ? ui(
                   `${questions.length} targeted question${questions.length === 1 ? " remains" : "s remain"}.`,
                 )
-              : ui(
-                  `${answeredQuestions} decision${answeredQuestions === 1 ? " is" : "s are"} recorded for the authoring agent.`,
-                )}
+              : deferredReviewNeeded
+                ? ui("Deferred decisions need review")
+                : ui(
+                    `${answeredQuestions} decision${answeredQuestions === 1 ? " is" : "s are"} recorded for the authoring agent.`,
+                  )}
           </p>
         </Card>
         <Card>
@@ -5851,7 +6055,8 @@ function PrdWorkspaceScreen({
                           <div>
                             <strong>{evidenceSource.name}</strong>
                             <small>
-                              {evidenceSource.id} · {evidenceSource.authority}
+                              {evidenceSource.id} ·{" "}
+                              {ui(evidenceSource.authority)}
                             </small>
                           </div>
                         </div>
@@ -5961,9 +6166,9 @@ function PrdWorkspaceScreen({
                           <Icon name="sparkle" size={14} />
                         </span>
                         <div>
-                          <strong>{run.operation}</strong>
+                          <strong>{ui(run.operation)}</strong>
                           <small>
-                            {run.model} · {run.duration} · {run.status}
+                            {run.model} · {run.duration} · {ui(run.status)}
                           </small>
                         </div>
                       </article>
@@ -6976,7 +7181,7 @@ function JiraBacklogScreen({
                               <span>
                                 <strong>{story.summary}</strong>
                                 <small>
-                                  {story.id} · {story.priority}
+                                  {story.id} · {ui(story.priority)}
                                 </small>
                               </span>
                               <span className="chip-row">
@@ -7088,7 +7293,7 @@ function JiraBacklogScreen({
                           <strong>{item.summary}</strong>
                         </td>
                         <td>{item.parent ?? "None"}</td>
-                        <td>{item.priority}</td>
+                        <td>{ui(item.priority)}</td>
                         <td>
                           <StatusChip
                             label={item.reviewStatus ?? "Draft"}
@@ -7260,7 +7465,7 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
       (downstreamDeliveryEnabled || item.group !== "JIRA") &&
       (downstreamDeliveryEnabled ||
         !["canonical-json", "quality-json"].includes(item.kind)) &&
-      `${item.title} ${item.description} ${item.group}`
+      `${ui(item.title)} ${item.description} ${ui(item.group)}`
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
@@ -7324,7 +7529,7 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
           <Icon name="lock" size={17} />
           <div>
             <strong>{ui("Review and approve this version to download")}</strong>
-            <p>{project.currentExportApproval.reason}</p>
+            <p>{ui(project.currentExportApproval.reason)}</p>
             <Button
               variant="quiet"
               onClick={() =>
@@ -7390,7 +7595,7 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
                 type="button"
                 disabled
                 aria-label={ui(`Download ${item.title}`)}
-                title={project.currentExportApproval.reason}
+                title={ui(project.currentExportApproval.reason)}
               >
                 <Icon name="lock" size={18} />
               </button>
@@ -7489,7 +7694,7 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
           className="export-download-reason"
           data-testid="metrics-approval-lock"
         >
-          {project.currentExportApproval.reason}{" "}
+          {ui(project.currentExportApproval.reason)}{" "}
           {ui(" You can inspect saved drafts and metrics here. ")}
         </p>
       ) : null}
@@ -7602,7 +7807,7 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
                       </button>
                     </td>
                     <td>
-                      <strong>{item.operation}</strong>
+                      <strong>{ui(item.operation)}</strong>
                     </td>
                     <td>{item.model}</td>
                     <td>{item.duration}</td>
@@ -7625,12 +7830,12 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
                   <p className="eyebrow">{ui("RUN DETAIL")}</p>
                   <h2>{run.id}</h2>
                 </div>
-                <StatusChip label={run.status} />
+                <StatusChip label={ui(run.status)} />
               </div>
               <dl className="detail-list">
                 <div>
                   <dt>{ui("Operation")}</dt>
-                  <dd>{run.operation}</dd>
+                  <dd>{ui(run.operation)}</dd>
                 </div>
                 <div>
                   <dt>{ui("Started")}</dt>
@@ -7642,7 +7847,7 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
                 </div>
                 <div>
                   <dt>{ui("Workflow step")}</dt>
-                  <dd>{run.step ?? run.operation}</dd>
+                  <dd>{ui(run.step ?? run.operation)}</dd>
                 </div>
                 <div>
                   <dt>{ui("Latency")}</dt>

@@ -95,8 +95,8 @@ export function InterfaceLanguageSwitch() {
         }
         data-testid="interface-language"
       >
-        <option value="en">English</option>
-        <option value="es">Español</option>
+        <option value="en">EN</option>
+        <option value="es">ES</option>
       </select>
     </label>
   );

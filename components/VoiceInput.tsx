@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useInterfaceText } from "@/components/InterfaceLanguage";
 import { voiceInputEnabled } from "@/lib/product-scope";
 
 interface SpeechResult {
@@ -40,6 +41,7 @@ export function VoiceInput(props: VoiceInputProps) {
 }
 
 function BrowserVoiceInput({ disabled = false, onConfirm }: VoiceInputProps) {
+  const ui = useInterfaceText();
   const recognition = useRef<SpeechRecognitionInstance | null>(null);
   const available = useSyncExternalStore(
     subscribeToBrowser,
@@ -108,28 +110,30 @@ function BrowserVoiceInput({ disabled = false, onConfirm }: VoiceInputProps) {
 
   return (
     <details className="voice-input">
-      <summary>Use voice input</summary>
+      <summary>{ui("Use voice input")}</summary>
       {available === false ? (
         <p role="status">
-          Voice input is unavailable in this browser. Type your response in the
-          text field.
+          {ui(
+            "Voice input is unavailable in this browser. Type your response in the text field.",
+          )}
         </p>
       ) : (
         <>
           <p>
-            Your browser requests microphone access and uses its speech service
-            to transcribe. Review the transcript before using it.
+            {ui(
+              "Your browser requests microphone access and uses its speech service to transcribe. Review the transcript before using it.",
+            )}
           </p>
           <div className="voice-input__controls">
             <label>
-              Speech language
+              {ui("Speech language")}
               <select
                 value={language}
                 disabled={listening || disabled}
                 onChange={(event) => setLanguage(event.target.value)}
               >
-                <option value="en-US">English</option>
-                <option value="es-MX">Español</option>
+                <option value="en-US">{ui("English")}</option>
+                <option value="es-MX">{ui("Español")}</option>
               </select>
             </label>
             <button
@@ -138,15 +142,15 @@ function BrowserVoiceInput({ disabled = false, onConfirm }: VoiceInputProps) {
               disabled={disabled || available === null}
               onClick={listening ? () => recognition.current?.stop() : start}
             >
-              {listening ? "Stop recording" : "Start recording"}
+              {ui(listening ? "Stop recording" : "Start recording")}
             </button>
           </div>
-          {listening ? <p role="status">Listening…</p> : null}
-          {error ? <p role="alert">{error}</p> : null}
+          {listening ? <p role="status">{ui("Listening…")}</p> : null}
+          {error ? <p role="alert">{ui(error)}</p> : null}
           {transcript ? (
             <div className="voice-input__review">
               <label>
-                Review voice transcript
+                {ui("Review voice transcript")}
                 <textarea
                   rows={3}
                   maxLength={4000}
@@ -163,7 +167,7 @@ function BrowserVoiceInput({ disabled = false, onConfirm }: VoiceInputProps) {
                   setTranscript("");
                 }}
               >
-                Use reviewed transcript
+                {ui("Use reviewed transcript")}
               </button>
               <button
                 className="button button--quiet"
@@ -171,7 +175,7 @@ function BrowserVoiceInput({ disabled = false, onConfirm }: VoiceInputProps) {
                 disabled={listening}
                 onClick={() => setTranscript("")}
               >
-                Discard transcript
+                {ui("Discard transcript")}
               </button>
             </div>
           ) : null}

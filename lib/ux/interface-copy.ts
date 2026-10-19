@@ -2,6 +2,224 @@ import type { UiLanguage } from "@/lib/ux/language";
 
 /** Only explicitly authored interface strings are translated; evidence is never translated. */
 const spanish: Record<string, string> = {
+  "Deferred source conflicts still need an accountable decision before drafting. Revisit a question, review AI drafts, or record a specific blocker resolution.":
+    "Las contradicciones aplazadas necesitan una decisión responsable antes de redactar. Revisa una pregunta o las propuestas del agente, o registra la resolución específica del bloqueo.",
+  "Review deferred question": "Revisar pregunta aplazada",
+  "Deferred decisions need review":
+    "Decisiones aplazadas pendientes de revisión",
+
+  Administrator: "Administrador",
+  "Epics and stories": "Épicas e historias",
+  "Retrieves approved source passages and identifies facts, gaps, conflicts, and assumptions.":
+    "Recupera pasajes de las fuentes e identifica hechos, vacíos, contradicciones y supuestos.",
+  "Routes focused questions to the accountable business, architecture, or control role and saves the answers used in the BRD.":
+    "Dirige las preguntas al responsable de negocio, arquitectura o controles y guarda las respuestas utilizadas en el BRD.",
+  "Applies the selected BRD template and generates the sectioned document.":
+    "Aplica la plantilla del BRD y genera el documento organizado en secciones.",
+  "Checks the Domain Quality Guide, required sections, code-versus-document consistency, privacy, security, controls, and testability.":
+    "Revisa la Guía de Calidad, las secciones obligatorias, la coherencia entre código y documentos, la privacidad, la seguridad, los controles y la verificabilidad.",
+  "Verifies requirement-to-source links and fixes findings that do not need a human decision.":
+    "Comprueba los vínculos entre requisitos y fuentes y corrige los hallazgos que no requieren una decisión humana.",
+  "Routes each step, records run state, and keeps final BA sign-off mandatory.":
+    "Coordina los pasos, registra el estado y mantiene la aprobación final del analista como obligatoria.",
+  "Epic & story decomposition agent": "Agente de épicas e historias",
+  "Creates linked epics and user stories from the approved BRD without publishing them.":
+    "Crea épicas e historias vinculadas al BRD aprobado sin publicarlas.",
+  "BRD in Markdown": "BRD en Markdown",
+  "Portable, readable source document": "Documento legible y portable",
+  "BRD in DOCX": "BRD en DOCX",
+  "Review-ready document with source appendix":
+    "Documento para revisión con anexo de fuentes",
+  "Print-friendly BRD": "BRD para impresión",
+  "Accessible HTML for browser or PDF print":
+    "HTML accesible para navegador o impresión en PDF",
+  "Structured BRD JSON": "JSON estructurado del BRD",
+  "Structured BRD data file": "Archivo de datos estructurados del BRD",
+  DATA: "DATOS",
+  "Requirement-to-source mapping": "Relación de requisitos con sus fuentes",
+  "Technical requirements annex": "Anexo de requisitos técnicos",
+  "BRD-derived systems, integrations, controls, acceptance criteria, and exact source links":
+    "Sistemas, integraciones, controles, criterios de aceptación y citas exactas derivados del BRD",
+  TECHNICAL: "TÉCNICO",
+  "Jira import CSV": "CSV de importación para Jira",
+  "Jira import ordered by epic and story":
+    "Importación de Jira ordenada por épica e historia",
+  "Jira API payload": "Datos para la API de Jira",
+  "ADF-formatted issue payload preview":
+    "Vista previa de los datos de elementos en formato ADF",
+  "Quality report data": "Datos del informe de calidad",
+  "Metrics, calculations, and findings": "Métricas, cálculos y hallazgos",
+  ASSURANCE: "GARANTÍA",
+  "Readable quality report": "Informe de calidad legible",
+  "Human-readable review package": "Paquete de revisión legible",
+  "Audit history": "Historial de auditoría",
+  "Workflow events and correlation IDs":
+    "Eventos del flujo e identificadores de referencia",
+  "Run metrics": "Métricas de ejecución",
+  "Token, cost, latency, and outcome data":
+    "Datos de tokens, coste, latencia y resultados",
+  "The project does not match the canonical contract.":
+    "El proyecto no cumple el contrato canónico.",
+  "Unresolved Critical intake decisions block final exports; permission to draft is not final approval.":
+    "Las decisiones críticas pendientes bloquean las exportaciones finales; la autorización para redactar no es una aprobación final.",
+  "The current draft still requires human reconciliation of its recorded intake decisions.":
+    "Es necesario conciliar el borrador con las decisiones de descubrimiento registradas.",
+  "Approve the current document version before downloading exports.":
+    "Aprueba la versión actual del documento antes de descargar las exportaciones.",
+  "A matching human approval is required for the current document.":
+    "El documento actual necesita una aprobación humana que corresponda a esta versión.",
+  "The document approval is missing from the project's recorded decisions.":
+    "La aprobación del documento no consta en las decisiones registradas.",
+  "The current document differs from its approved version snapshot. Review and approve the changed version first.":
+    "El documento actual difiere de la versión aprobada. Revisa y aprueba primero la versión modificada.",
+  "The current document must have a passing quality review with no open Critical findings.":
+    "El documento debe superar la revisión de calidad y no tener hallazgos críticos abiertos.",
+  "The current document matches its recorded human approval and quality review.":
+    "El documento actual corresponde a su aprobación humana y revisión de calidad registradas.",
+  "Open Critical findings must be resolved or explicitly overridden by a human.":
+    "Una persona debe resolver o autorizar explícitamente los hallazgos críticos abiertos.",
+  "Apply the available AI remediation before approving this BRD version.":
+    "Aplica las correcciones disponibles del agente antes de aprobar esta versión del BRD.",
+  "Every accepted BRD requirement must link to an identified source passage.":
+    "Cada requisito aceptado del BRD debe vincularse con un pasaje identificado de una fuente.",
+  "A named BA or SME reviewer is required for BRD sign-off.":
+    "La aprobación del BRD requiere un analista o experto designado.",
+  "Run the Domain Quality Guide before signing off the BRD.":
+    "Ejecuta la Guía de Calidad antes de aprobar el BRD.",
+  "Problem challenge": "Revisión del problema",
+  "Review another pending question": "Revisar otra pregunta pendiente",
+  "Review the AI draft and record your own decision evidence. A suggestion never resolves a blocker or confirms a decision.":
+    "Revisa el borrador de IA y registra la evidencia de tu propia decisión. Una propuesta nunca resuelve un bloqueo ni confirma una decisión.",
+  "Reviewed discovery decisions recorded. Remaining blockers still require their own resolution.":
+    "Decisiones revisadas registradas. Los bloqueos restantes necesitan su propia resolución.",
+  "Product brief": "Resumen del producto",
+  "Systems & controls": "Sistemas y controles",
+  "Pilot operations plan": "Plan operativo del piloto",
+  "Reference BRD": "BRD de referencia",
+  "Domain glossary": "Glosario del dominio",
+  "Control references": "Referencias de control",
+  "Current-state Python service": "Servicio Python actual",
+  "Scope, personas, journeys, outcomes, data, and decisions":
+    "Alcance, perfiles, recorridos, resultados, datos y decisiones",
+  "Systems touched, service targets, controls, and recovery":
+    "Sistemas afectados, objetivos de servicio, controles y recuperación",
+  "Scenarios, operating model, go-live, and rollback":
+    "Escenarios, modelo operativo, lanzamiento y reversión",
+  "Approved structure, requirement pattern, and acceptance style":
+    "Estructura aprobada, patrón de requisitos y criterios de aceptación",
+  "Pilot score threshold and mandatory review checks":
+    "Umbral de calidad del piloto y controles obligatorios",
+  "Bank-specific terms, identifiers, and approved definitions":
+    "Términos bancarios, identificadores y definiciones aprobadas",
+  "Non-negotiable access, audit, data, and approval controls":
+    "Controles obligatorios de acceso, auditoría, datos y aprobación",
+  "Dossier interface, validation, telemetry, and a document-policy mismatch":
+    "Interfaz del expediente, validación, telemetría y una discrepancia de política documental",
+  "Source review and questions": "Revisión de fuentes y preguntas",
+  "BRD drafting": "Redacción del BRD",
+  "Requirements check": "Revisión de requisitos",
+  "Suggested fixes": "Correcciones propuestas",
+  readiness: "descubrimiento",
+  authoring: "redacción",
+  review: "revisión",
+  revision: "corrección",
+  "Not recorded": "Sin registrar",
+  "Source document": "Documento de origen",
+  "The intake changed. Request fresh suggestions and review them before recording decisions.":
+    "El descubrimiento ha cambiado. Solicita propuestas actualizadas y revísalas antes de registrar las decisiones.",
+  "Record critical blocker decisions using their specific resolution and evidence controls.":
+    "Registra las decisiones sobre bloqueos críticos con sus controles de resolución y evidencia.",
+  "A selected question is no longer open or deferred. Refresh the intake.":
+    "Una pregunta seleccionada ya no está abierta ni aplazada. Actualiza el descubrimiento.",
+  "Review intake answers before drafting, after the active analysis has finished.":
+    "Revisa las respuestas antes de redactar y después de finalizar el análisis activo.",
+  "The clarification question was not found.":
+    "No se encontró la pregunta de aclaración.",
+  "That question already has a human answer.":
+    "Esa pregunta ya tiene una respuesta humana.",
+  Functional: "Funcional",
+  "Non-functional": "No funcional",
+  Data: "Datos",
+  Integration: "Integración",
+  Security: "Seguridad",
+  Privacy: "Privacidad",
+  "Regulatory or control": "Normativa o control",
+  Operational: "Operativo",
+  Observability: "Observabilidad",
+  Accessibility: "Accesibilidad",
+  "Business input": "Información de negocio",
+  Policy: "Política",
+  "Regulatory guidance": "Orientación normativa",
+  "Architecture standard": "Estándar de arquitectura",
+  "Source code": "Código fuente",
+  "Security standard": "Estándar de seguridad",
+  "Data standard": "Estándar de datos",
+  "Historical example": "Ejemplo histórico",
+  "Existing Jira item": "Elemento existente de Jira",
+  "Workshop note": "Nota de taller",
+  Other: "Otro",
+  "Historical example only": "Solo ejemplo histórico",
+  Unverified: "Sin verificar",
+  "Source gap": "Vacío de evidencia",
+  Scope: "Alcance",
+  "Success measure": "Medida de éxito",
+  Contradiction: "Contradicción",
+  "Continue with assumption": "Continuar con supuesto",
+  "No response recorded": "Sin respuesta registrada",
+  Added: "Añadido",
+  Removed: "Eliminado",
+  Changed: "Modificado",
+  Unchanged: "Sin cambios",
+  "No previous section content.": "Sin contenido de sección anterior.",
+  "No section content in this version.":
+    "Sin contenido de sección en esta versión.",
+  "Review the deferred decisions before drafting":
+    "Revisa las decisiones aplazadas antes de redactar",
+  "Not applicable to the scope of this BRD.":
+    "No aplica al alcance de este BRD.",
+  "Use voice input": "Usar entrada de voz",
+  "Speech language": "Idioma del dictado",
+  Español: "Español",
+  "Listening…": "Escuchando…",
+  "Review voice transcript": "Revisar transcripción",
+  "Use reviewed transcript": "Usar transcripción revisada",
+  "Discard transcript": "Descartar transcripción",
+  "Stop recording": "Detener grabación",
+  "Start recording": "Iniciar grabación",
+  "Voice input is unavailable in this browser. Type your response in the text field.":
+    "La entrada de voz no está disponible en este navegador. Escribe la respuesta en el campo de texto.",
+  "Your browser requests microphone access and uses its speech service to transcribe. Review the transcript before using it.":
+    "El navegador solicita acceso al micrófono y usa su servicio de voz para transcribir. Revisa el texto antes de usarlo.",
+  "Microphone access was declined. You can type your response below.":
+    "No se permitió el acceso al micrófono. Puedes escribir la respuesta.",
+  "Speech could not be captured. Try again or type your response.":
+    "No se pudo capturar la voz. Inténtalo de nuevo o escribe la respuesta.",
+  "Voice input could not start. You can continue by typing.":
+    "No se pudo iniciar el dictado. Puedes continuar escribiendo.",
+  "The project could not be loaded.": "No se pudo cargar el proyecto.",
+  "The source could not be added.": "No se pudo añadir la fuente.",
+  "Source added and safely extracted.": "Fuente añadida y extraída.",
+  "Your input could not be saved.": "No se pudo guardar la información.",
+  "Stakeholder input saved. Review the discovery questions before drafting.":
+    "Aportación guardada. Revisa las preguntas de descubrimiento antes de redactar.",
+  "Feedback saved for this draft version.":
+    "Comentarios guardados para esta versión.",
+  "Run the quality review and apply any required revision before approval.":
+    "Ejecuta la revisión de calidad y aplica los cambios necesarios antes de aprobar.",
+  "The AI agent could not draft an answer.":
+    "El agente no pudo preparar una respuesta.",
+  "The AI agent returned an empty suggestion.":
+    "El agente devolvió una propuesta vacía.",
+  "The agent could not draft an answer.":
+    "El agente no pudo preparar una respuesta.",
+  "New contradictory input needs clarification before the draft can be generated.":
+    "Es necesario aclarar las nuevas contradicciones antes de generar el borrador.",
+  "AI pass complete. Review the remaining owner decisions.":
+    "Revisión del agente completada. Revisa las decisiones pendientes de los responsables.",
+  "New version started. Review the updated scope, source evidence, and stakeholder input before drafting.":
+    "Nueva versión iniciada. Revisa el alcance, las fuentes y las aportaciones antes de redactar.",
+  "Retrieves scoped source chunks and preserves traceability.":
+    "Recupera fragmentos de las fuentes y conserva la trazabilidad.",
   "Skip to content": "Saltar al contenido",
   "Close navigation": "Cerrar navegación",
   "Dismiss message": "Cerrar mensaje",
@@ -825,6 +1043,102 @@ export function interfaceText(language: UiLanguage, text: string): string {
   // Interpolation is limited to authored interface sentences. Captured names,
   // version IDs and entered words are retained verbatim.
   const patterns: Array<[RegExp, (...parts: string[]) => string]> = [
+    [/^(\d+) coordinated steps$/, (count) => `${count} pasos coordinados`],
+    [/^(\d+) completed$/, (count) => `${count} completados`],
+    [
+      /^(\d+) human answers? needed$/,
+      (count) => `${count} respuestas humanas necesarias`,
+    ],
+    [
+      /^(\d+) targeted questions? (?:remains|remain)\.$/,
+      (count) => `${count} preguntas pendientes.`,
+    ],
+    [
+      /^(\d+) decisions? (?:is|are) recorded for the authoring agent\.$/,
+      (count) => `${count} decisiones registradas para el agente de redacción.`,
+    ],
+    [
+      /^Review the blockers before authorizing a (BRD|PRD) draft$/,
+      (artifact) =>
+        `Revisa los bloqueos antes de autorizar un borrador del ${artifact}`,
+    ],
+    [/^Review · (BRD|PRD)$/, (artifact) => `Revisión · ${artifact}`],
+    [/^(BRD|PRD) workspace$/, (artifact) => `Espacio del ${artifact}`],
+    [
+      /^The (BRD|PRD) will appear here after source review and clarification\.$/,
+      (artifact) =>
+        `El ${artifact} aparecerá tras revisar las fuentes y las aclaraciones.`,
+    ],
+    [
+      /^Generate the (BRD|PRD) first$/,
+      (artifact) => `Genera primero el ${artifact}`,
+    ],
+    [
+      /^(BRD|PRD) document · Version (.+)$/,
+      (artifact, version) => `Documento ${artifact} · Versión ${version}`,
+    ],
+    [/^(BRD|PRD) document$/, (artifact) => `Documento ${artifact}`],
+    [
+      /^(BRD|PRD) section completion$/,
+      (artifact) => `Secciones completas del ${artifact}`,
+    ],
+    [
+      /^Complete (BRD|PRD) document$/,
+      (artifact) => `Documento ${artifact} completo`,
+    ],
+    [
+      /^(\d+) linked requirements?$/,
+      (count) => `${count} requisitos vinculados`,
+    ],
+    [
+      /^Acceptance criterion (\d+)$/,
+      (count) => `Criterio de aceptación ${count}`,
+    ],
+    [
+      /^Open the affected (BRD|PRD) content, implement the recommendation, and review the updated result before sign-off\.$/,
+      (artifact) =>
+        `Abre el contenido afectado del ${artifact}, aplica la recomendación y revisa el resultado antes de aprobar.`,
+    ],
+    [
+      /^Download files generated from the same signed-off (BRD|PRD) version\.$/,
+      (artifact) =>
+        `Descarga los archivos de la misma versión aprobada del ${artifact}.`,
+    ],
+    [/^Download (.+)$/, (title) => `Descargar ${spanish[title] ?? title}`],
+    [/^Inspect (.+)$/, (id) => `Consultar ${id}`],
+    [/^Copy (.+)$/, (title) => `Copiar ${title}`],
+    [/^· (\d+) recorded$/, (count) => `· ${count} registrados`],
+    [
+      /^· Recorded from draft v(.+)$/,
+      (version) => `· Registrado desde el borrador v${version}`,
+    ],
+    [/^· Added (.+)$/, (timestamp) => `· Añadida ${timestamp}`],
+    [/^· page (\d+)$/, (page) => `· página ${page}`],
+    [
+      /^Changes from v(.+) to v(.+)$/,
+      (before, after) => `Cambios de v${before} a v${after}`,
+    ],
+    [
+      /^Content added in v(.+)$/,
+      (version) => `Contenido añadido en v${version}`,
+    ],
+    [/^Section: (.+)$/, (title) => `Sección: ${title}`],
+    [
+      /^Deferred pending confirmation from (.+)\.$/,
+      (owner) =>
+        `Aplazada hasta la confirmación de ${spanish[owner] ?? owner}.`,
+    ],
+    [
+      /^AI fixes applied\. Review the updated (BRD|PRD)\.$/,
+      (artifact) =>
+        `Correcciones aplicadas. Revisa el ${artifact} actualizado.`,
+    ],
+    [
+      /^(Run Readiness|Answer Clarification|Generate BRD|Run Review|Apply Revision|Save BRD|Approve BRD|Generate Jira|Jira Dry Run|Override Blocker|Resolve Intake Blocker|Reset Demo|Start New Version) (completed|failed)\.$/,
+      (action, outcome) =>
+        `${({ "Run Readiness": "Análisis de fuentes", "Answer Clarification": "Registro de respuesta", "Generate BRD": "Generación del BRD", "Run Review": "Revisión de calidad", "Apply Revision": "Aplicación de cambios", "Save BRD": "Guardado del BRD", "Approve BRD": "Aprobación del BRD", "Generate Jira": "Generación de Jira", "Jira Dry Run": "Simulación de Jira", "Override Blocker": "Autorización de borrador", "Resolve Intake Blocker": "Resolución del bloqueo", "Reset Demo": "Restablecimiento", "Start New Version": "Inicio de nueva versión" } as Record<string, string>)[action]}: ${outcome === "completed" ? "completado" : "no se pudo completar"}.`,
+    ],
+
     [
       /^(\d+) findings? (?:is|are) ready to fix$/,
       (count) =>

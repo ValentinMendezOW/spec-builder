@@ -110,7 +110,7 @@ export function ClarificationComposer({
       {suggestion ? (
         <div className="ai-draft-note" role="status">
           <span>
-            <strong>{ui("Suggested answer.")}</strong> {suggestion.basis}
+            <strong>{ui("Suggested answer.")}</strong> {ui(suggestion.basis)}
             {ui(
               ". Review or edit the text, choose how to record it, and send your decision. ",
             )}
@@ -136,7 +136,7 @@ export function ClarificationComposer({
       ) : null}
       {suggestionError ? (
         <div className="ai-draft-note ai-draft-note--error" role="alert">
-          {suggestionError}
+          {ui(suggestionError)}
         </div>
       ) : null}
       {suggesting ? (
@@ -196,7 +196,7 @@ export function ClarificationComposer({
             disabled={disabled || suggesting}
             onClick={() =>
               void send(
-                `Deferred pending confirmation from ${question.owner}.`,
+                ui(`Deferred pending confirmation from ${question.owner}.`),
                 "Deferred",
               )
             }
@@ -210,7 +210,7 @@ export function ClarificationComposer({
           disabled={disabled || suggesting}
           onClick={() =>
             void send(
-              "Not applicable to the scope of this BRD.",
+              ui("Not applicable to the scope of this BRD."),
               "Not applicable",
             )
           }
