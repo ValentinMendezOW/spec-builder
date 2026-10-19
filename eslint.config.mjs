@@ -11,5 +11,7 @@ export default defineConfig([
     "coverage/**",
     "artifacts/**",
     "playwright-report/**",
+    "output/**",
+    "test-results/**",
   ]),
 ]);

@@ -196,3 +196,82 @@
     grid-template-columns: 1fr;
   }
 }
+
+.saved-content-language {
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  border-left: 3px solid #23787c;
+  background: #f1f7f7;
+  color: #405c72;
+  font-size: 12px;
+}
+.clarification-batch {
+  padding: 24px;
+}
+.clarification-batch > header,
+.clarification-batch__actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.clarification-batch header > div {
+  flex: 1 1 360px;
+}
+.clarification-batch p {
+  color: #405c72;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.clarification-batch > ol {
+  display: grid;
+  gap: 18px;
+  list-style: none;
+  padding: 0;
+  margin: 20px 0;
+}
+.clarification-batch__row {
+  border: 1px solid #dce7eb;
+  border-radius: 10px;
+  padding: 18px;
+  display: grid;
+  gap: 14px;
+}
+.clarification-batch__row > label {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.clarification-batch__row textarea,
+.clarification-batch__row select {
+  width: 100%;
+  border: 1px solid #a8bcc9;
+  border-radius: 6px;
+  padding: 10px;
+  font: inherit;
+}
+.clarification-batch__row .clarification-batch__confirmation {
+  display: flex;
+  align-items: flex-start;
+  font-weight: 400;
+}
+.clarification-batch__row input {
+  margin-top: 3px;
+}
+.clarification-batch__row > .status-chip {
+  justify-self: start;
+}
+.clarification-batch__notice {
+  background: #eef6f5;
+  padding: 12px;
+  border-radius: 8px;
+}
+.clarification-batch__actions {
+  align-items: center;
+}
+.clarification-batch :focus-visible {
+  outline: 3px solid #007f86;
+  outline-offset: 3px;
+}

@@ -16,21 +16,25 @@ import {
 } from "@/lib/ai/readiness-semantics";
 import { loadWorkspacePrompt } from "@/lib/ai/workspace-assets";
 import type { ModelProvider } from "@/lib/ai/provider";
+import { interfaceText } from "@/lib/ux/interface-copy";
 
 export async function suggestClarificationAnswer(
   project: CanonicalProject,
   question: ClarificationQuestion,
   provider?: ModelProvider,
+  outputLanguage = project.metadata.outputLanguage,
 ) {
   if (project.metadata.demoMode) {
     return {
       suggestion:
-        project.metadata.outputLanguage === "Spanish"
-          ? `Respuesta propuesta para ${question.targetRole}: Confirma la decisión para "${question.question}" con las fuentes seleccionadas, identifica al responsable y declara cualquier gap de evidencia o alcance antes de redactar.`
+        outputLanguage === "Spanish"
+          ? `Respuesta propuesta para ${interfaceText("es", question.targetRole)}: Confirma la decisión para "${question.question}" con las fuentes seleccionadas, identifica al responsable y declara cualquier falta de evidencia o alcance antes de redactar.`
           : `Proposed response for ${question.targetRole}: Confirm the decision for "${question.question}" against the selected sources, identify the accountable owner, and state any unresolved evidence or scope gaps before drafting.`,
       basis: "Proposed assumption" as const,
       rationale:
-        "This is a starting point for the named contributor to complete and confirm; it is not a recorded stakeholder answer.",
+        outputLanguage === "Spanish"
+          ? "Es un borrador para que el responsable lo complete y confirme; no es una respuesta registrada."
+          : "This is a starting point for the named contributor to complete and confirm; it is not a recorded stakeholder answer.",
       sourceReferences: [],
       humanReviewRequired: true as const,
       model: "demo-intake-agent",
@@ -73,7 +77,7 @@ export async function suggestClarificationAnswer(
     "readiness",
   );
   const input = JSON.stringify({
-    project: project.metadata,
+    project: { ...project.metadata, outputLanguage },
     question,
     previousAnswers: project.clarificationAnswers,
     stakeholders: project.stakeholderInputs,

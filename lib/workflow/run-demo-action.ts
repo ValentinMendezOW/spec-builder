@@ -261,6 +261,7 @@ function answerClarification(
   }
   question.status =
     question.purpose === "Contradiction" &&
+    disposition !== "Deferred" &&
     disposition !== "Answered" &&
     disposition !== "Not applicable"
       ? "Open"

@@ -3,6 +3,7 @@
 import { useInterfaceText } from "@/components/InterfaceLanguage";
 
 import { useState } from "react";
+import type { ClarificationSuggestionView } from "@/components/ClarificationComposer";
 import type { z } from "zod";
 
 import type { ResolveIntakeBlockerPayloadSchema } from "@/lib/api/intake-payloads";
@@ -71,6 +72,7 @@ function BlockerEntry({
   locked,
   onQuestion,
   onSave,
+  onSuggest,
 }: {
   blocker: IntakeBlocker;
   question: Question | undefined;
@@ -81,19 +83,41 @@ function BlockerEntry({
   locked: boolean;
   onQuestion: (id: string) => void;
   onSave: (input: ResolutionInput) => Promise<boolean>;
+  onSuggest?: () => Promise<ClarificationSuggestionView>;
 }) {
   const ui = useInterfaceText();
   const [response, setResponse] = useState("");
   const [evidence, setEvidence] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [confirmed, setConfirmed] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestionError, setSuggestionError] = useState<string | null>(null);
   const choices = evidenceChoices(blocker, sources);
   const valid =
     response.trim().length >= 10 && evidence.trim().length >= 10 && confirmed;
 
+  async function suggest() {
+    if (!onSuggest) return;
+    setSuggesting(true);
+    setSuggestionError(null);
+    try {
+      const draft = await onSuggest();
+      setResponse(draft.text);
+      setConfirmed(false);
+    } catch (reason) {
+      setSuggestionError(
+        reason instanceof Error
+          ? reason.message
+          : "The AI agent could not draft an answer.",
+      );
+    } finally {
+      setSuggesting(false);
+    }
+  }
+
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!valid || disabled || locked) return;
+    if (!valid || disabled || locked || suggesting) return;
     await onSave({
       blockerId: blocker.blockerId,
       inputFingerprint: blocker.inputFingerprint,
@@ -118,12 +142,12 @@ function BlockerEntry({
         <strong
           className={`intake-blocker__status intake-blocker__status--${blocker.status.toLowerCase()}`}
         >
-          {blocker.status}
+          {ui(blocker.status)}
         </strong>
       </div>
       <p className="intake-blocker__owner">
         {ui(" Accountable role: ")}
-        {blocker.targetRole}
+        {ui(blocker.targetRole)}
       </p>
       {question ? (
         <div className="intake-blocker__question">
@@ -137,8 +161,8 @@ function BlockerEntry({
           </button>
           <p>
             {ui(" Question: ")}
-            {question.status} {ui(" · Current human disposition:")}{" "}
-            {answer?.disposition ?? "No response recorded"}
+            {ui(question.status)} {ui(" · Current human disposition:")}{" "}
+            {ui(answer?.disposition ?? "No response recorded")}
           </p>
           {answer ? (
             <details>
@@ -212,13 +236,35 @@ function BlockerEntry({
         <details className="intake-blocker__resolution">
           <summary>{ui("Record a human resolution")}</summary>
           <form onSubmit={(event) => void save(event)}>
+            {onSuggest ? (
+              <>
+                <button
+                  type="button"
+                  className="button button--secondary"
+                  disabled={disabled || suggesting}
+                  onClick={() => void suggest()}
+                >
+                  {ui(
+                    suggesting
+                      ? "Preparing suggestion…"
+                      : "Suggest answer with AI",
+                  )}
+                </button>
+                <p>
+                  {ui(
+                    "Review the AI draft and record your own decision evidence. A suggestion never resolves a blocker or confirms a decision.",
+                  )}
+                </p>
+              </>
+            ) : null}
+            {suggestionError ? <p role="alert">{ui(suggestionError)}</p> : null}
             <label>
               {ui(" Resolution explanation ")}
               <textarea
                 rows={3}
                 maxLength={4000}
                 value={response}
-                disabled={disabled}
+                disabled={disabled || suggesting}
                 onChange={(event) => {
                   setResponse(event.target.value);
                   setConfirmed(false);
@@ -231,7 +277,7 @@ function BlockerEntry({
                 rows={3}
                 maxLength={4000}
                 value={evidence}
-                disabled={disabled}
+                disabled={disabled || suggesting}
                 placeholder={ui(
                   "Identify the accountable decision, reviewed source, or confirmed scope boundary.",
                 )}
@@ -281,7 +327,7 @@ function BlockerEntry({
             <label className="intake-blocker__confirmation">
               <input
                 type="checkbox"
-                disabled={disabled}
+                disabled={disabled || suggesting}
                 checked={confirmed}
                 onChange={(event) => setConfirmed(event.target.checked)}
               />
@@ -299,7 +345,7 @@ function BlockerEntry({
             <button
               className="button button--primary"
               type="submit"
-              disabled={disabled || !valid}
+              disabled={disabled || suggesting || !valid}
             >
               {ui(" Record blocker resolution ")}
             </button>
@@ -323,6 +369,7 @@ export function IntakeBlockerReview({
   hasDraft,
   onQuestion,
   onSave,
+  onSuggest,
   onStartNewVersion,
   onReviewDraft,
   canAuthorizeDraft,
@@ -343,6 +390,7 @@ export function IntakeBlockerReview({
   hasDraft: boolean;
   onQuestion: (id: string) => void;
   onSave: (input: ResolutionInput) => Promise<boolean>;
+  onSuggest?: (questionId: string) => Promise<ClarificationSuggestionView>;
   onStartNewVersion: () => void;
   onReviewDraft: () => void;
   canAuthorizeDraft: boolean;
@@ -468,7 +516,7 @@ export function IntakeBlockerReview({
       {hasDraft && !exportDecision.allowed ? (
         <p className="intake-blocker-review__export-lock" role="status">
           {ui(" Final exports locked. ")}
-          {exportDecision.reason}
+          {ui(exportDecision.reason)}
         </p>
       ) : null}
       {blockers.map((blocker) => (
@@ -487,6 +535,9 @@ export function IntakeBlockerReview({
           locked={locked}
           onQuestion={onQuestion}
           onSave={onSave}
+          onSuggest={
+            onSuggest ? () => onSuggest(blocker.questionId) : undefined
+          }
         />
       ))}
       {untracked.map((description, index) => (

@@ -267,7 +267,10 @@ export function hasOpenQuestionsBlockingDraft(
     : new Set<string>();
   return project.clarificationQuestions.some(
     (question) =>
-      question.status === "Open" && !overridden.has(question.questionId),
+      (question.status === "Open" ||
+        (question.status === "Deferred" &&
+          question.purpose === "Contradiction")) &&
+      !overridden.has(question.questionId),
   );
 }
 

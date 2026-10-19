@@ -26,17 +26,17 @@ export function VersionChanges({
       {changes.map((change) => (
         <details key={change.sectionId} className="version-change">
           <summary>
-            {visibleSectionTitle(change.title)} · {change.kind}
+            {visibleSectionTitle(change.title)} · {ui(change.kind)}
             {change.citationsChanged ? ui(" · evidence updated") : ""}
           </summary>
           <div className="version-change__comparison">
             <div>
               <h4>{ui("Previous content")}</h4>
-              <p>{change.before || "No previous section content."}</p>
+              <p>{change.before || ui("No previous section content.")}</p>
             </div>
             <div>
               <h4>{ui("Selected version")}</h4>
-              <p>{change.after || "No section content in this version."}</p>
+              <p>{change.after || ui("No section content in this version.")}</p>
             </div>
           </div>
           {change.requirementChanges.length ? (
@@ -44,7 +44,7 @@ export function VersionChanges({
               {change.requirementChanges.map((requirement) => (
                 <li key={requirement.requirementId}>
                   <strong>
-                    {requirement.requirementId} · {requirement.kind}
+                    {requirement.requirementId} · {ui(requirement.kind)}
                     {requirement.citationsChanged
                       ? ui(" · evidence updated")
                       : ""}
@@ -309,7 +309,7 @@ function VersionArchive({
                 {source.filename} · {source.chunks.length} {ui(" passages ")}
               </summary>
               <p>
-                {source.documentId} · {source.authority} ·{" "}
+                {source.documentId} · {ui(source.authority)} ·{" "}
                 {source.included
                   ? ui("Included at this version")
                   : ui("Excluded at this version")}
@@ -339,7 +339,7 @@ function VersionArchive({
                 <li key={question.questionId}>
                   <strong>{question.question}</strong>
                   <small>
-                    {question.targetRole} · {question.status}
+                    {ui(question.targetRole)} · {ui(question.status)}
                   </small>
                   {archive.clarificationAnswers
                     .filter(
@@ -348,7 +348,7 @@ function VersionArchive({
                     .map((answer) => (
                       <p key={answer.answerId}>
                         {answer.answeredBy}: {answer.response} (
-                        {answer.disposition})
+                        {ui(answer.disposition)})
                       </p>
                     ))}
                 </li>
@@ -374,7 +374,7 @@ function VersionArchive({
                   <li key={blocker.blockerId}>
                     <strong>{blocker.description}</strong>
                     <small>
-                      {blocker.targetRole} · {blocker.status}
+                      {ui(blocker.targetRole)} · {ui(blocker.status)}
                     </small>
                     {blocker.resolutions.map((resolution) => (
                       <div key={resolution.resolutionId}>
@@ -411,8 +411,8 @@ function VersionArchive({
                 <ul>
                   {archive.qualityReport.metrics.map((metric) => (
                     <li key={metric.metricId}>
-                      {metric.label}: {metric.numerator}/{metric.denominator} ·{" "}
-                      {metric.status}
+                      {ui(metric.label)}: {metric.numerator}/
+                      {metric.denominator} · {ui(metric.status)}
                     </li>
                   ))}
                 </ul>
@@ -427,7 +427,8 @@ function VersionArchive({
             {archive.reviewFindings.map((finding) => (
               <article key={finding.findingId}>
                 <strong>
-                  {finding.category} · {finding.severity} · {finding.status}
+                  {finding.category} · {ui(finding.severity)} ·{" "}
+                  {ui(finding.status)}
                 </strong>
                 <p>{finding.explanation}</p>
                 <ul>

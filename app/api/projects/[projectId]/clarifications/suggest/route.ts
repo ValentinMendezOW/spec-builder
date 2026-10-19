@@ -12,9 +12,13 @@ import {
   withProjectMutationLock,
 } from "@/lib/api/project-service";
 import { getProject, persistProjectSnapshot } from "@/lib/db/projects";
+import { refreshIntakeBlockers } from "@/lib/workflow/intake-blockers";
 
 const RequestSchema = z
-  .object({ questionId: z.string().trim().min(1).max(160) })
+  .object({
+    questionId: z.string().trim().min(1).max(160),
+    outputLanguage: z.enum(["English", "Spanish"]).optional(),
+  })
   .strict();
 type Context = { params: Promise<{ projectId: string }> };
 export async function POST(request: Request, context: Context) {
@@ -22,11 +26,14 @@ export async function POST(request: Request, context: Context) {
   try {
     assertTrustedJsonMutation(request);
     const { projectId } = await context.params;
-    const { questionId } = RequestSchema.parse(await request.json());
+    const { questionId, outputLanguage } = RequestSchema.parse(
+      await request.json(),
+    );
     const suggestion = await withProjectMutationLock(
       projectId,
       async (canonicalId) => {
         const project = await getProject(canonicalId);
+        refreshIntakeBlockers(project);
         const question = project.clarificationQuestions.find(
           (candidate) => candidate.questionId === questionId,
         );
@@ -47,6 +54,7 @@ export async function POST(request: Request, context: Context) {
             project.metadata.demoMode
               ? undefined
               : OpenAIModelProvider.fromEnv(),
+            outputLanguage,
           );
           if (usage) {
             project.modelUsage.push(usage);
