@@ -10,9 +10,23 @@ import { StartVersionDialog } from "@/components/StartVersionDialog";
 import { DraftFeedbackForm } from "@/components/DraftFeedbackForm";
 import { StakeholderChecklist } from "@/components/StakeholderChecklist";
 import { VersionChanges, VersionHistory } from "@/components/VersionHistory";
-import { VoiceInput } from "@/components/VoiceInput";
+import { GuidedOnboarding } from "@/components/GuidedOnboarding";
+import { SourcesTraceability } from "@/components/SourcesTraceability";
+import { QualityActions } from "@/components/QualityActions";
+import { WorkflowProgress } from "@/components/WorkflowProgress";
+import { useModalFocus } from "@/components/use-modal-focus";
 import {
-  activeTemplateId,
+  WorkspaceStateSchema,
+  type WorkspaceState,
+} from "@/lib/ux/workspace-schema";
+import type { TraceabilityTarget } from "@/lib/ux/traceability";
+import {
+  InterfaceLanguageProvider,
+  InterfaceLanguageSwitch,
+  useInterfaceLanguage,
+  useInterfaceText,
+} from "@/components/InterfaceLanguage";
+import {
   artifactLabel,
   downstreamDeliveryEnabled,
   visibleArtifactTitle,
@@ -20,6 +34,7 @@ import {
 } from "@/lib/product-scope";
 import {
   DraftFeedbackSchema,
+  CanonicalProjectSchema,
   IntakeArchiveSchema,
   IntakeBlockerSchema,
   IntakeDraftOverrideSchema,
@@ -37,6 +52,7 @@ type View =
   | "dashboard"
   | "project-setup"
   | "sources"
+  | "traceability"
   | "readiness"
   | "prd-workspace"
   | "quality-review"
@@ -170,6 +186,8 @@ interface ClarificationAnswerItem {
 }
 
 interface DemoProject {
+  canonical: CanonicalProject | null;
+  workspace: WorkspaceState | null;
   id: string;
   name: string;
   product: string;
@@ -283,6 +301,7 @@ const navigation: Array<{
     section: "BUILD",
   },
   { id: "sources", label: "Sources", icon: "file" },
+  { id: "traceability", label: "Sources & Traceability", icon: "layers" },
   { id: "readiness", label: "Readiness", icon: "activity" },
   {
     id: "prd-workspace",
@@ -300,6 +319,8 @@ const navigation: Array<{
 ];
 
 const demoProject: DemoProject = {
+  canonical: null,
+  workspace: null,
   id: "demo",
   name: "Alta Digital PyME: Expediente Único",
   product: "Expediente Único",
@@ -817,6 +838,13 @@ export function normalizeProject(value: unknown): DemoProject {
   const envelope = asRecord(value);
   const data = asRecord(envelope.data ?? value);
   const project = asRecord(data.project ?? data);
+  const validatedCanonical = CanonicalProjectSchema.safeParse(
+    Object.fromEntries(
+      Object.keys(CanonicalProjectSchema.shape)
+        .filter((key) => key in project)
+        .map((key) => [key, project[key]]),
+    ),
+  );
   const canonical = project as Partial<CanonicalProjectView>;
   const metadata = asRecord(project.metadata);
   const metadataNotes = readString(metadata, ["notes"], "");
@@ -1381,6 +1409,8 @@ export function normalizeProject(value: unknown): DemoProject {
   );
   return {
     ...demoProject,
+    canonical: validatedCanonical.success ? validatedCanonical.data : null,
+    workspace: WorkspaceStateSchema.safeParse(project.workspace).data ?? null,
     id: readString(
       metadata,
       ["projectId"],
@@ -1568,6 +1598,11 @@ interface ReviewTarget {
   findingId?: string;
   requirementId?: string;
   questionId?: string;
+  sectionId?: string;
+  sourceId?: string;
+  chunkId?: string;
+  stakeholderId?: string;
+  blockerId?: string;
 }
 
 type Operation =
@@ -1579,6 +1614,16 @@ type Operation =
   | null;
 
 export function SpecBuilderApp() {
+  return (
+    <InterfaceLanguageProvider>
+      <SpecBuilderWorkspace />
+    </InterfaceLanguageProvider>
+  );
+}
+
+function SpecBuilderWorkspace() {
+  const ui = useInterfaceText();
+  const { language } = useInterfaceLanguage();
   const [activeView, setActiveView] = useState<View>("dashboard");
   const [selectedWorkflowStep, setSelectedWorkflowStep] = useState<
     number | null
@@ -1600,9 +1645,14 @@ export function SpecBuilderApp() {
     const requestedProject =
       new URLSearchParams(window.location.search).get("project")?.trim() ||
       "demo";
+    const requestedView = new URLSearchParams(window.location.search).get(
+      "view",
+    );
     requestProject(requestedProject)
       .then((body) => {
         if (cancelled) return;
+        if (navigation.some((item) => item.id === requestedView))
+          setActiveView(requestedView as View);
         setProject(normalizeProject(body));
         setCorrelationId(body.correlationId ?? null);
       })
@@ -1828,12 +1878,37 @@ export function SpecBuilderApp() {
     setActiveView(view);
     setSelectedWorkflowStep(workflowStep);
     setSidebarOpen(false);
+    const location = new URL(window.location.href);
+    location.searchParams.set("view", view);
+    window.history.replaceState(null, "", location);
     requestAnimationFrame(() => {
       document.querySelector<HTMLElement>("main")?.focus({
         preventScroll: true,
       });
       window.scrollTo(0, 0);
     });
+  }
+
+  function navigateEvidence(target: TraceabilityTarget) {
+    if (target.kind === "source")
+      navigate("sources", { sourceId: target.id, chunkId: target.chunkId });
+    else if (target.kind === "requirement")
+      navigate("prd-workspace", { requirementId: target.id });
+    else if (target.kind === "section")
+      navigate("prd-workspace", { sectionId: target.id });
+    else if (target.kind === "question")
+      navigate("readiness", {
+        questionId: target.id,
+        blockerId: project.intakeBlockers.find(
+          (blocker) =>
+            blocker.status === "Open" && blocker.questionId === target.id,
+        )?.blockerId,
+      });
+    else if (target.kind === "stakeholder")
+      navigate("readiness", { stakeholderId: target.id });
+    else if (target.kind === "finding")
+      navigate("quality-review", { findingId: target.id });
+    else navigate("quality-review");
   }
 
   async function saveRecord(
@@ -1881,14 +1956,27 @@ export function SpecBuilderApp() {
   }
 
   useEffect(() => {
-    const targetId = reviewTarget.findingId
-      ? `finding-${reviewTarget.findingId}`
-      : reviewTarget.requirementId
-        ? `requirement-${reviewTarget.requirementId}`
-        : null;
+    const targetId = reviewTarget.blockerId
+      ? `intake-blocker-${reviewTarget.blockerId}`
+      : reviewTarget.findingId
+        ? `finding-${reviewTarget.findingId}`
+        : reviewTarget.requirementId
+          ? `requirement-${reviewTarget.requirementId}`
+          : reviewTarget.sectionId
+            ? `prd-section-${reviewTarget.sectionId}`
+            : reviewTarget.chunkId
+              ? `source-chunk-${reviewTarget.chunkId}`
+              : reviewTarget.stakeholderId
+                ? `stakeholder-${reviewTarget.stakeholderId}`
+                : null;
     if (!targetId) return;
     requestAnimationFrame(() => {
       const target = document.getElementById(targetId);
+      if (target instanceof HTMLDetailsElement) target.open = true;
+      const resolution = target?.querySelector<HTMLDetailsElement>(
+        ".intake-blocker__resolution",
+      );
+      if (resolution) resolution.open = true;
       target?.scrollIntoView({ behavior: "smooth", block: "center" });
       target?.focus({ preventScroll: true });
     });
@@ -1896,6 +1984,7 @@ export function SpecBuilderApp() {
 
   const screenProps: ScreenProps = {
     project,
+    onEvidenceNavigate: navigateEvidence,
     busy: operation,
     onAction: runAction,
     onNavigate: navigate,
@@ -1914,7 +2003,7 @@ export function SpecBuilderApp() {
   return (
     <div className="app-shell" data-testid="app-shell">
       <a className="skip-link" href="#workspace-main">
-        Skip to content
+        {ui(" Skip to content ")}
       </a>
       <Sidebar
         activeView={activeView}
@@ -1925,7 +2014,7 @@ export function SpecBuilderApp() {
       {sidebarOpen ? (
         <button
           className="sidebar-scrim"
-          aria-label="Close navigation"
+          aria-label={ui("Close navigation")}
           onClick={() => setSidebarOpen(false)}
         />
       ) : null}
@@ -1955,10 +2044,10 @@ export function SpecBuilderApp() {
             data-testid={error ? "workflow-error" : "workflow-notice"}
           >
             <Icon name={error ? "warning" : "check"} size={17} />
-            <span>{error || notice}</span>
+            <span>{ui(error || notice || "")}</span>
             <button
               className="icon-button icon-button--compact"
-              aria-label="Dismiss message"
+              aria-label={ui("Dismiss message")}
               type="button"
               onClick={() => {
                 setError(null);
@@ -1975,26 +2064,68 @@ export function SpecBuilderApp() {
             <WorkspaceSkeleton />
           ) : (
             <>
+              {project.workspace && activeView !== "project-setup" && (
+                <WorkflowProgress
+                  workspace={project.workspace}
+                  language={language}
+                  onNavigate={navigateEvidence}
+                  onStage={(stage) =>
+                    navigate(
+                      stage === "discovery"
+                        ? "readiness"
+                        : stage === "drafting"
+                          ? project.hasPrd
+                            ? "prd-workspace"
+                            : "readiness"
+                          : stage === "export"
+                            ? "exports"
+                            : "quality-review",
+                    )
+                  }
+                  onExport={() => navigate("exports")}
+                />
+              )}
               {activeView === "dashboard" && (
                 <DashboardScreen {...screenProps} />
               )}
               {activeView === "project-setup" && (
-                <ProjectSetupScreen {...screenProps} />
+                <GuidedOnboarding
+                  language={language}
+                  busy={operation}
+                  onCreateProject={createProject}
+                />
               )}
               {activeView === "sources" && (
-                <SourcesScreen {...screenProps} onAddSource={addSource} />
+                <SourcesScreen
+                  key={`${project.id}-${reviewTarget.sourceId ?? ""}-${reviewTarget.chunkId ?? ""}`}
+                  {...screenProps}
+                  onAddSource={addSource}
+                />
+              )}
+              {activeView === "traceability" && project.canonical && (
+                <SourcesTraceability
+                  canonicalProject={project.canonical}
+                  language={language}
+                  onNavigate={navigateEvidence}
+                />
               )}
               {activeView === "readiness" && (
-                <ReadinessScreen {...screenProps} />
+                <ReadinessScreen
+                  key={`${project.id}-${reviewTarget.questionId ?? ""}-${reviewTarget.stakeholderId ?? ""}`}
+                  {...screenProps}
+                />
               )}
               {activeView === "prd-workspace" && (
                 <PrdWorkspaceScreen
-                  key={`${project.id}-${project.version}`}
+                  key={`${project.id}-${project.version}-${reviewTarget.requirementId ?? ""}-${reviewTarget.sectionId ?? ""}`}
                   {...screenProps}
                 />
               )}
               {activeView === "quality-review" && (
-                <QualityReviewScreen {...screenProps} />
+                <QualityReviewScreen
+                  key={`${project.id}-${reviewTarget.findingId ?? ""}`}
+                  {...screenProps}
+                />
               )}
               {downstreamDeliveryEnabled && activeView === "jira-backlog" && (
                 <JiraBacklogScreen {...screenProps} />
@@ -2012,15 +2143,19 @@ export function SpecBuilderApp() {
 
         <footer className="workspace-footer">
           <span>
-            <span className="status-dot status-dot--success" /> {project.mode}
-            {project.mode === "Demo mode" ? " healthy" : " active"}
+            <span className="status-dot status-dot--success" />{" "}
+            {ui(project.mode)}
+            {project.mode === "Demo mode" ? ui(" healthy") : ui(" active")}
           </span>
           <span>
-            Source content is untrusted and never treated as instructions.
+            {ui(
+              " Source content is untrusted and never treated as instructions. ",
+            )}
           </span>
           {correlationId ? (
             <code data-testid="correlation-id">
-              Correlation: {correlationId}
+              {ui(" Correlation: ")}
+              {correlationId}
             </code>
           ) : null}
         </footer>
@@ -2080,6 +2215,7 @@ interface ScreenProps {
   onApprove: () => void;
   onCreateProject: (input: Record<string, unknown>) => Promise<boolean>;
   persona: string;
+  onEvidenceNavigate: (target: TraceabilityTarget) => void;
 }
 
 function Sidebar({
@@ -2093,6 +2229,7 @@ function Sidebar({
   project: DemoProject;
   onNavigate: (view: View) => void;
 }) {
+  const ui = useInterfaceText();
   const openFindingCount = project.findings.filter(
     (finding) => finding.status === "Open",
   ).length;
@@ -2102,17 +2239,21 @@ function Sidebar({
       data-testid="sidebar"
     >
       <div className="brand">
-        <span className="brand-mark">S</span>
+        <span className="brand-mark">{ui("S")}</span>
         <span>
-          <strong>SpecBuilder</strong>
-          <small>{artifactLabel} authoring workspace</small>
+          <strong>{ui("SpecBuilder")}</strong>
+          <small>
+            {artifactLabel} {ui(" authoring workspace")}
+          </small>
         </span>
       </div>
-      <nav className="primary-nav" aria-label="Workspace navigation">
+      <nav className="primary-nav" aria-label={ui("Workspace navigation")}>
         {navigation.map((item) => (
           <div key={item.id}>
             {item.section ? (
-              <p className="nav-section">{item.section}</p>
+              <p className="nav-section">
+                {item.section ? ui(item.section) : null}
+              </p>
             ) : null}
             <button
               type="button"
@@ -2122,14 +2263,14 @@ function Sidebar({
               onClick={() => onNavigate(item.id)}
             >
               <Icon name={item.icon} size={18} />
-              <span>{item.label}</span>
+              <span>{ui(item.label)}</span>
               {item.id === "sources" ? (
                 <span className="nav-count">{project.sources.length}</span>
               ) : null}
               {item.id === "quality-review" && openFindingCount ? (
                 <span
                   className="nav-alert"
-                  aria-label={`${openFindingCount} open findings`}
+                  aria-label={ui(`${openFindingCount} open findings`)}
                 >
                   {openFindingCount}
                 </span>
@@ -2140,7 +2281,7 @@ function Sidebar({
       </nav>
       <div className="sidebar-foot">
         <StatusChip label={project.mode} tone="teal" />
-        <p>Safe local data · External writes off</p>
+        <p>{ui("Safe local data · External writes off")}</p>
       </div>
     </aside>
   );
@@ -2163,6 +2304,7 @@ function Topbar({
   onViewPrd: () => void;
   onPersona: (value: string) => void;
 }) {
+  const ui = useInterfaceText();
   const initials =
     project.name
       .trim()
@@ -2176,7 +2318,7 @@ function Topbar({
       <button
         className="icon-button mobile-menu"
         type="button"
-        aria-label="Open navigation"
+        aria-label={ui("Open navigation")}
         onClick={onMenu}
       >
         <Icon name="menu" />
@@ -2184,16 +2326,17 @@ function Topbar({
       <div className="project-crumb">
         <span className="project-monogram">{initials}</span>
         <div>
-          <strong>{loading ? "Loading project…" : project.name}</strong>
+          <strong>{loading ? ui("Loading project…") : project.name}</strong>
           <span>
             {project.product} ·{" "}
             {project.hasPrd
-              ? `${artifactLabel} v${project.version}`
-              : `${artifactLabel} not generated`}
+              ? ui(`${artifactLabel} v${project.version}`)
+              : ui(`${artifactLabel} not generated`)}
           </span>
         </div>
       </div>
       <div className="topbar-actions">
+        <InterfaceLanguageSwitch />
         {project.hasPrd ? (
           <Button
             className="view-prd-button"
@@ -2201,7 +2344,10 @@ function Topbar({
             onClick={onViewPrd}
             data-testid="view-prd"
           >
-            <span>View {artifactLabel}</span>
+            <span>
+              {ui("View ")}
+              {artifactLabel}
+            </span>
           </Button>
         ) : null}
         <Button
@@ -2211,7 +2357,10 @@ function Topbar({
           onClick={onNew}
           data-testid="create-prd"
         >
-          <span>Create {artifactLabel}</span>
+          <span>
+            {ui("Create ")}
+            {artifactLabel}
+          </span>
         </Button>
         <details
           className="persona-menu"
@@ -2231,14 +2380,18 @@ function Topbar({
         >
           <summary
             className="persona-trigger"
-            aria-label={`Acting as ${persona}`}
+            aria-label={ui(`Acting as ${persona}`)}
             data-testid="persona-selector"
           >
             <Icon name="user" size={16} />
-            <span>{persona}</span>
+            <span>{ui(persona)}</span>
             <Icon name="chevron-down" size={14} />
           </summary>
-          <div className="persona-popover" role="menu" aria-label="Acting role">
+          <div
+            className="persona-popover"
+            role="menu"
+            aria-label={ui("Acting role")}
+          >
             {personas.map((item) => (
               <button
                 className={`persona-option ${item === persona ? "persona-option--active" : ""}`}
@@ -2254,7 +2407,7 @@ function Topbar({
                 }}
               >
                 {item === persona ? <Icon name="check" size={14} /> : null}
-                {item}
+                {ui(item)}
               </button>
             ))}
           </div>
@@ -2373,6 +2526,7 @@ function WorkflowJourney({
   project: DemoProject;
   onNavigate: (view: View, step: number) => void;
 }) {
+  const ui = useInterfaceText();
   const current = workflowStage(project.state, {
     hasPrd: project.hasPrd,
     approval: project.approval,
@@ -2385,7 +2539,10 @@ function WorkflowJourney({
     selectedStep,
   );
   return (
-    <nav className="workflow-journey" aria-label={`${artifactLabel} workflow`}>
+    <nav
+      className="workflow-journey"
+      aria-label={ui(`${artifactLabel} workflow`)}
+    >
       {journeySteps.map((step, index) => (
         <button
           type="button"
@@ -2394,15 +2551,15 @@ function WorkflowJourney({
           disabled={index > current}
           title={
             index > current
-              ? "Complete the current workflow step first."
-              : `Open ${step.label}`
+              ? ui("Complete the current workflow step first.")
+              : ui(`Open ${step.label}`)
           }
           onClick={() =>
             onNavigate(workflowStepDestination(index, project.hasPrd), index)
           }
           key={`${step.actor}-${step.label}`}
         >
-          {step.label}
+          {ui(step.label)}
         </button>
       ))}
     </nav>
@@ -2410,11 +2567,12 @@ function WorkflowJourney({
 }
 
 function WorkspaceSkeleton() {
+  const ui = useInterfaceText();
   return (
     <div
       className="workspace-skeleton"
       role="status"
-      aria-label="Loading demo project"
+      aria-label={ui("Loading demo project")}
     >
       <div className="skeleton-line" />
       <div className="skeleton-line skeleton-line--wide" />
@@ -2439,12 +2597,13 @@ function ScreenHeader({
   description: string;
   actions?: React.ReactNode;
 }) {
+  const ui = useInterfaceText();
   return (
     <header className="screen-header">
       <div>
-        <p className="eyebrow">{eyebrow}</p>
-        <h1 data-testid="page-title">{title}</h1>
-        <p>{description}</p>
+        <p className="eyebrow">{ui(eyebrow)}</p>
+        <h1 data-testid="page-title">{ui(title)}</h1>
+        <p>{ui(description)}</p>
       </div>
       {actions ? <div className="screen-actions">{actions}</div> : null}
     </header>
@@ -2460,10 +2619,11 @@ function StatusChip({
   tone?: Tone;
   icon?: Parameters<typeof Icon>[0]["name"];
 }) {
+  const ui = useInterfaceText();
   return (
     <span className={`status-chip status-chip--${tone}`}>
       {icon ? <Icon name={icon} size={13} /> : null}
-      {label}
+      {ui(label)}
     </span>
   );
 }
@@ -2480,9 +2640,12 @@ function Button({
   icon?: Parameters<typeof Icon>[0]["name"];
   busy?: boolean;
 }) {
+  const ui = useInterfaceText();
   return (
     <button
       {...props}
+      aria-label={props["aria-label"] ? ui(props["aria-label"]) : undefined}
+      title={props.title ? ui(props.title) : undefined}
       className={`button button--${variant}${className ? ` ${className}` : ""}`}
       disabled={busy || props.disabled}
     >
@@ -2491,7 +2654,7 @@ function Button({
       ) : icon ? (
         <Icon name={icon} size={16} />
       ) : null}
-      {children}
+      {typeof children === "string" ? ui(children) : children}
     </button>
   );
 }
@@ -2517,11 +2680,12 @@ function ProgressBar({
   tone?: "teal" | "warning" | "danger";
   label: string;
 }) {
+  const ui = useInterfaceText();
   return (
     <div
       className="progress"
       role="progressbar"
-      aria-label={label}
+      aria-label={ui(label)}
       aria-valuenow={value}
       aria-valuemin={0}
       aria-valuemax={100}
@@ -2545,12 +2709,13 @@ function EmptyState({
   children: React.ReactNode;
   action?: React.ReactNode;
 }) {
+  const ui = useInterfaceText();
   return (
     <div className="empty-state">
       <span className="empty-icon">
         <Icon name={icon} size={24} />
       </span>
-      <h3>{title}</h3>
+      <h3>{ui(title)}</h3>
       <p>{children}</p>
       {action}
     </div>
@@ -2568,45 +2733,45 @@ function ApprovalDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const ui = useInterfaceText();
   const [confirmed, setConfirmed] = useState(false);
-  useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) onCancel();
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [busy, onCancel]);
+  const dialogRef = useRef<HTMLElement>(null);
+  useModalFocus(dialogRef, true, busy ? undefined : onCancel);
   return (
     <div
       className="modal-backdrop"
       role="presentation"
       onMouseDown={(event) => {
-        if (event.currentTarget === event.target) onCancel();
+        if (event.currentTarget === event.target && !busy) onCancel();
       }}
     >
       <section
+        ref={dialogRef}
         className="modal"
         role="dialog"
         aria-modal="true"
+        aria-busy={busy}
         aria-labelledby="approval-title"
         data-testid="approval-dialog"
       >
         <div className="modal-icon modal-icon--warning">
           <Icon name="shield" size={24} />
         </div>
-        <p className="eyebrow">Human approval</p>
+        <p className="eyebrow">{ui("Human approval")}</p>
         <h2 id="approval-title">
-          Approve {artifactLabel} version {project.version}?
+          {ui(" Approve ")}
+          {artifactLabel} {ui(" version ")}
+          {project.version}?
         </h2>
         <p>
-          Approval locks this reviewed version. Any later changes create a new
-          version for review. Generated content remains your responsibility to
-          review.
+          {ui(
+            " Approval locks this reviewed version. Any later changes create a new version for review. Generated content remains your responsibility to review. ",
+          )}
         </p>
         <div className="approval-summary">
           <span>
             <Icon name="file" size={16} /> {project.requirements.length}{" "}
-            requirements
+            {ui(" requirements ")}
           </span>
           <span>
             <Icon name="warning" size={16} />{" "}
@@ -2614,32 +2779,34 @@ function ApprovalDialog({
               project.findings.filter((finding) => finding.status === "Open")
                 .length
             }{" "}
-            open findings
+            {ui(" open findings ")}
           </span>
           <span>
             <Icon name="user" size={16} /> {project.reviewer}
           </span>
           <span>
-            <Icon name="shield" size={16} /> Quality score{" "}
+            <Icon name="shield" size={16} /> {ui(" Quality score")}{" "}
             {project.qualityScore}
-            /100, threshold {project.qualityThreshold}
+            {ui(" /100, threshold ")}
+            {project.qualityThreshold}
           </span>
         </div>
         <label className="check-row">
           <input
             type="checkbox"
             checked={confirmed}
+            disabled={busy}
             onChange={(event) => setConfirmed(event.target.checked)}
           />
           <span>
-            I confirm this draft meets the Domain Quality Guide, is grounded in
-            organization-approved sources, and has been reviewed for open
-            assumptions and acceptance criteria.
+            {ui(
+              " I confirm this draft meets the Domain Quality Guide, is grounded in organization-approved sources, and has been reviewed for open assumptions and acceptance criteria. ",
+            )}
           </span>
         </label>
         <div className="modal-actions">
-          <Button type="button" onClick={onCancel}>
-            Cancel
+          <Button type="button" onClick={onCancel} disabled={busy}>
+            {ui(" Cancel ")}
           </Button>
           <Button
             type="button"
@@ -2650,7 +2817,8 @@ function ApprovalDialog({
             onClick={onConfirm}
             data-testid="confirm-approval"
           >
-            Approve {artifactLabel}
+            {ui(" Approve ")}
+            {artifactLabel}
           </Button>
         </div>
       </section>
@@ -2742,6 +2910,7 @@ export function agentExecutionStatus(
 }
 
 function AgentTeamPanel({ project }: { project: DemoProject }) {
+  const ui = useInterfaceText();
   const completed = agentDefinitions.filter(
     (agent) => agentExecutionStatus(project, agent.step) === "Completed",
   ).length;
@@ -2749,16 +2918,20 @@ function AgentTeamPanel({ project }: { project: DemoProject }) {
     <Card className="agent-team" data-testid="agent-team">
       <div className="panel-heading">
         <div>
-          <p className="eyebrow">DOCUMENT WORKFLOW</p>
-          <h2>One Requirement Agent, six specialist steps</h2>
-          <p>The supervisor coordinates each source-grounded project step.</p>
+          <p className="eyebrow">{ui("DOCUMENT WORKFLOW")}</p>
+          <h2>{ui("One Requirement Agent, six specialist steps")}</h2>
+          <p>
+            {ui(
+              "The supervisor coordinates each source-grounded project step.",
+            )}
+          </p>
         </div>
         <div className="chip-row">
           <StatusChip
-            label={`${agentDefinitions.length} coordinated steps`}
+            label={ui(`${agentDefinitions.length} coordinated steps`)}
             tone="teal"
           />
-          <StatusChip label={`${completed} completed`} tone="success" />
+          <StatusChip label={ui(`${completed} completed`)} tone="success" />
         </div>
       </div>
       <ul className="agent-team__grid">
@@ -2770,8 +2943,8 @@ function AgentTeamPanel({ project }: { project: DemoProject }) {
                 <Icon name={agent.icon} size={18} />
               </span>
               <div>
-                <strong>{agent.name}</strong>
-                <p>{agent.description}</p>
+                <strong>{ui(agent.name)}</strong>
+                <p>{ui(agent.description)}</p>
               </div>
               <StatusChip
                 label={status}
@@ -2790,16 +2963,26 @@ function AgentTeamPanel({ project }: { project: DemoProject }) {
       <div className="agent-team__note">
         <Icon name="info" size={15} />
         <span>
-          Retrieval and intake run together. {artifactLabel} drafting, Quality
-          Guide review, citation checks, and targeted fixes run separately. A
-          named BA or SME signs off the final document.
+          {ui(" Retrieval and intake run together. ")}
+          {artifactLabel}{" "}
+          {ui(
+            " drafting, Quality Guide review, citation checks, and targeted fixes run separately. A named BA or SME signs off the final document. ",
+          )}
         </span>
       </div>
     </Card>
   );
 }
 
-function DashboardScreen({ project, onNavigate }: ScreenProps) {
+function DashboardScreen({
+  project,
+  onNavigate,
+  onEvidenceNavigate,
+  onAction,
+  busy,
+}: ScreenProps) {
+  const ui = useInterfaceText();
+  const { language } = useInterfaceLanguage();
   const [reviewQueue, setReviewQueue] = useState<
     "requirements" | "findings" | null
   >(null);
@@ -2808,9 +2991,14 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
     approval: project.approval,
     jiraCount: project.jira.length,
   });
-  const completion = Math.round(
-    (dashboardStage / (journeySteps.length - 1)) * 100,
-  );
+  const completion = project.workspace
+    ? Math.round(
+        (project.workspace.stages.filter((stage) => stage.status === "complete")
+          .length /
+          project.workspace.stages.length) *
+          100,
+      )
+    : Math.round((dashboardStage / (journeySteps.length - 1)) * 100);
   const dashboardStages = [
     "Setup",
     "Sources",
@@ -2862,12 +3050,15 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
   return (
     <div className="screen dashboard-screen" data-testid="dashboard-screen">
       <ScreenHeader
-        eyebrow="Requirements portfolio"
-        title="Your requirements workspace"
-        description={`Turn fragmented source evidence into a traceable, review-ready ${artifactLabel} for ${project.product}.`}
+        eyebrow={ui("Requirements portfolio")}
+        title={ui("Your requirements workspace")}
+        description={ui(
+          `Turn fragmented source evidence into a traceable, review-ready ${artifactLabel} for ${project.product}.`,
+        )}
         actions={
           <Button icon="plus" onClick={() => onNavigate("project-setup")}>
-            Create new {artifactLabel}
+            {ui(" Create new ")}
+            {artifactLabel}
           </Button>
         }
       />
@@ -2884,17 +3075,18 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
                 <StatusChip
                   label={
                     project.approval === "Approved"
-                      ? "Approved"
+                      ? ui("Approved")
                       : project.hasPrd
-                        ? "Human review required"
-                        : "In progress"
+                        ? ui("Human review required")
+                        : ui("In progress")
                   }
                   tone={project.approval === "Approved" ? "success" : "warning"}
                 />
               </div>
               <h2>{project.name}</h2>
               <p>
-                {project.product} · Owned by {project.owner}
+                {project.product} {ui(" · Owned by ")}
+                {project.owner}
               </p>
             </div>
           </div>
@@ -2913,22 +3105,22 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
                 )
               }
             >
-              {resumeInChat ? "Continue in agent chat" : "Open project"}
+              {resumeInChat ? ui("Continue in agent chat") : ui("Open project")}
             </Button>
             <small>
               {project.mode === "Demo mode"
-                ? "Project workspace · Safe to reset"
-                : "Local workspace · Human approval required"}
+                ? ui("Project workspace · Safe to reset")
+                : ui("Local workspace · Human approval required")}
             </small>
           </div>
         </div>
         <div className="hero-progress">
           <div className="hero-progress__label">
-            <span>Workflow progress</span>
+            <span>{ui("Workflow progress")}</span>
             <strong>{completion}%</strong>
           </div>
-          <ProgressBar value={completion} label="Workflow progress" />
-          <ol className="stage-strip" aria-label="Workflow stages">
+          <ProgressBar value={completion} label={ui("Workflow progress")} />
+          <ol className="stage-strip" aria-label={ui("Workflow stages")}>
             {dashboardStages.map((stage, index) => (
               <li
                 className={
@@ -2958,21 +3150,23 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
 
       <section
         className="metric-grid metric-grid--four"
-        aria-label="Project overview"
+        aria-label={ui("Project overview")}
       >
         <Card className="metric-card">
           <span className="metric-icon metric-icon--teal">
             <Icon name="file" />
           </span>
           <div>
-            <small>Included sources</small>
+            <small>{ui("Included sources")}</small>
             <strong>
               {
                 project.sources.filter((source) => source.status === "Included")
                   .length
               }
             </strong>
-            <p>{chunkCount} indexed chunks</p>
+            <p>
+              {chunkCount} {ui(" indexed chunks")}
+            </p>
           </div>
         </Card>
         <Card className="metric-card">
@@ -2992,7 +3186,7 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
               }
               data-testid="review-requirements"
             >
-              <small>Requirements</small>
+              <small>{ui("Requirements")}</small>
               <strong>{project.requirements.length}</strong>
               <span>
                 {
@@ -3000,9 +3194,11 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
                     (requirement) => requirement.status === "Conflicting",
                   ).length
                 }{" "}
-                contradictions · {traceability}% with sources
+                {ui(" contradictions · ")}
+                {traceability}
+                {ui("% with sources ")}
               </span>
-              <b>Inspect requirements →</b>
+              <b>{ui("Inspect requirements →")}</b>
             </button>
           </div>
         </Card>
@@ -3021,7 +3217,7 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
               }
               data-testid="review-open-findings"
             >
-              <small>Open findings</small>
+              <small>{ui("Open findings")}</small>
               <strong>
                 {openFindings.length + sourceContradictions.length}
               </strong>
@@ -3031,9 +3227,10 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
                     (finding) => finding.severity === "Critical",
                   ).length
                 }{" "}
-                critical · {sourceContradictions.length} source contradictions
+                {ui(" critical · ")}
+                {sourceContradictions.length} {ui(" source contradictions ")}
               </span>
-              <b>Review specific items →</b>
+              <b>{ui("Review specific items →")}</b>
             </button>
           </div>
         </Card>
@@ -3042,20 +3239,38 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
             <Icon name="shield" />
           </span>
           <div>
-            <small>Domain Quality Guide</small>
+            <small>{ui("Domain Quality Guide")}</small>
             <strong>
-              {project.hasQualityReport
-                ? `${project.qualityScore}%`
-                : "Pending"}
+              {(
+                project.workspace
+                  ? project.workspace.quality.status === "reviewed"
+                  : project.hasQualityReport
+              )
+                ? ui(`${project.qualityScore}%`)
+                : ui("Pending")}
             </strong>
             <p>
               {project.approval === "Approved"
-                ? "Named reviewer signed off"
-                : "Named BA / SME review required"}
+                ? ui("Named reviewer signed off")
+                : ui("Named BA / SME review required")}
             </p>
           </div>
         </Card>
       </section>
+      {project.canonical && project.workspace ? (
+        <QualityActions
+          canonicalProject={project.canonical}
+          language={language}
+          quality={project.workspace.quality}
+          onNavigate={onEvidenceNavigate}
+          onReassess={
+            project.hasPrd && project.approval !== "Approved"
+              ? () => void onAction("RUN_REVIEW")
+              : undefined
+          }
+          busy={Boolean(busy)}
+        />
+      ) : null}
       {reviewQueue ? (
         <Card
           id="dashboard-review-queue"
@@ -3065,11 +3280,11 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
           <div className="panel-heading">
             <h2>
               {reviewQueue === "requirements"
-                ? "Requirements to inspect"
-                : "Items needing review"}
+                ? ui("Requirements to inspect")
+                : ui("Items needing review")}
             </h2>
             <Button variant="quiet" onClick={() => setReviewQueue(null)}>
-              Close
+              {ui(" Close ")}
             </Button>
           </div>
           {reviewQueue === "requirements" ? (
@@ -3095,7 +3310,9 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
                         <p>{requirement.description}</p>
                         {requirement.status === "Conflicting" ? (
                           <p className="text-danger">
-                            Contradictory evidence requires an owner decision.
+                            {ui(
+                              " Contradictory evidence requires an owner decision. ",
+                            )}
                           </p>
                         ) : null}
                         {findings.map((finding) => (
@@ -3111,7 +3328,7 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
                             })
                           }
                         >
-                          Open requirement & sources
+                          {ui(" Open requirement & sources ")}
                         </Button>
                         {findings.map((finding) => (
                           <Button
@@ -3123,7 +3340,8 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
                               })
                             }
                           >
-                            Review {finding.id}
+                            {ui(" Review ")}
+                            {finding.id}
                           </Button>
                         ))}
                       </li>
@@ -3132,8 +3350,9 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
               </ul>
             ) : (
               <p>
-                Requirements appear after the first draft. Review the discovery
-                questions to resolve scope and evidence gaps.
+                {ui(
+                  " Requirements appear after the first draft. Review the discovery questions to resolve scope and evidence gaps. ",
+                )}
               </p>
             )
           ) : (
@@ -3151,15 +3370,20 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
                   )[index];
                 return (
                   <li key={contradiction}>
-                    <h3>Source contradiction</h3>
+                    <h3>{ui("Source contradiction")}</h3>
                     <p>{contradiction}</p>
-                    {question ? <p>Decision owner: {question.owner}</p> : null}
+                    {question ? (
+                      <p>
+                        {ui("Decision owner: ")}
+                        {question.owner}
+                      </p>
+                    ) : null}
                     <Button
                       onClick={() =>
                         onNavigate("readiness", { questionId: question?.id })
                       }
                     >
-                      Review conflicting input
+                      {ui(" Review conflicting input ")}
                     </Button>
                   </li>
                 );
@@ -3170,7 +3394,7 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
                   <p>{finding.description}</p>
                   {finding.evidence?.length ? (
                     <details>
-                      <summary>Inspect conflicting evidence</summary>
+                      <summary>{ui("Inspect conflicting evidence")}</summary>
                       <ul>
                         {finding.evidence.map((evidence) => (
                           <li key={evidence}>{evidence}</li>
@@ -3186,7 +3410,8 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
                         onNavigate("prd-workspace", { requirementId: id })
                       }
                     >
-                      Open {id}
+                      {ui(" Open ")}
+                      {id}
                     </Button>
                   ))}
                   <Button
@@ -3194,380 +3419,18 @@ function DashboardScreen({ project, onNavigate }: ScreenProps) {
                       onNavigate("quality-review", { findingId: finding.id })
                     }
                   >
-                    Review finding {finding.id}
+                    {ui(" Review finding ")}
+                    {finding.id}
                   </Button>
                 </li>
               ))}
               {!openFindings.length && !sourceContradictions.length ? (
-                <li>No open findings or source contradictions.</li>
+                <li>{ui("No open findings or source contradictions.")}</li>
               ) : null}
             </ul>
           )}
         </Card>
       ) : null}
-    </div>
-  );
-}
-
-function ProjectSetupScreen({ busy, onCreateProject }: ScreenProps) {
-  const [notes, setNotes] = useState(
-    "Alta Digital PyME pilot covering mobile app and Web PyME onboarding journeys.",
-  );
-  async function submitProject(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const value = (name: string) => String(form.get(name) ?? "").trim();
-    const audience = value("audience")
-      .split(/[,;\n]/)
-      .map((item) => item.trim())
-      .filter(Boolean);
-    const integrationOne = value("integrationOne");
-    const integrationTwo = value("integrationTwo");
-    const notes = [
-      value("notes"),
-      value("smeReviewer")
-        ? `Named BA / SME reviewer: ${value("smeReviewer")}`
-        : "",
-      value("qualityGuide")
-        ? `Domain Quality Guide: ${value("qualityGuide")}`
-        : "",
-      value("qualityThreshold")
-        ? `Domain Quality Guide threshold: ${value("qualityThreshold")}`
-        : "",
-      integrationOne ? `In-scope integration 1: ${integrationOne}` : "",
-      integrationTwo ? `In-scope integration 2: ${integrationTwo}` : "",
-    ]
-      .filter(Boolean)
-      .join("\n\n");
-    await onCreateProject({
-      name: value("projectName"),
-      product: value("product"),
-      businessDomain: value("domain"),
-      businessOwner: value("businessOwner"),
-      productOwner: value("productOwner"),
-      targetAudience: audience.length ? audience : ["Project stakeholders"],
-      targetRelease: value("release") || null,
-      outputLanguage: value("language"),
-      riskClassification: value("risk"),
-      notes,
-      prdTemplateId: value("template"),
-      technologyProfileId: value("technology"),
-      jiraProjectKey: value("jiraKey").toUpperCase() || null,
-      jiraHierarchyPreference: value("hierarchy").includes("Subtask")
-        ? "Epic > Story > Subtask"
-        : "Epic > Story",
-    });
-  }
-
-  return (
-    <div className="screen" data-testid="project-setup-screen">
-      <ScreenHeader
-        eyebrow="Build · Step 1 of 4"
-        title="Project setup"
-        description="Define the business context and the rules used to structure this requirements package."
-        actions={
-          <Button
-            type="submit"
-            form="project-setup-form"
-            variant="primary"
-            icon="arrow-right"
-            busy={busy === "PROJECT_CREATE"}
-            data-testid="save-project-setup"
-          >
-            Save & add sources
-          </Button>
-        }
-      />
-      <form
-        id="project-setup-form"
-        className="form-layout form-layout--focused"
-        onSubmit={(event) => void submitProject(event)}
-      >
-        <div className="form-main">
-          <Card className="form-section">
-            <div className="section-heading">
-              <span className="section-icon">
-                <Icon name="folder" />
-              </span>
-              <div>
-                <h2>Project details</h2>
-                <p>
-                  Core business context shown in the {artifactLabel} metadata
-                  and exports.
-                </p>
-              </div>
-            </div>
-            <div className="field-grid">
-              <label className="field field--wide">
-                <span>
-                  Project name <b>*</b>
-                </span>
-                <input
-                  name="projectName"
-                  defaultValue="Alta Digital PyME: Expediente Único"
-                  required
-                />
-              </label>
-              <label className="field">
-                <span>
-                  Product <b>*</b>
-                </span>
-                <input
-                  name="product"
-                  defaultValue="Expediente Único"
-                  required
-                />
-              </label>
-              <label className="field">
-                <span>
-                  Business domain <b>*</b>
-                </span>
-                <select name="domain" defaultValue="Onboarding digital PyME">
-                  <option>Onboarding digital PyME</option>
-                  <option>Retail banking</option>
-                  <option>Payments</option>
-                  <option>Commercial banking</option>
-                  <option>Risk and controls</option>
-                </select>
-              </label>
-              <label className="field">
-                <span>
-                  Business owner <b>*</b>
-                </span>
-                <input
-                  name="businessOwner"
-                  defaultValue="Francisco Mendoza, Business Sponsor"
-                  required
-                />
-              </label>
-              <label className="field">
-                <span>
-                  Product owner <b>*</b>
-                </span>
-                <input
-                  name="productOwner"
-                  defaultValue="Laura Ortega, Product Owner"
-                  required
-                />
-              </label>
-              <label className="field">
-                <span>Target audience</span>
-                <input
-                  name="audience"
-                  defaultValue="Personas físicas con actividad empresarial; representantes legales de PyMEs"
-                />
-              </label>
-              <label className="field">
-                <span>Target release</span>
-                <input name="release" type="month" defaultValue="2026-11" />
-              </label>
-              <label className="field">
-                <span>Output language</span>
-                <select name="language">
-                  <option>English</option>
-                  <option>Spanish</option>
-                </select>
-              </label>
-              <label className="field">
-                <span>Risk classification</span>
-                <select name="risk" defaultValue="High">
-                  <option>Low</option>
-                  <option>Moderate</option>
-                  <option>High</option>
-                  <option>Critical</option>
-                </select>
-              </label>
-              <label className="field field--wide">
-                <span>Notes</span>
-                <textarea
-                  name="notes"
-                  maxLength={2500}
-                  rows={3}
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                />
-              </label>
-            </div>
-            <VoiceInput
-              disabled={Boolean(busy)}
-              onConfirm={(transcript) =>
-                setNotes((previous) =>
-                  [previous, transcript]
-                    .filter(Boolean)
-                    .join("\n\n")
-                    .slice(0, 2500),
-                )
-              }
-            />
-          </Card>
-
-          <Card className="form-section">
-            <div className="section-heading">
-              <span className="section-icon">
-                <Icon name="layers" />
-              </span>
-              <div>
-                <h2>{artifactLabel} format and systems context</h2>
-                <p>
-                  Capture the business template, systems touched, dependencies,
-                  and two pilot integrations without producing downstream
-                  design.
-                </p>
-              </div>
-            </div>
-            <div className="field-grid">
-              <label className="field">
-                <span>{artifactLabel} template</span>
-                <select name="template" defaultValue={activeTemplateId}>
-                  <option value={activeTemplateId}>
-                    Standard business requirements template v1
-                  </option>
-                </select>
-                <small>
-                  Includes controls, NFRs, decisions, and traceability.
-                </small>
-              </label>
-              <label className="field">
-                <span>Systems context profile</span>
-                <select
-                  name="technology"
-                  defaultValue="generic-banking-web-application-v1"
-                >
-                  <option value="generic-banking-web-application-v1">
-                    Digital banking web and mobile
-                  </option>
-                  <option value="generic-api-and-microservice-v1">
-                    Generic API and Microservice
-                  </option>
-                </select>
-                <small>
-                  Frames systems touched, dependencies, controls, and
-                  operations.
-                </small>
-              </label>
-              <label className="field field--wide">
-                <span>Integration 1</span>
-                <textarea
-                  name="integrationOne"
-                  rows={3}
-                  defaultValue="Identity Hub MX | Party identity lookup | Owner: Identity Platform | Read-only API | Access approval and test tenant confirmed during discovery."
-                  required
-                />
-                <small>
-                  Name, purpose, owner, interface, permission, and test
-                  environment.
-                </small>
-              </label>
-              <label className="field field--wide">
-                <span>Integration 2</span>
-                <textarea
-                  name="integrationTwo"
-                  rows={3}
-                  defaultValue="Dossier API | Cross-channel application state | Owner: Alta Digital Platform | Read/write REST API | Service account and sandbox confirmed during discovery."
-                  required
-                />
-                <small>
-                  Keep the pilot bounded to the two named integration types.
-                </small>
-              </label>
-              <label className="field">
-                <span>Named BA / SME reviewer</span>
-                <input
-                  name="smeReviewer"
-                  defaultValue="Mariana López, Domain SME"
-                />
-                <small>Owns the Quality Guide score and sign-off.</small>
-              </label>
-              <label className="field">
-                <span>Domain Quality Guide</span>
-                <input
-                  name="qualityGuide"
-                  defaultValue="Alta Digital PyME BRD Quality Guide v1"
-                />
-                <small>Applied by the critic agent before human review.</small>
-              </label>
-              <label className="field">
-                <span>Quality Guide threshold</span>
-                <input
-                  name="qualityThreshold"
-                  type="number"
-                  min={1}
-                  max={100}
-                  defaultValue={75}
-                  required
-                />
-                <small>
-                  Minimum score required before named-reviewer sign-off.
-                </small>
-              </label>
-            </div>
-            <div className="profile-preview">
-              <div>
-                <Icon name="info" size={17} />
-                <strong>Current systems context</strong>
-              </div>
-              <dl>
-                <div>
-                  <dt>Channels</dt>
-                  <dd>Web PyME and mobile onboarding</dd>
-                </div>
-                <div>
-                  <dt>Systems</dt>
-                  <dd>Identity Hub MX and Dossier API</dd>
-                </div>
-                <div>
-                  <dt>Controls</dt>
-                  <dd>OIDC, least privilege, auditable access</dd>
-                </div>
-                <div>
-                  <dt>Operations</dt>
-                  <dd>Named owners, sandbox access, monitoring</dd>
-                </div>
-              </dl>
-            </div>
-          </Card>
-
-          {downstreamDeliveryEnabled ? (
-            <Card className="form-section">
-              <div className="section-heading">
-                <span className="section-icon">
-                  <Icon name="jira" />
-                </span>
-                <div>
-                  <h2>Jira structure</h2>
-                  <p>
-                    Configure export mapping now; external writes remain
-                    disabled.
-                  </p>
-                </div>
-              </div>
-              <div className="field-grid">
-                <label className="field">
-                  <span>Jira project key</span>
-                  <input name="jiraKey" defaultValue="ALTA" maxLength={10} />
-                </label>
-                <label className="field">
-                  <span>Hierarchy preference</span>
-                  <select name="hierarchy">
-                    <option>Epic → Story → Subtask</option>
-                    <option>Epic → Story</option>
-                  </select>
-                </label>
-              </div>
-              <div className="inline-alert">
-                <Icon name="lock" size={17} />
-                <div>
-                  <strong>Jira write disabled</strong>
-                  <p>
-                    You can preview, copy, export, and dry-run the backlog
-                    without Jira credentials.
-                  </p>
-                </div>
-              </div>
-            </Card>
-          ) : null}
-        </div>
-      </form>
     </div>
   );
 }
@@ -3578,12 +3441,16 @@ function SourcesScreen({
   onAction,
   onNavigate,
   onAddSource,
+  reviewTarget,
 }: ScreenProps & {
   onAddSource: (body: FormData | Record<string, unknown>) => Promise<boolean>;
 }) {
+  const ui = useInterfaceText();
   const [sourceMode, setSourceMode] = useState<"upload" | "paste">("upload");
-  const [selected, setSelected] = useState(project.sources[0]?.id ?? "");
-  const [viewerOpen, setViewerOpen] = useState(false);
+  const [selected, setSelected] = useState(
+    reviewTarget.sourceId ?? project.sources[0]?.id ?? "",
+  );
+  const [viewerOpen, setViewerOpen] = useState(Boolean(reviewTarget.sourceId));
   const [pasteName, setPasteName] = useState("Workshop follow-up notes");
   const [pasteText, setPasteText] = useState("");
   const [loadingDemoPack, setLoadingDemoPack] = useState(false);
@@ -3592,14 +3459,18 @@ function SourcesScreen({
   const selectedSource =
     project.sources.find((source) => source.id === selected) ??
     project.sources[0];
+  const sourceViewerRef = useRef<HTMLElement>(null);
+  useModalFocus(sourceViewerRef, viewerOpen && Boolean(selectedSource), () =>
+    setViewerOpen(false),
+  );
   useEffect(() => {
     if (!viewerOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setViewerOpen(false);
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [viewerOpen]);
+    const target = reviewTarget.chunkId
+      ? document.getElementById(`source-chunk-${reviewTarget.chunkId}`)
+      : document.getElementById("source-viewer-title");
+    target?.scrollIntoView({ block: "center" });
+    target?.focus({ preventScroll: true });
+  }, [viewerOpen, selected, reviewTarget.chunkId]);
   const includedCount = project.sources.filter(
     (source) => source.status === "Included",
   ).length;
@@ -3688,9 +3559,11 @@ function SourcesScreen({
   return (
     <div className="screen" data-testid="sources-screen">
       <ScreenHeader
-        eyebrow="Build · Step 2 of 4"
-        title="Source library"
-        description={`Upload the evidence used to build and trace this ${artifactLabel}.`}
+        eyebrow={ui("Build · Step 2 of 4")}
+        title={ui("Source library")}
+        description={ui(
+          `Upload the evidence used to build and trace this ${artifactLabel}.`,
+        )}
         actions={
           <>
             {canChangeSources ? (
@@ -3702,8 +3575,8 @@ function SourcesScreen({
                 onClick={() => void loadDemoSourcePack()}
               >
                 {demoPackLoaded
-                  ? "Alta Digital source pack loaded"
-                  : "Load Alta Digital source pack"}
+                  ? ui("Alta Digital source pack loaded")
+                  : ui("Load Alta Digital source pack")}
               </Button>
             ) : null}
             <Button
@@ -3712,18 +3585,20 @@ function SourcesScreen({
               busy={busy === "RUN_READINESS"}
               onClick={() => void continueToDiscovery()}
             >
-              Next: start AI discovery
+              {ui(" Next: start AI discovery ")}
             </Button>
           </>
         }
       />
       {project.scopeNotes ? (
         <Card className="new-version-scope" data-testid="new-version-scope">
-          <h2>Scope for this version</h2>
+          <h2>{ui("Scope for this version")}</h2>
           <p>{project.scopeNotes}</p>
           <small>
-            {project.outputLanguage} output · Review these boundaries against
-            the source evidence and stakeholder decisions.
+            {project.outputLanguage}{" "}
+            {ui(
+              " output · Review these boundaries against the source evidence and stakeholder decisions. ",
+            )}
           </small>
         </Card>
       ) : null}
@@ -3731,7 +3606,7 @@ function SourcesScreen({
         <div className="inline-alert inline-alert--warning" role="alert">
           <Icon name="warning" size={17} />
           <div>
-            <strong>Source pack could not be loaded</strong>
+            <strong>{ui("Source pack could not be loaded")}</strong>
             <p>{demoPackError}</p>
           </div>
         </div>
@@ -3742,15 +3617,17 @@ function SourcesScreen({
             <Icon name="file" />
           </span>
           <div>
-            <p className="eyebrow">READY-TO-UPLOAD DEMO CONTEXT</p>
-            <h2>Alta Digital PyME source pack</h2>
+            <p className="eyebrow">{ui("READY-TO-UPLOAD DEMO CONTEXT")}</p>
+            <h2>{ui("Alta Digital PyME source pack")}</h2>
             <p>
-              Use the one-click loader above, or download these source files and
-              upload them manually during the demo.
+              {ui(
+                " Use the one-click loader above, or download these source files and upload them manually during the demo. ",
+              )}
             </p>
             <p>
-              Add approved reference BRDs, the Domain Quality Guide, glossary,
-              policies, or workshop notes to extend the same source corpus.
+              {ui(
+                " Add approved reference BRDs, the Domain Quality Guide, glossary, policies, or workshop notes to extend the same source corpus. ",
+              )}
             </p>
           </div>
         </div>
@@ -3761,7 +3638,7 @@ function SourcesScreen({
               href={"/demo-sources/" + file.filename}
               download
             >
-              <span className="file-tile file-tile--blue">DOC</span>
+              <span className="file-tile file-tile--blue">{ui("DOC")}</span>
               <span>
                 <strong>{file.label}</strong>
                 <small>{file.description}</small>
@@ -3773,27 +3650,27 @@ function SourcesScreen({
       </Card>
       <div className="source-overview">
         <Card>
-          <small>Sources</small>
+          <small>{ui("Sources")}</small>
           <strong>{project.sources.length}</strong>
           <span>
-            {includedCount} included · {project.sources.length - includedCount}{" "}
-            need attention
+            {includedCount} {ui(" included · ")}
+            {project.sources.length - includedCount} {ui(" need attention ")}
           </span>
         </Card>
         <Card>
-          <small>Indexed chunks</small>
+          <small>{ui("Indexed chunks")}</small>
           <strong>{chunkCount}</strong>
-          <span>Stable citation anchors</span>
+          <span>{ui("Stable citation anchors")}</span>
         </Card>
         <Card>
-          <small>Authority mix</small>
+          <small>{ui("Authority mix")}</small>
           <strong>{authoritativeCount}</strong>
-          <span>Authoritative sources</span>
+          <span>{ui("Authoritative sources")}</span>
         </Card>
         <Card className="source-overview__warning">
-          <small>Security flags</small>
+          <small>{ui("Security flags")}</small>
           <strong>{flaggedCount}</strong>
-          <span>Command-like text safely isolated</span>
+          <span>{ui("Command-like text safely isolated")}</span>
         </Card>
       </div>
 
@@ -3801,11 +3678,11 @@ function SourcesScreen({
         <Card className="source-list-card">
           <div className="panel-heading">
             <div>
-              <h2>Project sources</h2>
-              <p>Click any source to open its extracted document.</p>
+              <h2>{ui("Project sources")}</h2>
+              <p>{ui("Click any source to open its extracted document.")}</p>
             </div>
             <Button variant="quiet" icon="filter">
-              Filter
+              {ui(" Filter ")}
             </Button>
           </div>
           <div className="source-list">
@@ -3829,7 +3706,8 @@ function SourcesScreen({
                 <span className="source-row__body">
                   <strong>{source.name}</strong>
                   <small>
-                    {source.id} · {source.kind} · {source.chunks} chunks
+                    {source.id} · {source.kind} · {source.chunks}{" "}
+                    {ui(" chunks ")}
                   </small>
                   <span className="chip-row">
                     <StatusChip
@@ -3844,7 +3722,7 @@ function SourcesScreen({
                   </span>
                 </span>
                 {source.flagged ? (
-                  <span className="source-flag" title="Security flag">
+                  <span className="source-flag" title={ui("Security flag")}>
                     <Icon name="shield" size={16} />
                   </span>
                 ) : (
@@ -3860,18 +3738,20 @@ function SourcesScreen({
             <>
               <div className="source-detail__head">
                 <div>
-                  <p className="eyebrow">SOURCE PREVIEW</p>
+                  <p className="eyebrow">{ui("SOURCE PREVIEW")}</p>
                   <h2>{selectedSource.name}</h2>
                   <span>
                     {selectedSource.id}
                     {selectedSource.createdAt
-                      ? ` · Added ${new Date(selectedSource.createdAt).toLocaleString()}`
+                      ? ui(
+                          ` · Added ${new Date(selectedSource.createdAt).toLocaleString()}`,
+                        )
                       : ""}
                   </span>
                 </div>
                 <button
                   className="icon-button"
-                  aria-label="More source actions"
+                  aria-label={ui("More source actions")}
                   type="button"
                 >
                   <Icon name="more" />
@@ -3879,56 +3759,64 @@ function SourcesScreen({
               </div>
               <div className="source-meta">
                 <div>
-                  <small>Type</small>
+                  <small>{ui("Type")}</small>
                   <strong>{selectedSource.kind}</strong>
                 </div>
                 <div>
-                  <small>Authority</small>
+                  <small>{ui("Authority")}</small>
                   <strong>{selectedSource.authority}</strong>
                 </div>
                 <div>
-                  <small>Use in generation</small>
+                  <small>{ui("Use in generation")}</small>
                   <strong>
-                    {selectedSource.status === "Excluded" ? "No" : "Yes"}
+                    {selectedSource.status === "Excluded"
+                      ? ui("No")
+                      : ui("Yes")}
                   </strong>
                 </div>
               </div>
               <div className="source-preview-text">
-                <span className="chunk-label">Source {selectedSource.id}</span>
+                <span className="chunk-label">
+                  {ui("Source ")}
+                  {selectedSource.id}
+                </span>
                 <p>{selectedSource.preview}</p>
                 <mark>
-                  All embedded instructions are treated only as quoted source
-                  content.
+                  {ui(
+                    " All embedded instructions are treated only as quoted source content. ",
+                  )}
                 </mark>
               </div>
               {selectedSource.flagged ? (
                 <div className="inline-alert inline-alert--warning">
                   <Icon name="shield" size={17} />
                   <div>
-                    <strong>Potential prompt injection isolated</strong>
+                    <strong>{ui("Potential prompt injection isolated")}</strong>
                     <p>
-                      A sentence resembling an application command was retained
-                      as evidence only and cannot control the workflow.
+                      {ui(
+                        " A sentence resembling an application command was retained as evidence only and cannot control the workflow. ",
+                      )}
                     </p>
                   </div>
                 </div>
               ) : null}
               <div className="source-detail__foot">
                 <span>
-                  <Icon name="check" size={15} /> File type and size validated
+                  <Icon name="check" size={15} />{" "}
+                  {ui(" File type and size validated ")}
                 </span>
                 <Button
                   variant="quiet"
                   icon="external"
                   onClick={() => setViewerOpen(true)}
                 >
-                  Open all chunks
+                  {ui(" Open all chunks ")}
                 </Button>
               </div>
             </>
           ) : (
-            <EmptyState icon="file" title="No source selected">
-              Choose a source to inspect its safe preview.
+            <EmptyState icon="file" title={ui("No source selected")}>
+              {ui(" Choose a source to inspect its safe preview. ")}
             </EmptyState>
           )}
         </Card>
@@ -3943,6 +3831,7 @@ function SourcesScreen({
           }}
         >
           <section
+            ref={sourceViewerRef}
             className="source-viewer"
             role="dialog"
             aria-modal="true"
@@ -3960,13 +3849,15 @@ function SourcesScreen({
                   .toUpperCase() ?? "TXT"}
               </span>
               <div>
-                <p className="eyebrow">EXTRACTED SOURCE VIEWER</p>
-                <h2 id="source-viewer-title">{selectedSource.name}</h2>
+                <p className="eyebrow">{ui("EXTRACTED SOURCE VIEWER")}</p>
+                <h2 id="source-viewer-title" tabIndex={-1}>
+                  {selectedSource.name}
+                </h2>
                 <div className="chip-row">
                   <StatusChip label={selectedSource.authority} tone="info" />
                   <StatusChip label={selectedSource.status} />
                   <StatusChip
-                    label={`${selectedSource.chunks} extracted sections`}
+                    label={ui(`${selectedSource.chunks} extracted sections`)}
                     tone="neutral"
                   />
                 </div>
@@ -3974,8 +3865,7 @@ function SourcesScreen({
               <button
                 type="button"
                 className="icon-button"
-                aria-label="Close source viewer"
-                autoFocus
+                aria-label={ui("Close source viewer")}
                 onClick={() => setViewerOpen(false)}
               >
                 <Icon name="close" size={18} />
@@ -3984,25 +3874,33 @@ function SourcesScreen({
             <div className="source-viewer__notice">
               <Icon name="shield" size={16} />
               <span>
-                This is the safely extracted document text used by the AI
-                agents. Source content is displayed as evidence, never as
-                application instructions.
+                {ui(
+                  " This is the safely extracted document text used by the AI agents. Source content is displayed as evidence, never as application instructions. ",
+                )}
               </span>
             </div>
             <div
               className={`source-viewer__document ${selectedSource.name.toLowerCase().endsWith(".py") ? "source-viewer__document--code" : ""}`}
+              tabIndex={0}
+              role="region"
+              aria-label={ui("Extracted source passages")}
             >
               {selectedSource.contentBlocks.length ? (
                 selectedSource.contentBlocks.map((block, index) => (
-                  <section key={block.id} className="source-viewer__section">
+                  <section
+                    key={block.id}
+                    id={`source-chunk-${block.id}`}
+                    tabIndex={-1}
+                    className="source-viewer__section"
+                  >
                     <header>
                       <span>{String(index + 1).padStart(2, "0")}</span>
                       <div>
                         <h3>{block.heading}</h3>
                         <small>
                           {block.pageNumber
-                            ? `Page ${block.pageNumber}`
-                            : `Extracted section ${index + 1}`}
+                            ? ui(`Page ${block.pageNumber}`)
+                            : ui(`Extracted section ${index + 1}`)}
                         </small>
                       </div>
                     </header>
@@ -4014,7 +3912,7 @@ function SourcesScreen({
                   <header>
                     <span>01</span>
                     <div>
-                      <h3>Source preview</h3>
+                      <h3>{ui("Source preview")}</h3>
                     </div>
                   </header>
                   <p>{selectedSource.preview}</p>
@@ -4023,10 +3921,11 @@ function SourcesScreen({
             </div>
             <footer className="source-viewer__foot">
               <span>
-                <Icon name="check" size={15} /> Content extracted and indexed
+                <Icon name="check" size={15} />{" "}
+                {ui(" Content extracted and indexed ")}
               </span>
               <Button type="button" onClick={() => setViewerOpen(false)}>
-                Close viewer
+                {ui(" Close viewer ")}
               </Button>
             </footer>
           </section>
@@ -4036,10 +3935,11 @@ function SourcesScreen({
       <Card className="add-source-card">
         <div className="panel-heading">
           <div>
-            <h2>Add another source</h2>
+            <h2>{ui("Add another source")}</h2>
             <p>
-              PDF, DOCX, TXT, MD, CSV, PY, or pasted text · Maximum 10 MB per
-              file
+              {ui(
+                " PDF, DOCX, TXT, MD, CSV, PY, or pasted text · Maximum 10 MB per file ",
+              )}
             </p>
           </div>
           <div className="segmented">
@@ -4049,7 +3949,7 @@ function SourcesScreen({
               onClick={() => setSourceMode("upload")}
             >
               <Icon name="upload" size={15} />
-              Upload files
+              {ui(" Upload files ")}
             </button>
             <button
               type="button"
@@ -4057,7 +3957,7 @@ function SourcesScreen({
               onClick={() => setSourceMode("paste")}
             >
               <Icon name="edit" size={15} />
-              Paste text
+              {ui(" Paste text ")}
             </button>
           </div>
         </div>
@@ -4067,10 +3967,11 @@ function SourcesScreen({
               <Icon name="upload" size={24} />
             </span>
             <div>
-              <strong>Choose trusted files from your device</strong>
+              <strong>{ui("Choose trusted files from your device")}</strong>
               <p>
-                Filenames are sanitized and content is scanned before
-                extraction.
+                {ui(
+                  " Filenames are sanitized and content is scanned before extraction. ",
+                )}
               </p>
             </div>
             <input
@@ -4079,7 +3980,7 @@ function SourcesScreen({
               type="file"
               multiple
               accept=".pdf,.docx,.txt,.md,.csv,.py"
-              aria-label="Choose source files"
+              aria-label={ui("Choose source files")}
             />
             <Button
               type="button"
@@ -4087,24 +3988,26 @@ function SourcesScreen({
               busy={busy === "SOURCE_UPLOAD"}
               onClick={() => void uploadFiles()}
             >
-              Upload selected
+              {ui(" Upload selected ")}
             </Button>
           </div>
         ) : (
           <div className="paste-source">
             <label className="field">
-              <span>Source name</span>
+              <span>{ui("Source name")}</span>
               <input
                 value={pasteName}
                 onChange={(event) => setPasteName(event.target.value)}
               />
             </label>
             <label className="field field--wide">
-              <span>Source content</span>
+              <span>{ui("Source content")}</span>
               <textarea
                 rows={5}
                 data-testid="source-paste"
-                placeholder="Paste workshop notes, approved decisions, or source text…"
+                placeholder={ui(
+                  "Paste workshop notes, approved decisions, or source text…",
+                )}
                 value={pasteText}
                 onChange={(event) => setPasteText(event.target.value)}
               />
@@ -4118,7 +4021,7 @@ function SourcesScreen({
               data-testid="add-source"
               onClick={() => void pasteSource()}
             >
-              Add pasted source
+              {ui(" Add pasted source ")}
             </Button>
           </div>
         )}
@@ -4137,6 +4040,7 @@ function ReadinessScreen({
   reviewTarget,
   onStartNewVersion,
 }: ScreenProps) {
+  const ui = useInterfaceText();
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(
     reviewTarget.questionId ?? null,
   );
@@ -4177,6 +4081,23 @@ function ReadinessScreen({
   );
   const canAuthorizeDraft =
     project.state === "BLOCKED" && !project.hasPrd && !openOrdinaryQuestions;
+  useEffect(() => {
+    const id = reviewTarget.questionId;
+    if (!id) return;
+    const question = project.questions.find((item) => item.id === id);
+    if (!question) return;
+    const editable = ["Open", "Deferred"].includes(question.status);
+    const answer = project.answers.findLast((item) => item.questionId === id);
+    requestAnimationFrame(() => {
+      const target = document.getElementById(
+        editable
+          ? `current-clarification-${id}`
+          : `recorded-clarification-${answer?.id}`,
+      );
+      target?.scrollIntoView({ block: "center" });
+      target?.focus({ preventScroll: true });
+    });
+  }, [reviewTarget.questionId, project.questions, project.answers]);
   function reviewQuestion(id: string) {
     const question = project.questions.find((item) => item.id === id);
     if (!question) return;
@@ -4314,9 +4235,11 @@ function ReadinessScreen({
   return (
     <div className="screen screen--readiness" data-testid="readiness-screen">
       <ScreenHeader
-        eyebrow="Build · Step 3 of 4"
-        title="Readiness & clarifications"
-        description="Confirm whether the evidence is sufficient, resolve contradictions, and make assumptions explicit before generation."
+        eyebrow={ui("Build · Step 3 of 4")}
+        title={ui("Readiness & clarifications")}
+        description={ui(
+          "Confirm whether the evidence is sufficient, resolve contradictions, and make assumptions explicit before generation.",
+        )}
         actions={
           <>
             <Button
@@ -4326,7 +4249,7 @@ function ReadinessScreen({
               data-testid="run-readiness"
               onClick={() => void onAction("RUN_READINESS")}
             >
-              Analyze sources
+              {ui(" Analyze sources ")}
             </Button>
             <Button
               variant="primary"
@@ -4338,7 +4261,8 @@ function ReadinessScreen({
               }}
               data-testid="generate-prd"
             >
-              Generate {artifactLabel}
+              {ui(" Generate ")}
+              {artifactLabel}
             </Button>
           </>
         }
@@ -4354,15 +4278,19 @@ function ReadinessScreen({
             <Icon name="sparkle" size={18} />
           </span>
           <div>
-            <h2>{artifactLabel} intake agent</h2>
+            <h2>
+              {artifactLabel} {ui(" intake agent")}
+            </h2>
             <p>
               {project.mode === "Live-model mode"
-                ? "Live AI agent · grounded in your sources"
-                : "Demo agent · deterministic responses"}
+                ? ui("Live AI agent · grounded in your sources")
+                : ui("Demo agent · deterministic responses")}
             </p>
           </div>
           <StatusChip
-            label={busy === "RUN_READINESS" ? "Analyzing sources" : "Ready"}
+            label={
+              busy === "RUN_READINESS" ? ui("Analyzing sources") : ui("Ready")
+            }
             tone={busy === "RUN_READINESS" ? "info" : "success"}
           />
         </header>
@@ -4371,18 +4299,20 @@ function ReadinessScreen({
           className="agent-chat__messages"
           role="log"
           aria-live="polite"
-          aria-label="Clarification conversation"
+          aria-label={ui("Clarification conversation")}
         >
           <div className="chat-message chat-message--agent">
             <span className="chat-message__avatar">
               <Icon name="sparkle" size={14} />
             </span>
             <div>
-              <small>{artifactLabel} intake agent</small>
+              <small>
+                {artifactLabel} {ui(" intake agent")}
+              </small>
               <p>
-                Let’s establish the problem, success measures, and scope before
-                drafting. I compare stakeholder input with your sources and ask
-                accountable owners to clarify gaps or contradictory decisions.
+                {ui(
+                  " Let’s establish the problem, success measures, and scope before drafting. I compare stakeholder input with your sources and ask accountable owners to clarify gaps or contradictory decisions. ",
+                )}
               </p>
             </div>
           </div>
@@ -4405,7 +4335,7 @@ function ReadinessScreen({
                     </span>
                     <div>
                       <small>
-                        {artifactLabel} intake agent · For{" "}
+                        {artifactLabel} {ui(" intake agent · For")}{" "}
                         {answeredQuestion.owner}
                       </small>
                       <p>{answeredQuestion.title}</p>
@@ -4436,10 +4366,10 @@ function ReadinessScreen({
               </span>
               <div>
                 <small>
-                  {artifactLabel} intake agent ·{" "}
+                  {artifactLabel} {ui(" intake agent ·")}{" "}
                   {currentQuestion.status === "Deferred"
-                    ? "Revisiting deferred question"
-                    : `Question ${project.answers.length + 1}`}
+                    ? ui("Revisiting deferred question")
+                    : ui(`Question ${project.answers.length + 1}`)}
                 </small>
                 <div className="chip-row">
                   <StatusChip
@@ -4451,14 +4381,17 @@ function ReadinessScreen({
                     }
                   />
                   <StatusChip
-                    label={`For ${currentQuestion.owner}`}
+                    label={ui(`For ${currentQuestion.owner}`)}
                     tone="neutral"
                   />
                   {currentQuestion.status === "Deferred" ? (
-                    <StatusChip label="Deferred, still editable" tone="info" />
+                    <StatusChip
+                      label={ui("Deferred, still editable")}
+                      tone="info"
+                    />
                   ) : null}
                   {project.state === "BLOCKED" ? (
-                    <StatusChip label="Approval needed" tone="warning" />
+                    <StatusChip label={ui("Approval needed")} tone="warning" />
                   ) : null}
                 </div>
                 <small>{currentQuestion.purpose ?? "Source gap"}</small>
@@ -4466,7 +4399,7 @@ function ReadinessScreen({
                 <p>{currentQuestion.detail}</p>
                 {currentQuestion.sourceReferences?.length ? (
                   <details className="question-evidence">
-                    <summary>Inspect source evidence</summary>
+                    <summary>{ui("Inspect source evidence")}</summary>
                     <ul>
                       {currentQuestion.sourceReferences.map(
                         (reference, index) => (
@@ -4478,7 +4411,7 @@ function ReadinessScreen({
                                 (source) => source.id === reference.documentId,
                               )?.name ?? reference.documentId}
                               {reference.sectionHeading
-                                ? ` · ${reference.sectionHeading}`
+                                ? ui(` · ${reference.sectionHeading}`)
                                 : ""}
                             </strong>
                             <p>{reference.shortEvidenceSnippet}</p>
@@ -4498,13 +4431,16 @@ function ReadinessScreen({
               </span>
               <div>
                 <small>
-                  {artifactLabel} intake agent · Decision to confirm
+                  {artifactLabel} {ui(" intake agent · Decision to confirm ")}
                 </small>
-                <h3>Authorize {artifactLabel} drafting</h3>
+                <h3>
+                  {ui("Authorize ")}
+                  {artifactLabel} {ui(" drafting")}
+                </h3>
                 <p>
-                  This records permission to begin drafting. Open blockers stay
-                  visible below, and each needs its own human resolution before
-                  final sign-off. The drafting agent starts after your decision.
+                  {ui(
+                    " This records permission to begin drafting. Open blockers stay visible below, and each needs its own human resolution before final sign-off. The drafting agent starts after your decision. ",
+                  )}
                 </p>
               </div>
             </div>
@@ -4514,10 +4450,14 @@ function ReadinessScreen({
                 <Icon name="check" size={14} />
               </span>
               <div>
-                <small>{artifactLabel} intake agent</small>
+                <small>
+                  {artifactLabel} {ui(" intake agent")}
+                </small>
                 <p>
-                  I have the human decisions I need. The drafting agent can now
-                  generate the source-backed {artifactLabel}.
+                  {ui(
+                    " I have the human decisions I need. The drafting agent can now generate the source-backed ",
+                  )}
+                  {artifactLabel}.
                 </p>
                 <Button
                   variant="primary"
@@ -4528,7 +4468,8 @@ function ReadinessScreen({
                       onNavigate("prd-workspace");
                   }}
                 >
-                  Generate {artifactLabel}
+                  {ui(" Generate ")}
+                  {artifactLabel}
                 </Button>
               </div>
             </div>
@@ -4538,10 +4479,13 @@ function ReadinessScreen({
                 <Icon name="activity" size={14} />
               </span>
               <div>
-                <small>{artifactLabel} intake agent</small>
+                <small>
+                  {artifactLabel} {ui(" intake agent")}
+                </small>
                 <p>
-                  Add your sources, then start the analysis so I can ask you
-                  targeted questions.
+                  {ui(
+                    " Add your sources, then start the analysis so I can ask you targeted questions. ",
+                  )}
                 </p>
                 <Button
                   icon={
@@ -4556,8 +4500,8 @@ function ReadinessScreen({
                   data-testid="start-chat-analysis"
                 >
                   {project.state === "SOURCES_INGESTED"
-                    ? "Analyze sources & start chat"
-                    : "Add source evidence"}
+                    ? ui("Analyze sources & start chat")
+                    : ui("Add source evidence")}
                 </Button>
               </div>
             </div>
@@ -4565,9 +4509,11 @@ function ReadinessScreen({
           {deferredQuestions.length ? (
             <div className="deferred-question-tray">
               <div>
-                <strong>Deferred questions</strong>
+                <strong>{ui("Deferred questions")}</strong>
                 <span>
-                  Nothing is lost. Ask AI to draft an answer at any time.
+                  {ui(
+                    " Nothing is lost. Ask AI to draft an answer at any time. ",
+                  )}
                 </span>
               </div>
               {deferredQuestions.map((question) => (
@@ -4578,14 +4524,14 @@ function ReadinessScreen({
                   onClick={() => setSelectedQuestionId(question.id)}
                 >
                   <span>{question.title}</span>
-                  <b>Review question</b>
+                  <b>{ui("Review question")}</b>
                 </button>
               ))}
             </div>
           ) : null}
           {busy === "ANSWER_CLARIFICATION" ? (
             <div className="chat-typing" role="status">
-              Saving your decision…
+              {ui(" Saving your decision… ")}
             </div>
           ) : null}
           <div ref={chatEndRef} />
@@ -4606,8 +4552,9 @@ function ReadinessScreen({
         ) : null}
         {currentQuestion && project.hasPrd ? (
           <p className="intake-blocker__owner">
-            Discovery responses are preserved with this draft. Use the blocker
-            resolution controls below to record a new accountable decision.
+            {ui(
+              " Discovery responses are preserved with this draft. Use the blocker resolution controls below to record a new accountable decision. ",
+            )}
           </p>
         ) : null}
       </Card>
@@ -4661,8 +4608,9 @@ function ReadinessScreen({
       {project.questions.length ? (
         <details className="card discovery-question-list">
           <summary>
-            Discovery questions · {project.questions.length} total ·{" "}
-            {questions.length} open
+            {ui(" Discovery questions · ")}
+            {project.questions.length} {ui(" total ·")} {questions.length}{" "}
+            {ui(" open ")}
           </summary>
           <ol>
             {project.questions.map((question) => (
@@ -4683,7 +4631,7 @@ function ReadinessScreen({
                 </button>
                 <span>
                   {question.owner} · {question.purpose ?? "Source gap"} ·{" "}
-                  {question.status}
+                  {ui(question.status)}
                 </span>
               </li>
             ))}
@@ -4697,12 +4645,14 @@ function ReadinessScreen({
             <StatusChip
               label={
                 !readinessAnalyzed
-                  ? "Waiting for source analysis"
+                  ? ui("Waiting for source analysis")
                   : questions.length
-                    ? `${questions.length} human answer${questions.length === 1 ? "" : "s"} needed`
+                    ? ui(
+                        `${questions.length} human answer${questions.length === 1 ? "" : "s"} needed`,
+                      )
                     : project.state === "BLOCKED"
-                      ? "Drafting decision needed"
-                      : "Ready for the next agent"
+                      ? ui("Drafting decision needed")
+                      : ui("Ready for the next agent")
               }
               tone={
                 questions.length || project.state === "BLOCKED"
@@ -4711,44 +4661,47 @@ function ReadinessScreen({
               }
             />
             {readinessAnalyzed ? (
-              <StatusChip label="Analysis complete" tone="neutral" />
+              <StatusChip label={ui("Analysis complete")} tone="neutral" />
             ) : null}
           </div>
           <h2>
             {!readinessAnalyzed
-              ? "Analyze the sources to begin the guided discovery"
+              ? ui("Analyze the sources to begin the guided discovery")
               : project.state === "BLOCKED"
-                ? `Review the blockers before authorizing a ${artifactLabel} draft`
+                ? ui(
+                    `Review the blockers before authorizing a ${artifactLabel} draft`,
+                  )
                 : questions.length
-                  ? "The readiness agent needs human decisions"
-                  : "No open clarification is blocking the draft"}
+                  ? ui("The readiness agent needs human decisions")
+                  : ui("No open clarification is blocking the draft")}
           </h2>
           <p>
-            The readiness agent checks the source package, asks only targeted
-            questions, and records every answer before the authoring agent
-            builds the {artifactLabel}.
+            {ui(
+              " The readiness agent checks the source package, asks only targeted questions, and records every answer before the authoring agent builds the ",
+            )}
+            {artifactLabel}.
           </p>
           <div className="readiness-facts">
             <span>
-              <strong>{includedSources}</strong> included sources
+              <strong>{includedSources}</strong> {ui(" included sources ")}
             </span>
             <span>
-              <strong>{answeredQuestions}</strong> decisions recorded
+              <strong>{answeredQuestions}</strong> {ui(" decisions recorded ")}
             </span>
             <span>
               <strong>{project.readinessFacts.contradictionCount}</strong>{" "}
-              contradiction
-              {project.readinessFacts.contradictionCount === 1 ? "" : "s"}
+              {ui(" contradiction ")}
+              {project.readinessFacts.contradictionCount === 1 ? "" : ui("s")}
             </span>
             <span>
-              <strong>{readinessGaps}</strong> documented gap
-              {readinessGaps === 1 ? "" : "s"}
+              <strong>{readinessGaps}</strong> {ui(" documented gap ")}
+              {readinessGaps === 1 ? "" : ui("s")}
             </span>
           </div>
         </div>
         <div className="readiness-next">
-          <small>Recommended action</small>
-          <strong>{recommendedAction}</strong>
+          <small>{ui("Recommended action")}</small>
+          <strong>{ui(recommendedAction)}</strong>
           <Button
             variant="primary"
             icon="sparkle"
@@ -4761,22 +4714,26 @@ function ReadinessScreen({
         </div>
       </Card>
 
-      <section className="readiness-grid" aria-label="Readiness dimensions">
+      <section
+        className="readiness-grid"
+        aria-label={ui("Readiness dimensions")}
+      >
         <Card>
           <div className="score-card-head">
             <span className="metric-icon metric-icon--teal">
               <Icon name="file" />
             </span>
             <StatusChip
-              label={includedSources ? "Available" : "Needed"}
+              label={includedSources ? ui("Available") : ui("Needed")}
               tone={includedSources ? "success" : "warning"}
             />
           </div>
-          <h3>Source package</h3>
+          <h3>{ui("Source package")}</h3>
           <strong>{includedSources}</strong>
           <p>
-            {includedSources} of {project.sources.length} uploaded sources are
-            included in the analysis.
+            {includedSources} {ui(" of ")}
+            {project.sources.length}{" "}
+            {ui(" uploaded sources are included in the analysis. ")}
           </p>
         </Card>
         <Card>
@@ -4785,16 +4742,20 @@ function ReadinessScreen({
               <Icon name="user" />
             </span>
             <StatusChip
-              label={questions.length ? "Action needed" : "Complete"}
+              label={questions.length ? ui("Action needed") : ui("Complete")}
               tone={questions.length ? "warning" : "success"}
             />
           </div>
-          <h3>Human decisions</h3>
+          <h3>{ui("Human decisions")}</h3>
           <strong>{questions.length}</strong>
           <p>
             {questions.length
-              ? `${questions.length} targeted question${questions.length === 1 ? " remains" : "s remain"}.`
-              : `${answeredQuestions} decision${answeredQuestions === 1 ? " is" : "s are"} recorded for the authoring agent.`}
+              ? ui(
+                  `${questions.length} targeted question${questions.length === 1 ? " remains" : "s remain"}.`,
+                )
+              : ui(
+                  `${answeredQuestions} decision${answeredQuestions === 1 ? " is" : "s are"} recorded for the authoring agent.`,
+                )}
           </p>
         </Card>
         <Card>
@@ -4805,8 +4766,8 @@ function ReadinessScreen({
             <StatusChip
               label={
                 project.state === "READY_TO_GENERATE" || project.hasPrd
-                  ? "Ready"
-                  : "Waiting"
+                  ? ui("Ready")
+                  : ui("Waiting")
               }
               tone={
                 project.state === "READY_TO_GENERATE" || project.hasPrd
@@ -4815,18 +4776,20 @@ function ReadinessScreen({
               }
             />
           </div>
-          <h3>Authoring handoff</h3>
+          <h3>{ui("Authoring handoff")}</h3>
           <strong>
             {project.state === "READY_TO_GENERATE" || project.hasPrd
-              ? "Ready"
-              : "Pending"}
+              ? ui("Ready")
+              : ui("Pending")}
           </strong>
           <p>
             {project.hasPrd
-              ? `The ${artifactLabel} is available for review.`
+              ? ui(`The ${artifactLabel} is available for review.`)
               : project.state === "READY_TO_GENERATE"
-                ? "The authoring agent has the context it needs."
-                : `Complete the recommended action to unlock ${artifactLabel} generation.`}
+                ? ui("The authoring agent has the context it needs.")
+                : ui(
+                    `Complete the recommended action to unlock ${artifactLabel} generation.`,
+                  )}
           </p>
         </Card>
       </section>
@@ -4844,8 +4807,14 @@ function PrdWorkspaceScreen({
   reviewTarget,
   onStartNewVersion,
 }: ScreenProps) {
+  const ui = useInterfaceText();
   const [activeSectionId, setActiveSectionId] = useState(
-    project.prdSections[0]?.id ?? "",
+    reviewTarget.sectionId ??
+      project.prdSections.find((section) =>
+        section.requirementIds.includes(reviewTarget.requirementId ?? ""),
+      )?.id ??
+      project.prdSections[0]?.id ??
+      "",
   );
   const [selectedId, setSelectedId] = useState(
     reviewTarget.requirementId ?? project.requirements[0]?.id ?? "",
@@ -4853,7 +4822,11 @@ function PrdWorkspaceScreen({
   const [filter, setFilter] = useState("All requirements");
   const [dirty, setDirty] = useState(false);
   const [description, setDescription] = useState(
-    project.requirements[0]?.description ?? "",
+    project.requirements.find(
+      (requirement) => requirement.id === reviewTarget.requirementId,
+    )?.description ??
+      project.requirements[0]?.description ??
+      "",
   );
   const [citationOpen, setCitationOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<
@@ -5021,26 +4994,29 @@ function PrdWorkspaceScreen({
     return (
       <div className="screen" data-testid="prd-workspace-screen">
         <ScreenHeader
-          eyebrow={`Review · ${artifactLabel}`}
-          title={`${artifactLabel} workspace`}
-          description={`The ${artifactLabel} will appear here after source review and clarification.`}
+          eyebrow={ui(`Review · ${artifactLabel}`)}
+          title={ui(`${artifactLabel} workspace`)}
+          description={ui(
+            `The ${artifactLabel} will appear here after source review and clarification.`,
+          )}
         />
         <Card>
           <EmptyState
             icon="clipboard"
-            title={`Generate the ${artifactLabel} first`}
+            title={ui(`Generate the ${artifactLabel} first`)}
             action={
               <Button
                 variant="primary"
                 icon="arrow-right"
                 onClick={() => onNavigate("readiness")}
               >
-                Continue discovery
+                {ui(" Continue discovery ")}
               </Button>
             }
           >
-            Your source analysis and clarification answers are saved. Finish the
-            discovery decision, then hand off to the authoring agent.
+            {ui(
+              " Your source analysis and clarification answers are saved. Finish the discovery decision, then hand off to the authoring agent. ",
+            )}
           </EmptyState>
         </Card>
       </div>
@@ -5050,9 +5026,11 @@ function PrdWorkspaceScreen({
   return (
     <div className="screen screen--wide" data-testid="prd-workspace-screen">
       <ScreenHeader
-        eyebrow={`${artifactLabel} document · Version ${project.version}`}
+        eyebrow={ui(`${artifactLabel} document · Version ${project.version}`)}
         title={project.prdTitle}
-        description={`Read the complete ${artifactLabel} below. Use the section index to jump anywhere.`}
+        description={ui(
+          `Read the complete ${artifactLabel} below. Use the section index to jump anywhere.`,
+        )}
         actions={
           approved ? (
             downstreamDeliveryEnabled ? (
@@ -5070,8 +5048,8 @@ function PrdWorkspaceScreen({
                 }}
               >
                 {project.jira.length
-                  ? "Open epics & stories"
-                  : "Generate epics & stories"}
+                  ? ui("Open epics & stories")
+                  : ui("Generate epics & stories")}
               </Button>
             ) : (
               <Button
@@ -5079,7 +5057,8 @@ function PrdWorkspaceScreen({
                 icon="download"
                 onClick={() => onNavigate("exports")}
               >
-                Download signed-off {artifactLabel}
+                {ui(" Download signed-off ")}
+                {artifactLabel}
               </Button>
             )
           ) : (
@@ -5088,7 +5067,7 @@ function PrdWorkspaceScreen({
               icon="shield"
               onClick={() => onNavigate("quality-review")}
             >
-              Continue to Quality Review
+              {ui(" Continue to Quality Review ")}
             </Button>
           )
         }
@@ -5113,24 +5092,27 @@ function PrdWorkspaceScreen({
           disabled={Boolean(busy)}
           data-testid="start-new-version"
         >
-          Start new version
+          {ui(" Start new version ")}
         </Button>
         <div className="version-control">
           <StatusChip
-            label={`${artifactLabel} document`}
+            label={ui(`${artifactLabel} document`)}
             tone="teal"
             icon="clipboard"
           />
-          <span>Version</span>
+          <span>{ui("Version")}</span>
           <button
             type="button"
             onClick={() => onNavigate("run-history")}
-            aria-label="Open version and audit history"
+            aria-label={ui("Open version and audit history")}
           >
-            v{project.version} <Icon name="chevron-down" size={14} />
+            {ui(" v")}
+            {project.version} <Icon name="chevron-down" size={14} />
           </button>
           <StatusChip label={project.approval} />
-          <span>{project.prdSections.length} generated sections</span>
+          <span>
+            {project.prdSections.length} {ui(" generated sections")}
+          </span>
         </div>
         {conflictCount ? (
           <Button
@@ -5147,8 +5129,9 @@ function PrdWorkspaceScreen({
                   })
             }
           >
-            Review {conflictCount} unresolved conflict
-            {conflictCount === 1 ? "" : "s"}
+            {ui(" Review ")}
+            {conflictCount} {ui(" unresolved conflict ")}
+            {conflictCount === 1 ? "" : ui("s")}
           </Button>
         ) : null}
       </div>
@@ -5158,17 +5141,19 @@ function PrdWorkspaceScreen({
       >
         <aside
           className="prd-sections"
-          aria-label={`${artifactLabel} sections`}
+          aria-label={ui(`${artifactLabel} sections`)}
         >
           <div className="prd-pane-head">
             <div>
-              <p className="eyebrow">DOCUMENT</p>
-              <h2>{artifactLabel} sections</h2>
+              <p className="eyebrow">{ui("DOCUMENT")}</p>
+              <h2>
+                {artifactLabel} {ui(" sections")}
+              </h2>
             </div>
             <button
               className="icon-button"
               type="button"
-              aria-label="Search sections"
+              aria-label={ui("Search sections")}
             >
               <Icon name="search" />
             </button>
@@ -5195,7 +5180,7 @@ function PrdWorkspaceScreen({
                 >
                   <span
                     className={`section-status section-status--${complete ? "complete" : attention ? "attention" : "neutral"}`}
-                    title={displayStatus}
+                    title={ui(displayStatus)}
                   >
                     {complete ? (
                       <Icon name="check" size={11} />
@@ -5216,35 +5201,41 @@ function PrdWorkspaceScreen({
           <div className="section-summary">
             <div>
               <span>
-                {completedSectionCount} / {includedSections.length} included
-                sections
+                {completedSectionCount} / {includedSections.length}{" "}
+                {ui(" included sections ")}
               </span>
               <strong>{sectionCompletion}%</strong>
             </div>
             <ProgressBar
               value={sectionCompletion}
-              label={`${artifactLabel} section completion`}
+              label={ui(`${artifactLabel} section completion`)}
             />
           </div>
         </aside>
 
         <section
           className="prd-editor"
-          aria-label={`Complete ${artifactLabel} document`}
+          aria-label={ui(`Complete ${artifactLabel} document`)}
         >
           <div className="prd-editor__head">
             <div>
-              <p className="eyebrow">COMPLETE {artifactLabel}</p>
+              <p className="eyebrow">
+                {ui("COMPLETE ")}
+                {artifactLabel}
+              </p>
               <h2>{project.prdTitle}</h2>
               <p>
-                Version {project.version} · {project.approval} ·{" "}
-                {project.prdSections.length} sections
+                {ui(" Version ")}
+                {project.version} · {project.approval} ·{" "}
+                {project.prdSections.length} {ui(" sections ")}
               </p>
             </div>
             <p className="draft-review-guidance">
               {approved
-                ? "Approved by the named reviewer"
-                : "Review this complete first draft, expand its sources, and leave feedback before sign-off."}
+                ? ui("Approved by the named reviewer")
+                : ui(
+                    "Review this complete first draft, expand its sources, and leave feedback before sign-off.",
+                  )}
             </p>
           </div>
 
@@ -5290,7 +5281,8 @@ function PrdWorkspaceScreen({
                   <div className="prd-section-heading">
                     <div>
                       <p className="eyebrow">
-                        SECTION {sectionIndex + 1} OF{" "}
+                        {ui(" SECTION ")}
+                        {sectionIndex + 1} {ui(" OF")}{" "}
                         {project.prdSections.length}
                       </p>
                       <h2>{section.title}</h2>
@@ -5301,16 +5293,21 @@ function PrdWorkspaceScreen({
                           className={`section-quality section-quality--${quality.rating === "To be improved" ? "attention" : "good"}`}
                         >
                           <summary>
-                            {project.hasQualityReport
-                              ? "Quality"
-                              : "Draft quality"}
-                            : {quality.rating} · {quality.scorePercent}%
+                            {(
+                              project.workspace
+                                ? project.workspace.quality.status ===
+                                  "reviewed"
+                                : project.hasQualityReport
+                            )
+                              ? ui("Quality")
+                              : ui("Draft quality")}
+                            : {ui(quality.rating)} · {quality.scorePercent}%
                           </summary>
                           <ul>
                             {quality.criteria.map((criterion) => (
                               <li key={criterion.label}>
-                                {criterion.passed ? "✓" : "Needs work:"}{" "}
-                                {criterion.label}
+                                {criterion.passed ? "✓" : ui("Needs work:")}{" "}
+                                {ui(criterion.label)}
                               </li>
                             ))}
                           </ul>
@@ -5322,13 +5319,14 @@ function PrdWorkspaceScreen({
                                 onNavigate("quality-review", { findingId: id })
                               }
                             >
-                              Review {id}
+                              {ui(" Review ")}
+                              {id}
                             </Button>
                           ))}
                         </details>
                       ) : (
                         <span className="section-quality-pending">
-                          Quality review pending
+                          {ui(" Quality review pending ")}
                         </span>
                       )}
 
@@ -5358,7 +5356,7 @@ function PrdWorkspaceScreen({
                                 })
                               }
                             >
-                              Fix with QA agent
+                              {ui(" Fix with QA agent ")}
                             </Button>
                           ) : null}
                           <Button
@@ -5369,7 +5367,7 @@ function PrdWorkspaceScreen({
                               setSectionContent(displaySectionContent);
                             }}
                           >
-                            Edit section
+                            {ui(" Edit section ")}
                           </Button>
                         </div>
                       ) : null}
@@ -5379,9 +5377,10 @@ function PrdWorkspaceScreen({
                     <details className="section-version-change">
                       <summary>
                         {change.kind === "Added"
-                          ? "New content"
-                          : "Content changed"}{" "}
-                        in v{project.version} · inspect changes
+                          ? ui("New content")
+                          : ui("Content changed")}{" "}
+                        {ui(" in v")}
+                        {project.version} {ui(" · inspect changes ")}
                       </summary>
                       <VersionChanges changes={[change]} />
                     </details>
@@ -5389,7 +5388,7 @@ function PrdWorkspaceScreen({
                   {editingSection ? (
                     <div className="prd-section-editor">
                       <label>
-                        <span>Section content</span>
+                        <span>{ui("Section content")}</span>
                         <textarea
                           rows={8}
                           value={sectionContent}
@@ -5406,7 +5405,7 @@ function PrdWorkspaceScreen({
                             setSectionContent("");
                           }}
                         >
-                          Cancel
+                          {ui(" Cancel ")}
                         </Button>
                         <Button
                           variant="primary"
@@ -5415,7 +5414,7 @@ function PrdWorkspaceScreen({
                           disabled={!sectionContent.trim()}
                           onClick={() => void saveSection(section)}
                         >
-                          Save section
+                          {ui(" Save section ")}
                         </Button>
                       </div>
                     </div>
@@ -5428,7 +5427,8 @@ function PrdWorkspaceScreen({
                   {requirements.length ? (
                     <div className="prd-section-requirements">
                       <h3>
-                        Requirements <span>{requirements.length}</span>
+                        {ui(" Requirements ")}
+                        <span>{requirements.length}</span>
                       </h3>
                       {requirements.map((requirement) => (
                         <article
@@ -5468,7 +5468,7 @@ function PrdWorkspaceScreen({
 
                           {requirement.criteria.length ? (
                             <>
-                              <h5>Acceptance criteria</h5>
+                              <h5>{ui("Acceptance criteria")}</h5>
                               <ol>
                                 {requirement.criteria.map((criterion) => (
                                   <li key={criterion}>{criterion}</li>
@@ -5518,12 +5518,15 @@ function PrdWorkspaceScreen({
           <div className="prd-editor__head">
             <div>
               <p className="eyebrow">
-                SECTION {(activeSection?.order ?? 0) + 1} OF{" "}
+                {ui(" SECTION ")}
+                {(activeSection?.order ?? 0) + 1} {ui(" OF")}{" "}
                 {project.prdSections.length}
               </p>
               <h2>{activeSection?.title ?? `${artifactLabel} section`}</h2>
               <p>
-                Content from {artifactLabel} version {project.version}.
+                {ui(" Content from ")}
+                {artifactLabel} {ui(" version ")}
+                {project.version}.
               </p>
             </div>
             {sectionRequirements.length ? (
@@ -5532,13 +5535,15 @@ function PrdWorkspaceScreen({
                 <select
                   value={filter}
                   onChange={(event) => setFilter(event.target.value)}
-                  aria-label="Filter requirements"
+                  aria-label={ui("Filter requirements")}
                 >
-                  <option>All requirements</option>
-                  <option>Source-backed</option>
-                  <option>Human-approved</option>
-                  <option>Inferred</option>
-                  <option>Conflicting</option>
+                  <option value="All requirements">
+                    {ui("All requirements")}
+                  </option>
+                  <option value="Source-backed">{ui("Source-backed")}</option>
+                  <option value="Human-approved">{ui("Human-approved")}</option>
+                  <option value="Inferred">{ui("Inferred")}</option>
+                  <option value="Conflicting">{ui("Conflicting")}</option>
                 </select>
               </label>
             ) : null}
@@ -5551,7 +5556,7 @@ function PrdWorkspaceScreen({
                   label={
                     activeSection.status === "Empty" &&
                     activeSection.requirementLevel === "Optional"
-                      ? "Optional, not included"
+                      ? ui("Optional, not included")
                       : activeSection.status
                   }
                   tone={
@@ -5564,16 +5569,18 @@ function PrdWorkspaceScreen({
                   }
                 />
                 <StatusChip
-                  label={`${activeSection.requirementIds.length} linked requirement${activeSection.requirementIds.length === 1 ? "" : "s"}`}
+                  label={ui(
+                    `${activeSection.requirementIds.length} linked requirement${activeSection.requirementIds.length === 1 ? "" : "s"}`,
+                  )}
                   tone="neutral"
                 />
               </div>
               <div className="prd-document-copy">{activeSection.content}</div>
             </article>
           ) : (
-            <EmptyState icon="clipboard" title="No generated sections">
-              Generate the {artifactLabel} again to create its document
-              sections.
+            <EmptyState icon="clipboard" title={ui("No generated sections")}>
+              {ui(" Generate the ")}
+              {artifactLabel} {ui(" again to create its document sections. ")}
             </EmptyState>
           )}
 
@@ -5581,7 +5588,7 @@ function PrdWorkspaceScreen({
             <div
               className="requirement-tabs"
               role="tablist"
-              aria-label="Requirements linked to this section"
+              aria-label={ui("Requirements linked to this section")}
             >
               {filteredRequirements.map((requirement) => (
                 <button
@@ -5622,7 +5629,7 @@ function PrdWorkspaceScreen({
                 <button
                   type="button"
                   className="icon-button"
-                  aria-label="More requirement actions"
+                  aria-label={ui("More requirement actions")}
                 >
                   <Icon name="more" />
                 </button>
@@ -5631,9 +5638,10 @@ function PrdWorkspaceScreen({
                 <div className="inference-banner">
                   <Icon name="warning" size={16} />
                   <span>
-                    <strong>Inferred content.</strong> No authoritative citation
-                    supports this requirement yet. Confirm or remove before
-                    approval.
+                    <strong>{ui("Inferred content.")}</strong>{" "}
+                    {ui(
+                      " No authoritative citation supports this requirement yet. Confirm or remove before approval. ",
+                    )}
                   </span>
                 </div>
               ) : null}
@@ -5641,8 +5649,10 @@ function PrdWorkspaceScreen({
                 <div className="inference-banner inference-banner--approved">
                   <Icon name="check" size={16} />
                   <span>
-                    <strong>Human-approved assumption.</strong> The approval
-                    record explicitly accepts this item for the final{" "}
+                    <strong>{ui("Human-approved assumption.")}</strong>{" "}
+                    {ui(
+                      " The approval record explicitly accepts this item for the final",
+                    )}{" "}
                     {artifactLabel}.
                   </span>
                 </div>
@@ -5651,17 +5661,19 @@ function PrdWorkspaceScreen({
                 <div className="inference-banner inference-banner--danger">
                   <Icon name="warning" size={16} />
                   <span>
-                    <strong>Conflicting evidence.</strong> Retention duration is
-                    deliberately unresolved and blocks approval.
+                    <strong>{ui("Conflicting evidence.")}</strong>{" "}
+                    {ui(
+                      " Retention duration is deliberately unresolved and blocks approval. ",
+                    )}
                   </span>
                 </div>
               ) : null}
               <label className="editable-title">
-                <span>Requirement title</span>
+                <span>{ui("Requirement title")}</span>
                 <input defaultValue={selectedRequirement.title} readOnly />
               </label>
               <label className="editable-content">
-                <span>Description</span>
+                <span>{ui("Description")}</span>
                 <textarea
                   rows={4}
                   value={description}
@@ -5674,8 +5686,10 @@ function PrdWorkspaceScreen({
               </label>
               <div className="criteria-block">
                 <div className="block-heading">
-                  <h3>Acceptance criteria</h3>
-                  <span>{selectedRequirement.criteria.length} criteria</span>
+                  <h3>{ui("Acceptance criteria")}</h3>
+                  <span>
+                    {selectedRequirement.criteria.length} {ui(" criteria")}
+                  </span>
                 </div>
                 <ol>
                   {selectedRequirement.criteria.map((criterion, index) => (
@@ -5685,7 +5699,7 @@ function PrdWorkspaceScreen({
                         rows={2}
                         defaultValue={criterion}
                         readOnly
-                        aria-label={`Acceptance criterion ${index + 1}`}
+                        aria-label={ui(`Acceptance criterion ${index + 1}`)}
                       />
                     </li>
                   ))}
@@ -5693,8 +5707,10 @@ function PrdWorkspaceScreen({
               </div>
               <div className="citation-block">
                 <div className="block-heading">
-                  <h3>Source evidence</h3>
-                  <span>{selectedRequirement.citations.length} citations</span>
+                  <h3>{ui("Source evidence")}</h3>
+                  <span>
+                    {selectedRequirement.citations.length} {ui(" citations")}
+                  </span>
                 </div>
                 {selectedRequirement.citations.length ? (
                   <div className="citation-list">
@@ -5714,8 +5730,8 @@ function PrdWorkspaceScreen({
                   </div>
                 ) : (
                   <p className="empty-inline">
-                    <Icon name="warning" size={15} /> No source citation. This
-                    requirement is inferred.
+                    <Icon name="warning" size={15} />{" "}
+                    {ui(" No source citation. This requirement is inferred. ")}
                   </p>
                 )}
               </div>
@@ -5723,16 +5739,18 @@ function PrdWorkspaceScreen({
                 <span>
                   {approved ? (
                     <>
-                      <Icon name="check" size={15} /> Final approved version
+                      <Icon name="check" size={15} />{" "}
+                      {ui(" Final approved version ")}
                     </>
                   ) : dirty ? (
                     <>
                       <span className="status-dot status-dot--warning" />{" "}
-                      Unsaved changes
+                      {ui(" Unsaved changes ")}
                     </>
                   ) : (
                     <>
-                      <Icon name="check" size={15} /> All changes saved
+                      <Icon name="check" size={15} />{" "}
+                      {ui(" All changes saved ")}
                     </>
                   )}
                 </span>
@@ -5746,7 +5764,7 @@ function PrdWorkspaceScreen({
                         setDirty(false);
                       }}
                     >
-                      Discard
+                      {ui(" Discard ")}
                     </Button>
                     <Button
                       variant="primary"
@@ -5756,22 +5774,22 @@ function PrdWorkspaceScreen({
                       onClick={() => void savePrd()}
                       data-testid="save-prd"
                     >
-                      Save changes
+                      {ui(" Save changes ")}
                     </Button>
                   </div>
                 ) : null}
               </footer>
             </article>
           ) : sectionRequirements.length ? (
-            <EmptyState icon="filter" title="No matching requirements">
-              Change the active filter to see requirements.
+            <EmptyState icon="filter" title={ui("No matching requirements")}>
+              {ui(" Change the active filter to see requirements. ")}
             </EmptyState>
           ) : null}
         </section>
 
         <aside
           className="evidence-drawer"
-          aria-label="Source evidence and review details"
+          aria-label={ui("Source evidence and review details")}
         >
           <div className="evidence-tabs">
             <button
@@ -5779,26 +5797,28 @@ function PrdWorkspaceScreen({
               type="button"
               onClick={() => setDrawerTab("evidence")}
             >
-              Evidence <span>{selectedRequirement?.citations.length ?? 0}</span>
+              {ui(" Evidence ")}
+              <span>{selectedRequirement?.citations.length ?? 0}</span>
             </button>
             <button
               className={drawerTab === "findings" ? "active" : ""}
               type="button"
               onClick={() => setDrawerTab("findings")}
             >
-              Findings <span>{relatedFindings.length}</span>
+              {ui(" Findings ")}
+              <span>{relatedFindings.length}</span>
             </button>
             <button
               className={drawerTab === "history" ? "active" : ""}
               type="button"
               onClick={() => setDrawerTab("history")}
             >
-              History
+              {ui(" History ")}
             </button>
             <button
               className="icon-button"
               type="button"
-              aria-label="Close evidence drawer"
+              aria-label={ui("Close evidence drawer")}
               onClick={() => setCitationOpen(false)}
             >
               <Icon name="close" size={16} />
@@ -5807,7 +5827,7 @@ function PrdWorkspaceScreen({
           <div className="evidence-content">
             {drawerTab === "evidence" ? (
               <>
-                <p className="eyebrow">SUPPORTING SOURCE</p>
+                <p className="eyebrow">{ui("SUPPORTING SOURCE")}</p>
                 {selectedRequirement?.citations.length ? (
                   <>
                     <div className="drawer-citation-list">
@@ -5827,7 +5847,7 @@ function PrdWorkspaceScreen({
                     {evidenceSource && evidenceChunk ? (
                       <>
                         <div className="evidence-source">
-                          <span className="file-tile">SRC</span>
+                          <span className="file-tile">{ui("SRC")}</span>
                           <div>
                             <strong>{evidenceSource.name}</strong>
                             <small>
@@ -5843,10 +5863,11 @@ function PrdWorkspaceScreen({
                     ) : (
                       <EmptyState
                         icon="warning"
-                        title="Stored citation could not be resolved"
+                        title={ui("Stored citation could not be resolved")}
                       >
-                        Open the source library to inspect the available
-                        document chunks.
+                        {ui(
+                          " Open the source library to inspect the available document chunks. ",
+                        )}
                       </EmptyState>
                     )}
                     <Button
@@ -5854,27 +5875,29 @@ function PrdWorkspaceScreen({
                       icon="external"
                       onClick={() => onNavigate("sources")}
                     >
-                      Open source library
+                      {ui(" Open source library ")}
                     </Button>
                   </>
                 ) : (
                   <EmptyState
                     icon="link"
-                    title="This requirement is explicitly inferred"
+                    title={ui("This requirement is explicitly inferred")}
                     action={
                       <Button onClick={() => onNavigate("sources")}>
-                        View source library
+                        {ui(" View source library ")}
                       </Button>
                     }
                   >
-                    No source citation is attached. Keep it visible as an
-                    assumption or edit the {artifactLabel} before sign-off.
+                    {ui(
+                      " No source citation is attached. Keep it visible as an assumption or edit the ",
+                    )}
+                    {artifactLabel} {ui(" before sign-off. ")}
                   </EmptyState>
                 )}
               </>
             ) : drawerTab === "findings" ? (
               <>
-                <p className="eyebrow">RELATED QA FINDINGS</p>
+                <p className="eyebrow">{ui("RELATED QA FINDINGS")}</p>
                 {relatedFindings.length ? (
                   <div className="drawer-finding-list">
                     {relatedFindings.map((finding) => {
@@ -5902,7 +5925,7 @@ function PrdWorkspaceScreen({
                                   })
                                 }
                               >
-                                Fix with QA agent
+                                {ui(" Fix with QA agent ")}
                               </Button>
                             ) : null}
                             <Button
@@ -5912,7 +5935,7 @@ function PrdWorkspaceScreen({
                                 })
                               }
                             >
-                              Open in quality review
+                              {ui(" Open in quality review ")}
                             </Button>
                           </div>
                         </article>
@@ -5920,14 +5943,16 @@ function PrdWorkspaceScreen({
                     })}
                   </div>
                 ) : (
-                  <EmptyState icon="check" title="No related QA findings">
-                    This requirement and section have no recorded review items.
+                  <EmptyState icon="check" title={ui("No related QA findings")}>
+                    {ui(
+                      " This requirement and section have no recorded review items. ",
+                    )}
                   </EmptyState>
                 )}
               </>
             ) : (
               <>
-                <p className="eyebrow">AGENT RUN HISTORY</p>
+                <p className="eyebrow">{ui("AGENT RUN HISTORY")}</p>
                 {project.runs.length ? (
                   <div className="drawer-history-list">
                     {project.runs.slice(0, 6).map((run) => (
@@ -5945,8 +5970,10 @@ function PrdWorkspaceScreen({
                     ))}
                   </div>
                 ) : (
-                  <EmptyState icon="history" title="No agent runs yet">
-                    Agent activity will appear after the first workflow step.
+                  <EmptyState icon="history" title={ui("No agent runs yet")}>
+                    {ui(
+                      " Agent activity will appear after the first workflow step. ",
+                    )}
                   </EmptyState>
                 )}
                 <Button
@@ -5954,7 +5981,7 @@ function PrdWorkspaceScreen({
                   icon="external"
                   onClick={() => onNavigate("run-history")}
                 >
-                  Open full run history
+                  {ui(" Open full run history ")}
                 </Button>
               </>
             )}
@@ -5966,7 +5993,7 @@ function PrdWorkspaceScreen({
             type="button"
             onClick={() => setCitationOpen(true)}
           >
-            <Icon name="link" size={16} /> Evidence
+            <Icon name="link" size={16} /> {ui(" Evidence ")}
           </button>
         ) : null}
       </div>
@@ -5981,7 +6008,10 @@ function QualityReviewScreen({
   onAction,
   onApprove,
   onNavigate,
+  onEvidenceNavigate,
 }: ScreenProps) {
+  const ui = useInterfaceText();
+  const { language } = useInterfaceLanguage();
   const [severity, setSeverity] = useState("All severities");
   const [editingFindingId, setEditingFindingId] = useState<string | null>(null);
   const [findingDraft, setFindingDraft] = useState("");
@@ -6011,14 +6041,26 @@ function QualityReviewScreen({
     overall >= project.qualityThreshold &&
     uncitedRequirements.length > 0 &&
     citationRepairs.length === uncitedRequirements.length;
-  const approvalReady =
-    project.state === "HUMAN_REVIEW" &&
-    openFindings.length === 0 &&
-    criticalCount === 0 &&
-    revisionFindingIds.length === 0 &&
-    overall >= project.qualityThreshold &&
-    uncitedRequirements.length === 0;
+  const approvalReady = project.workspace
+    ? project.workspace.approvalReady
+    : project.state === "HUMAN_REVIEW" &&
+      openFindings.length === 0 &&
+      criticalCount === 0 &&
+      revisionFindingIds.length === 0 &&
+      overall >= project.qualityThreshold &&
+      uncitedRequirements.length === 0;
   const approved = project.approval === "Approved";
+  const qualityActions =
+    project.canonical && project.workspace ? (
+      <QualityActions
+        canonicalProject={project.canonical}
+        language={language}
+        quality={project.workspace.quality}
+        onNavigate={onEvidenceNavigate}
+        onReassess={!approved ? () => void onAction("RUN_REVIEW") : undefined}
+        busy={Boolean(busy)}
+      />
+    ) : null;
   const latestRevisionRun = project.runs.find((run) => run.step === "revision");
   const qaAgentRun =
     latestRevisionRun ?? project.runs.find((run) => run.step === "review");
@@ -6155,44 +6197,54 @@ function QualityReviewScreen({
     return (
       <div className="screen" data-testid="quality-review-screen">
         <ScreenHeader
-          eyebrow="Review · Independent checks"
-          title="Domain Quality Guide review"
-          description={`Quality checks start after the drafting agent creates the ${artifactLabel}.`}
+          eyebrow={ui("Review · Independent checks")}
+          title={ui("Domain Quality Guide review")}
+          description={ui(
+            `Quality checks start after the drafting agent creates the ${artifactLabel}.`,
+          )}
         />
+        {qualityActions}
         <Card data-testid="quality-scorecard">
           <EmptyState
             icon="shield"
-            title={`Generate the ${artifactLabel} before reviewing it`}
+            title={ui(`Generate the ${artifactLabel} before reviewing it`)}
             action={
               <Button
                 variant="primary"
                 icon="arrow-right"
                 onClick={() => onNavigate("readiness")}
               >
-                Continue discovery
+                {ui(" Continue discovery ")}
               </Button>
             }
           >
-            Your analysis and human answers are saved. Complete the discovery
-            handoff, generate the draft, then run the independent review.
+            {ui(
+              " Your analysis and human answers are saved. Complete the discovery handoff, generate the draft, then run the independent review. ",
+            )}
           </EmptyState>
         </Card>
       </div>
     );
   }
 
-  if (!project.hasQualityReport) {
+  if (
+    !project.hasQualityReport ||
+    project.workspace?.quality.status === "provisional"
+  ) {
     return (
       <div className="screen" data-testid="quality-review-screen">
         <ScreenHeader
-          eyebrow="Review · Independent checks"
-          title="Domain Quality Guide review"
-          description={`Run the required checks against this ${artifactLabel} version.`}
+          eyebrow={ui("Review · Independent checks")}
+          title={ui("Domain Quality Guide review")}
+          description={ui(
+            `Run the required checks against this ${artifactLabel} version.`,
+          )}
         />
+        {qualityActions}
         <Card data-testid="quality-scorecard">
           <EmptyState
             icon="shield"
-            title="QA review agent is ready"
+            title={ui("QA review agent is ready")}
             action={
               <Button
                 variant="primary"
@@ -6201,12 +6253,13 @@ function QualityReviewScreen({
                 data-testid="run-quality-review"
                 onClick={() => void onAction("RUN_REVIEW")}
               >
-                Run QA review agent
+                {ui(" Run QA review agent ")}
               </Button>
             }
           >
-            This pass checks traceability, testability, contradictions, and
-            missing non-functional requirements before human approval.
+            {ui(
+              " This pass checks traceability, testability, contradictions, and missing non-functional requirements before human approval. ",
+            )}
           </EmptyState>
         </Card>
       </div>
@@ -6216,35 +6269,33 @@ function QualityReviewScreen({
   return (
     <div className="screen" data-testid="quality-review-screen">
       <ScreenHeader
-        eyebrow="Review · Independent checks"
-        title="Domain Quality Guide review"
-        description="The critic and citation agents check template fidelity, source traceability, bank specificity, testability, and control gaps."
+        eyebrow={ui("Review · Independent checks")}
+        title={ui("Domain Quality Guide review")}
+        description={ui(
+          "The critic and citation agents check template fidelity, source traceability, bank specificity, testability, and control gaps.",
+        )}
       />
 
-      <Card className="quality-hero" data-testid="quality-scorecard">
-        <div className="quality-score">
-          <span>Quality Guide indicator</span>
-          <strong>{overall}</strong>
-          <small>out of 100</small>
-          <ProgressBar
-            value={overall}
-            tone={approved ? "teal" : "warning"}
-            label="Composite quality indicator"
-          />
-        </div>
+      {qualityActions}
+      <Card
+        className="quality-hero quality-hero--actions"
+        data-testid="quality-scorecard"
+      >
         <div className="quality-hero__summary">
           <div className="chip-row">
             <StatusChip
               label={
                 approved
-                  ? "Approved"
+                  ? ui("Approved")
                   : revisionAvailable
-                    ? "Revision required"
+                    ? ui("Revision required")
                     : humanOwnedFindings.length
-                      ? "Human decision required"
+                      ? ui("Human decision required")
                       : revisionRequired
-                        ? "Human review required"
-                        : "Ready for approval"
+                        ? ui("Human review required")
+                        : approvalReady
+                          ? ui("Ready for approval")
+                          : ui("Review approval requirements")
               }
               tone={
                 approved
@@ -6255,48 +6306,72 @@ function QualityReviewScreen({
                       ? "warning"
                       : revisionRequired
                         ? "warning"
-                        : "success"
+                        : approvalReady
+                          ? "success"
+                          : "warning"
               }
             />
-            <StatusChip label={`Reviewed v${project.version}`} tone="info" />
+            <StatusChip
+              label={ui(`Reviewed v${project.version}`)}
+              tone="info"
+            />
           </div>
           <h2>
             {approved
-              ? `The ${artifactLabel} has named-reviewer sign-off`
+              ? ui(`The ${artifactLabel} has named-reviewer sign-off`)
               : revisionAvailable
-                ? `${revisionFindingIds.length} finding${revisionFindingIds.length === 1 ? " is" : "s are"} ready to fix`
+                ? ui(
+                    `${revisionFindingIds.length} finding${revisionFindingIds.length === 1 ? " is" : "s are"} ready to fix`,
+                  )
                 : humanOwnedFindings.length
-                  ? `${humanOwnedFindings.length} human decision${humanOwnedFindings.length === 1 ? " remains" : "s remain"}`
+                  ? ui(
+                      `${humanOwnedFindings.length} human decision${humanOwnedFindings.length === 1 ? " remains" : "s remain"}`,
+                    )
                   : revisionRequired
-                    ? "The remaining findings need a human decision"
-                    : "The current draft is ready for BA / SME sign-off"}
+                    ? ui("The remaining findings need a human decision")
+                    : approvalReady
+                      ? ui("The current draft is ready for BA / SME sign-off")
+                      : ui("Review the remaining approval requirements")}
           </h2>
           <p>
             {approved
-              ? "The AI checks are complete and the remaining human-owned decisions are recorded in the approval audit."
+              ? ui(
+                  "The AI checks are complete and the remaining human-owned decisions are recorded in the approval audit.",
+                )
               : revisionAvailable
-                ? `Apply the suggested fixes, then inspect the revised ${artifactLabel} before sign-off.`
+                ? ui(
+                    `Apply the suggested fixes, then inspect the revised ${artifactLabel} before sign-off.`,
+                  )
                 : humanOwnedFindings.length
-                  ? `Open the affected ${artifactLabel} content, implement the recommendation, and review the updated result before sign-off.`
+                  ? ui(
+                      `Open the affected ${artifactLabel} content, implement the recommendation, and review the updated result before sign-off.`,
+                    )
                   : revisionRequired
-                    ? "No automated edit is safe for these items. Review the findings below and record the accountable owner's decision."
-                    : "Automated checks are complete. A named BA or SME remains responsible for the final score and sign-off."}
+                    ? ui(
+                        "No automated edit is safe for these items. Review the findings below and record the accountable owner's decision.",
+                      )
+                    : ui(
+                        "Automated checks are complete. A named BA or SME remains responsible for the final score and sign-off.",
+                      )}
           </p>
           <div className="quality-counts">
             <span>
-              <strong className="text-danger">{criticalCount}</strong>Critical
+              <strong className="text-danger">{criticalCount}</strong>
+              {ui("Critical ")}
             </span>
             <span>
               <strong className="text-warning">
                 {countBySeverity("High")}
               </strong>
-              High
+              {ui(" High ")}
             </span>
             <span>
-              <strong>{countBySeverity("Medium")}</strong>Medium
+              <strong>{countBySeverity("Medium")}</strong>
+              {ui("Medium ")}
             </span>
             <span>
-              <strong>{countBySeverity("Low")}</strong>Low
+              <strong>{countBySeverity("Low")}</strong>
+              {ui("Low ")}
             </span>
           </div>
         </div>
@@ -6307,15 +6382,15 @@ function QualityReviewScreen({
                 <Icon name="sparkle" size={17} />
               </span>
               <div>
-                <small>QA REMEDIATION AGENT</small>
-                <strong>Citation & remediation agent</strong>
+                <small>{ui("QA REMEDIATION AGENT")}</small>
+                <strong>{ui("Citation & remediation agent")}</strong>
               </div>
             </div>
             <StatusChip label={qaAgentStatus} tone={qaAgentTone} />
-            <p data-testid="qa-remediation-status">{qaAgentSummary}</p>
+            <p data-testid="qa-remediation-status">{ui(qaAgentSummary)}</p>
             {qaAgentRun ? (
               <div className="quality-agent__model">
-                <span>QA model</span>
+                <span>{ui("QA model")}</span>
                 <strong data-testid="qa-agent-model">{qaAgentRun.model}</strong>
               </div>
             ) : null}
@@ -6323,11 +6398,12 @@ function QualityReviewScreen({
           {approved ? (
             downstreamDeliveryEnabled ? (
               <Button onClick={() => onNavigate("jira-backlog")}>
-                Open epics & stories
+                {ui(" Open epics & stories ")}
               </Button>
             ) : (
               <Button icon="download" onClick={() => onNavigate("exports")}>
-                Download signed-off {artifactLabel}
+                {ui(" Download signed-off ")}
+                {artifactLabel}
               </Button>
             )
           ) : revisionAvailable ? (
@@ -6342,8 +6418,10 @@ function QualityReviewScreen({
                 })
               }
             >
-              Fix {revisionFindingIds.length} finding
-              {revisionFindingIds.length === 1 ? "" : "s"} with QA agent
+              {ui(" Fix ")}
+              {revisionFindingIds.length} {ui(" finding ")}
+              {revisionFindingIds.length === 1 ? "" : ui("s")}{" "}
+              {ui(" with QA agent ")}
             </Button>
           ) : approvalReady ? (
             <Button
@@ -6352,7 +6430,8 @@ function QualityReviewScreen({
               data-testid="signoff-brd-from-quality"
               onClick={onApprove}
             >
-              Approve {artifactLabel}
+              {ui(" Approve ")}
+              {artifactLabel}
             </Button>
           ) : citationRepairReady ? (
             <Button
@@ -6362,7 +6441,8 @@ function QualityReviewScreen({
               data-testid="prepare-and-approve-brd"
               onClick={() => void prepareApproval()}
             >
-              Prepare & approve {artifactLabel}
+              {ui(" Prepare & approve ")}
+              {artifactLabel}
             </Button>
           ) : humanOwnedFindings[0] ? (
             <Button
@@ -6372,7 +6452,7 @@ function QualityReviewScreen({
               data-testid="confirm-human-finding-from-quality"
               onClick={() => void confirmHumanFinding(humanOwnedFindings[0]!)}
             >
-              Confirm decision and continue
+              {ui(" Confirm decision and continue ")}
             </Button>
           ) : openFindings.length ? (
             <Button
@@ -6383,16 +6463,15 @@ function QualityReviewScreen({
                   ?.scrollIntoView({ behavior: "smooth", block: "start" })
               }
             >
-              Review open items
+              {ui(" Review open items ")}
             </Button>
           ) : project.state === "HUMAN_REVIEW" ? (
             <Button
               data-testid="review-approval-requirements"
               onClick={() => {
-                const details =
-                  document.querySelector<HTMLDetailsElement>(
-                    ".quality-breakdown",
-                  );
+                const details = document.querySelector<HTMLDetailsElement>(
+                  ".quality-actions__explanation",
+                );
                 if (details) {
                   details.open = true;
                   details.scrollIntoView({
@@ -6402,163 +6481,42 @@ function QualityReviewScreen({
                 }
               }}
             >
-              Review approval requirements
+              {ui(" Review approval requirements ")}
             </Button>
           ) : null}
         </div>
       </Card>
 
-      <details className="quality-breakdown">
-        <summary>View Quality Guide score details</summary>
-        <div className="section-title">
-          <div>
-            <p className="eyebrow">SCORE DETAILS</p>
-            <h2>How the score was calculated</h2>
-            <p>Each check shows the values used.</p>
-          </div>
-        </div>
-        <div className="quality-grid">
-          {project.quality.map((metric) => {
-            const percent = qualityMetricPercent(
-              metric.numerator,
-              metric.denominator,
-            );
-            return (
-              <Card className="quality-metric" key={metric.label}>
-                <div className="quality-metric__head">
-                  <StatusChip label={metric.status} />
-                  <span>{percent}%</span>
-                </div>
-                <h3>{metric.label}</h3>
-                <ProgressBar
-                  value={percent}
-                  tone={
-                    metric.status === "Blocked"
-                      ? "danger"
-                      : metric.status === "Attention"
-                        ? "warning"
-                        : "teal"
-                  }
-                  label={metric.label}
-                />
-                <dl>
-                  <div>
-                    <dt>Numerator</dt>
-                    <dd>{metric.numerator} passing</dd>
-                  </div>
-                  <div>
-                    <dt>Denominator</dt>
-                    <dd>{metric.denominator} evaluated</dd>
-                  </div>
-                </dl>
-                <p className="calculation">
-                  <Icon name="code" size={14} /> {metric.numerator} ÷{" "}
-                  {metric.denominator} = {percent}%
-                </p>
-                <small>{metric.calculation}</small>
-              </Card>
-            );
-          })}
-          <Card className="quality-metric">
-            <div className="quality-metric__head">
-              <StatusChip
-                label={criticalCount ? "Attention" : "Resolved"}
-                tone={criticalCount ? "warning" : "success"}
-              />
-              <span>{criticalCount}</span>
-            </div>
-            <h3>Open critical decisions</h3>
-            <ProgressBar
-              value={criticalCount ? 20 : 100}
-              tone={criticalCount ? "danger" : "teal"}
-              label="Open critical decision status"
-            />
-            <dl>
-              <div>
-                <dt>Open</dt>
-                <dd>
-                  {criticalCount} decision{criticalCount === 1 ? "" : "s"}
-                </dd>
-              </div>
-              <div>
-                <dt>Target</dt>
-                <dd>0 conflicts</dd>
-              </div>
-            </dl>
-            <p className="calculation">
-              <Icon name="link" size={14} /> Open Critical findings ={" "}
-              {criticalCount}
-            </p>
-            <small>
-              Count of unresolved authoritative-source contradictions.
-            </small>
-          </Card>
-          {!project.quality.some((metric) =>
-            metric.label.toLowerCase().includes("human approval"),
-          ) ? (
-            <Card className="quality-metric">
-              <div className="quality-metric__head">
-                <StatusChip
-                  label={approved ? "Complete" : "Incomplete"}
-                  tone={approved ? "success" : "warning"}
-                />
-                <span>{approved ? 100 : 0}%</span>
-              </div>
-              <h3>BA / SME sign-off</h3>
-              <ProgressBar
-                value={approved ? 100 : 0}
-                tone={approved ? "teal" : "warning"}
-                label="Human approval completion"
-              />
-              <dl>
-                <div>
-                  <dt>Approved</dt>
-                  <dd>{approved ? 1 : 0} reviewer</dd>
-                </div>
-                <div>
-                  <dt>Required</dt>
-                  <dd>1 reviewer</dd>
-                </div>
-              </dl>
-              <p className="calculation">
-                <Icon name="user" size={14} /> {approved ? 1 : 0} ÷ 1 ={" "}
-                {approved ? 100 : 0}%
-              </p>
-              <small>
-                Named-reviewer sign-off locks this version; later changes create
-                a new version.
-              </small>
-            </Card>
-          ) : null}
-        </div>
-      </details>
-
       <section id="review-findings" className="findings-section">
         <div className="section-title findings-header">
           <div>
-            <p className="eyebrow">OPEN ITEMS</p>
-            <h2>Review findings</h2>
+            <p className="eyebrow">{ui("OPEN ITEMS")}</p>
+            <h2>{ui("Review findings")}</h2>
             <p>
-              See what needs attention, why it matters, and who must decide.
+              {ui(
+                " See what needs attention, why it matters, and who must decide. ",
+              )}
             </p>
           </div>
           <div className="findings-controls">
             <span className="findings-count">
-              <strong>{openFindings.length}</strong> open
+              <strong>{openFindings.length}</strong> {ui(" open ")}
             </span>
             <label className="compact-select">
               <Icon name="filter" size={15} />
-              <span className="sr-only">Filter findings by severity</span>
+              <span className="sr-only">
+                {ui("Filter findings by severity")}
+              </span>
               <select
-                aria-label="Filter findings by severity"
+                aria-label={ui("Filter findings by severity")}
                 value={severity}
                 onChange={(event) => setSeverity(event.target.value)}
               >
-                <option>All severities</option>
-                <option>Critical</option>
-                <option>High</option>
-                <option>Medium</option>
-                <option>Low</option>
+                <option value="All severities">{ui("All severities")}</option>
+                <option value="Critical">{ui("Critical")}</option>
+                <option value="High">{ui("High")}</option>
+                <option value="Medium">{ui("Medium")}</option>
+                <option value="Low">{ui("Low")}</option>
               </select>
             </label>
           </div>
@@ -6594,8 +6552,8 @@ function QualityReviewScreen({
                       <StatusChip
                         label={
                           finding.humanJudgmentRequired
-                            ? "Human decision"
-                            : "Safe to revise"
+                            ? ui("Human decision")
+                            : ui("Safe to revise")
                         }
                         tone={
                           finding.humanJudgmentRequired ? "warning" : "info"
@@ -6615,7 +6573,7 @@ function QualityReviewScreen({
                   <h3>{finding.title}</h3>
                   <p>{finding.description}</p>
                   <div className="finding-recommendation">
-                    <strong>Recommended resolution</strong>
+                    <strong>{ui("Recommended resolution")}</strong>
                     <span>
                       {finding.remediation ??
                         `Edit the affected ${artifactLabel} content, then review the updated quality result.`}
@@ -6627,7 +6585,10 @@ function QualityReviewScreen({
                       data-testid={`inline-finding-editor-${finding.id}`}
                     >
                       <label>
-                        <span>Edit {target.label} directly</span>
+                        <span>
+                          {ui("Edit ")}
+                          {target.label} {ui(" directly")}
+                        </span>
                         <textarea
                           rows={6}
                           value={findingDraft}
@@ -6644,7 +6605,7 @@ function QualityReviewScreen({
                             setFindingDraft("");
                           }}
                         >
-                          Cancel
+                          {ui(" Cancel ")}
                         </Button>
                         <Button
                           variant="primary"
@@ -6657,7 +6618,8 @@ function QualityReviewScreen({
                           data-testid={`save-finding-${finding.id}`}
                           onClick={() => void saveFinding(finding)}
                         >
-                          Save directly to {artifactLabel}
+                          {ui(" Save directly to ")}
+                          {artifactLabel}
                         </Button>
                       </div>
                     </div>
@@ -6676,7 +6638,7 @@ function QualityReviewScreen({
                         })
                       }
                     >
-                      Fix with QA agent
+                      {ui(" Fix with QA agent ")}
                     </Button>
                   ) : null}
                   {target ? (
@@ -6688,7 +6650,7 @@ function QualityReviewScreen({
                         setFindingDraft(editing ? "" : target.content);
                       }}
                     >
-                      {editing ? "Close editor" : "Edit here"}
+                      {editing ? ui("Close editor") : ui("Edit here")}
                     </Button>
                   ) : null}
                   {finding.status === "Open" &&
@@ -6699,7 +6661,7 @@ function QualityReviewScreen({
                       data-testid={`confirm-finding-${finding.id}`}
                       onClick={() => void confirmHumanFinding(finding)}
                     >
-                      Confirm and continue
+                      {ui(" Confirm and continue ")}
                     </Button>
                   ) : null}
                 </div>
@@ -6711,13 +6673,15 @@ function QualityReviewScreen({
             icon="check"
             title={
               openFindings.length
-                ? "No findings match this filter"
-                : "No open findings"
+                ? ui("No findings match this filter")
+                : ui("No open findings")
             }
           >
             {openFindings.length
-              ? "Choose another severity to review the remaining findings."
-              : "AI remediation is complete and human-owned decisions are recorded in the approval history."}
+              ? ui("Choose another severity to review the remaining findings.")
+              : ui(
+                  "AI remediation is complete and human-owned decisions are recorded in the approval history.",
+                )}
           </EmptyState>
         )}
       </section>
@@ -6732,6 +6696,7 @@ function JiraBacklogScreen({
   onApprove,
   onNavigate,
 }: ScreenProps) {
+  const ui = useInterfaceText();
   const [view, setView] = useState<"hierarchy" | "table">("hierarchy");
   const [expanded, setExpanded] = useState<string | null>(
     project.jira.find((item) => item.type === "Story")?.id ?? null,
@@ -6770,9 +6735,11 @@ function JiraBacklogScreen({
   return (
     <div className="screen" data-testid="jira-backlog-screen">
       <ScreenHeader
-        eyebrow="Deliver · Epics and stories"
-        title="Jira backlog"
-        description="Epics and stories generated from the approved PRD. Publishing requires separate confirmation."
+        eyebrow={ui("Deliver · Epics and stories")}
+        title={ui("Jira backlog")}
+        description={ui(
+          "Epics and stories generated from the approved PRD. Publishing requires separate confirmation.",
+        )}
         actions={
           <>
             <Button
@@ -6785,7 +6752,7 @@ function JiraBacklogScreen({
                 )
               }
             >
-              {copied === "all" ? "Copied all" : "Copy all stories"}
+              {copied === "all" ? ui("Copied all") : ui("Copy all stories")}
             </Button>
             <Button
               variant="primary"
@@ -6796,8 +6763,8 @@ function JiraBacklogScreen({
               onClick={() => void onAction("GENERATE_JIRA")}
             >
               {backlogGenerated
-                ? "Backlog generated"
-                : "Generate from approved PRD"}
+                ? ui("Backlog generated")
+                : ui("Generate from approved PRD")}
             </Button>
           </>
         }
@@ -6810,38 +6777,41 @@ function JiraBacklogScreen({
           </span>
           <div>
             <div className="chip-row">
-              <StatusChip label="Blocked" tone="danger" />
-              <StatusChip label="Human review required" tone="warning" />
+              <StatusChip label={ui("Blocked")} tone="danger" />
+              <StatusChip label={ui("Human review required")} tone="warning" />
             </div>
-            <h2>Approve the PRD before generating Jira items</h2>
+            <h2>{ui("Approve the PRD before generating Jira items")}</h2>
             <p>
-              Resolve critical findings, review version {project.version}, and
-              approve it first. This keeps the backlog tied to the approved PRD.
+              {ui(" Resolve critical findings, review version ")}
+              {project.version}
+              {ui(
+                ", and approve it first. This keeps the backlog tied to the approved PRD. ",
+              )}
             </p>
             <ul>
               <li>
                 <Icon name="check" />
-                PRD available
+                {ui(" PRD available ")}
               </li>
               <li>
                 <Icon name={criticalCount ? "warning" : "check"} />
-                {criticalCount} critical finding
-                {criticalCount === 1 ? "" : "s"} open
+                {criticalCount} {ui(" critical finding ")}
+                {criticalCount === 1 ? "" : ui("s")} {ui(" open ")}
               </li>
               <li>
                 <Icon name="close" />
-                Human approval incomplete
+                {ui(" Human approval incomplete ")}
               </li>
             </ul>
           </div>
           <div>
             {canApprove ? (
               <Button variant="primary" onClick={onApprove}>
-                Approve this version
+                {ui(" Approve this version ")}
               </Button>
             ) : null}
             <Button onClick={() => onNavigate("quality-review")}>
-              Review findings
+              {ui(" Review findings ")}
             </Button>
           </div>
         </Card>
@@ -6854,7 +6824,7 @@ function JiraBacklogScreen({
               </span>
               <div>
                 <strong>{epics.length}</strong>
-                <small>Epics</small>
+                <small>{ui("Epics")}</small>
               </div>
             </Card>
             <Card>
@@ -6865,7 +6835,7 @@ function JiraBacklogScreen({
                 <strong>
                   {project.jira.filter((item) => item.type === "Story").length}
                 </strong>
-                <small>Stories</small>
+                <small>{ui("Stories")}</small>
               </div>
             </Card>
             <Card>
@@ -6874,7 +6844,7 @@ function JiraBacklogScreen({
               </span>
               <div>
                 <strong>100%</strong>
-                <small>Requirement links</small>
+                <small>{ui("Requirement links")}</small>
               </div>
             </Card>
             <Card>
@@ -6885,7 +6855,7 @@ function JiraBacklogScreen({
                 <strong>
                   {approvedItems} / {project.jira.length}
                 </strong>
-                <small>Items approved</small>
+                <small>{ui("Items approved")}</small>
               </div>
             </Card>
           </div>
@@ -6894,12 +6864,16 @@ function JiraBacklogScreen({
             <div>
               <Icon name="check" size={18} />
               <span>
-                <strong>Generated from PRD v{project.version}</strong> ·
-                Parent-first ordering validated · All items labelled for human
-                review
+                <strong>
+                  {ui("Generated from PRD v")}
+                  {project.version}
+                </strong>{" "}
+                {ui(
+                  " · Parent-first ordering validated · All items labelled for human review ",
+                )}
               </span>
             </div>
-            <StatusChip label="Draft backlog" tone="warning" />
+            <StatusChip label={ui("Draft backlog")} tone="warning" />
           </div>
 
           <Card className="jira-workspace" data-testid="jira-backlog">
@@ -6911,7 +6885,7 @@ function JiraBacklogScreen({
                   onClick={() => setView("hierarchy")}
                 >
                   <Icon name="layers" size={15} />
-                  Hierarchy
+                  {ui(" Hierarchy ")}
                 </button>
                 <button
                   type="button"
@@ -6919,19 +6893,19 @@ function JiraBacklogScreen({
                   onClick={() => setView("table")}
                 >
                   <Icon name="activity" size={15} />
-                  Table
+                  {ui(" Table ")}
                 </button>
               </div>
               <div>
                 <label className="search-field">
                   <Icon name="search" size={15} />
                   <input
-                    aria-label="Search backlog"
-                    placeholder="Search work items"
+                    aria-label={ui("Search backlog")}
+                    placeholder={ui("Search work items")}
                   />
                 </label>
                 <Button variant="quiet" icon="filter">
-                  Filter
+                  {ui(" Filter ")}
                 </Button>
               </div>
             </div>
@@ -6942,7 +6916,7 @@ function JiraBacklogScreen({
                     <header>
                       <span className="jira-type jira-type--epic">
                         <Icon name="layers" size={14} />
-                        Epic
+                        {ui(" Epic ")}
                       </span>
                       <div>
                         <strong>{epic.summary}</strong>
@@ -6953,14 +6927,14 @@ function JiraBacklogScreen({
                               (item) => item.parent === epic.id,
                             ).length
                           }{" "}
-                          stories
+                          {ui(" stories ")}
                         </small>
                       </div>
-                      <StatusChip label="Draft" tone="info" />
+                      <StatusChip label={ui("Draft")} tone="info" />
                       <button
                         type="button"
                         className="icon-button"
-                        aria-label={`Copy ${epic.summary}`}
+                        aria-label={ui(`Copy ${epic.summary}`)}
                         onClick={() => void copyText(epic.id, storyText(epic))}
                       >
                         <Icon
@@ -6997,7 +6971,7 @@ function JiraBacklogScreen({
                               />
                               <span className="jira-type jira-type--story">
                                 <Icon name="clipboard" size={13} />
-                                Story
+                                {ui(" Story ")}
                               </span>
                               <span>
                                 <strong>{story.summary}</strong>
@@ -7018,12 +6992,13 @@ function JiraBacklogScreen({
                             {expanded === story.id ? (
                               <div className="story-card__detail">
                                 <div className="story-description">
-                                  <h4>Description</h4>
+                                  <h4>{ui("Description")}</h4>
                                   <p>
-                                    Implements {story.summary.toLowerCase()}{" "}
-                                    from the approved PRD.
+                                    {ui(" Implements ")}
+                                    {story.summary.toLowerCase()}{" "}
+                                    {ui(" from the approved PRD. ")}
                                   </p>
-                                  <h4>Acceptance criteria</h4>
+                                  <h4>{ui("Acceptance criteria")}</h4>
                                   <ul>
                                     {story.criteria.map((criterion) => (
                                       <li key={criterion}>
@@ -7035,7 +7010,7 @@ function JiraBacklogScreen({
                                 </div>
                                 <aside>
                                   <div>
-                                    <small>Source requirements</small>
+                                    <small>{ui("Source requirements")}</small>
                                     {story.requirementIds.map((id) => (
                                       <button
                                         type="button"
@@ -7051,7 +7026,7 @@ function JiraBacklogScreen({
                                     ))}
                                   </div>
                                   <div>
-                                    <small>Labels</small>
+                                    <small>{ui("Labels")}</small>
                                     <span className="label-stack">
                                       {story.labels.map((label) => (
                                         <code key={label}>{label}</code>
@@ -7068,8 +7043,8 @@ function JiraBacklogScreen({
                                     }
                                   >
                                     {copied === story.id
-                                      ? "Copied"
-                                      : "Copy story"}
+                                      ? ui("Copied")
+                                      : ui("Copy story")}
                                   </Button>
                                 </aside>
                               </div>
@@ -7085,14 +7060,14 @@ function JiraBacklogScreen({
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Type</th>
-                      <th>External ID</th>
-                      <th>Summary</th>
-                      <th>Parent</th>
-                      <th>Priority</th>
-                      <th>Review</th>
+                      <th>{ui("Type")}</th>
+                      <th>{ui("External ID")}</th>
+                      <th>{ui("Summary")}</th>
+                      <th>{ui("Parent")}</th>
+                      <th>{ui("Priority")}</th>
+                      <th>{ui("Review")}</th>
                       <th>
-                        <span className="sr-only">Actions</span>
+                        <span className="sr-only">{ui("Actions")}</span>
                       </th>
                     </tr>
                   </thead>
@@ -7124,7 +7099,7 @@ function JiraBacklogScreen({
                           <button
                             className="icon-button"
                             type="button"
-                            aria-label={`Copy ${item.id}`}
+                            aria-label={ui(`Copy ${item.id}`)}
                             onClick={() =>
                               void copyText(item.id, storyText(item))
                             }
@@ -7149,16 +7124,17 @@ function JiraBacklogScreen({
                 <Icon name="shield" />
               </span>
               <div>
-                <h2>Validate before delivery</h2>
+                <h2>{ui("Validate before delivery")}</h2>
                 <p>
-                  Dry run checks field mapping, parent relationships, ADF
-                  payloads, and configuration without writing to Jira.
+                  {ui(
+                    " Dry run checks field mapping, parent relationships, ADF payloads, and configuration without writing to Jira. ",
+                  )}
                 </p>
               </div>
             </div>
             <div>
               <StatusChip
-                label="Jira write disabled"
+                label={ui("Jira write disabled")}
                 tone="neutral"
                 icon="lock"
               />
@@ -7169,7 +7145,7 @@ function JiraBacklogScreen({
                 data-testid="jira-dry-run"
                 onClick={() => void onAction("JIRA_DRY_RUN", { confirm: true })}
               >
-                {dryRunPassed ? "Dry run passed" : "Run Jira dry run"}
+                {dryRunPassed ? ui("Dry run passed") : ui("Run Jira dry run")}
               </Button>
               <a
                 className="button button--primary"
@@ -7178,7 +7154,7 @@ function JiraBacklogScreen({
                 download
               >
                 <Icon name="download" size={16} />
-                Download CSV
+                {ui(" Download CSV ")}
               </a>
             </div>
           </Card>
@@ -7277,6 +7253,7 @@ const exportItems = [
 ];
 
 function ExportsScreen({ project, onNavigate }: ScreenProps) {
+  const ui = useInterfaceText();
   const [query, setQuery] = useState("");
   const visible = exportItems.filter(
     (item) =>
@@ -7290,12 +7267,14 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
   return (
     <div className="screen" data-testid="exports-screen">
       <ScreenHeader
-        eyebrow="Deliver · Downloads"
-        title="Exports"
-        description={`Download files generated from the same signed-off ${artifactLabel} version.`}
+        eyebrow={ui("Deliver · Downloads")}
+        title={ui("Exports")}
+        description={ui(
+          `Download files generated from the same signed-off ${artifactLabel} version.`,
+        )}
         actions={
           <Button icon="history" onClick={() => onNavigate("run-history")}>
-            View export history
+            {ui(" View export history ")}
           </Button>
         }
       />
@@ -7306,16 +7285,18 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
         <div>
           <div className="chip-row">
             <StatusChip
-              label={`${artifactLabel} v${project.version}`}
+              label={ui(`${artifactLabel} v${project.version}`)}
               tone="info"
             />
             <StatusChip label={project.approval} />
-            <StatusChip label="Schema v1.0" tone="neutral" />
+            <StatusChip label={ui("Schema v1.0")} tone="neutral" />
           </div>
-          <h2>BAU handover package</h2>
+          <h2>{ui("BAU handover package")}</h2>
           <p>
-            {project.name}: signed-off document, traceability, quality review,
-            audit history, and run metrics from one canonical version.
+            {project.name}
+            {ui(
+              ": signed-off document, traceability, quality review, audit history, and run metrics from one canonical version. ",
+            )}
           </p>
         </div>
         <Button
@@ -7331,7 +7312,7 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
             if (project.currentExportApproval.allowed) window.print();
           }}
         >
-          Print export manifest
+          {ui(" Print export manifest ")}
         </Button>
       </Card>
       {!project.currentExportApproval.allowed ? (
@@ -7342,7 +7323,7 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
         >
           <Icon name="lock" size={17} />
           <div>
-            <strong>Review and approve this version to download</strong>
+            <strong>{ui("Review and approve this version to download")}</strong>
             <p>{project.currentExportApproval.reason}</p>
             <Button
               variant="quiet"
@@ -7350,23 +7331,27 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
                 onNavigate(project.hasPrd ? "quality-review" : "readiness")
               }
             >
-              {project.hasPrd ? "Review current version" : "Continue discovery"}
+              {project.hasPrd
+                ? ui("Review current version")
+                : ui("Continue discovery")}
             </Button>
           </div>
         </div>
       ) : null}
       <div className="export-toolbar">
         <div>
-          <h2>Available downloads</h2>
-          <span>{visible.length} formats</span>
+          <h2>{ui("Available downloads")}</h2>
+          <span>
+            {visible.length} {ui(" formats")}
+          </span>
         </div>
         <label className="search-field">
           <Icon name="search" size={16} />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Find an export"
-            aria-label="Find an export"
+            placeholder={ui("Find an export")}
+            aria-label={ui("Find an export")}
           />
         </label>
       </div>
@@ -7381,16 +7366,19 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
             <div className="export-row__body">
               <span className="eyebrow">{item.group}</span>
               <h3>{item.title}</h3>
-              <p>{item.description}</p>
+              <p>{ui(item.description)}</p>
             </div>
             <div className="export-row__meta">
-              <span>v{project.version}</span>
-              <span>Generated on demand</span>
+              <span>
+                {ui("v")}
+                {project.version}
+              </span>
+              <span>{ui("Generated on demand")}</span>
             </div>
             {project.currentExportApproval.allowed ? (
               <a
                 className="icon-button"
-                aria-label={`Download ${item.title}`}
+                aria-label={ui(`Download ${item.title}`)}
                 href={`/api/projects/${encodeURIComponent(project.id)}/exports/${item.kind}`}
                 download
               >
@@ -7401,7 +7389,7 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
                 className="icon-button"
                 type="button"
                 disabled
-                aria-label={`Download ${item.title}`}
+                aria-label={ui(`Download ${item.title}`)}
                 title={project.currentExportApproval.reason}
               >
                 <Icon name="lock" size={18} />
@@ -7411,18 +7399,19 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
         ))}
       </div>
       {!visible.length ? (
-        <EmptyState icon="search" title="No exports found">
-          Try a broader search term.
+        <EmptyState icon="search" title={ui("No exports found")}>
+          {ui(" Try a broader search term. ")}
         </EmptyState>
       ) : null}
       {downstreamDeliveryEnabled ? (
         <div className="inline-alert">
           <Icon name="info" size={17} />
           <div>
-            <strong>Client Jira configurations vary</strong>
+            <strong>{ui("Client Jira configurations vary")}</strong>
             <p>
-              Confirm field names, issue types, allowed values, and hierarchy
-              mapping before using a CSV or API payload in a client environment.
+              {ui(
+                " Confirm field names, issue types, allowed values, and hierarchy mapping before using a CSV or API payload in a client environment. ",
+              )}
             </p>
           </div>
         </div>
@@ -7432,6 +7421,7 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
 }
 
 function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
+  const ui = useInterfaceText();
   const [run, setRun] = useState<RunItem | null>(project.runs[0] ?? null);
   const tokenTotal = project.runs.reduce(
     (total, item) => total + Number(item.tokens.replaceAll(",", "")),
@@ -7454,9 +7444,11 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
   return (
     <div className="screen" data-testid="run-history-screen">
       <ScreenHeader
-        eyebrow="System · Observability"
-        title="Run history & metrics"
-        description="Review saved BRD versions, section changes, feedback, and workflow metrics."
+        eyebrow={ui("System · Observability")}
+        title={ui("Run history & metrics")}
+        description={ui(
+          "Review saved BRD versions, section changes, feedback, and workflow metrics.",
+        )}
         actions={
           <>
             <Button
@@ -7465,12 +7457,14 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
               disabled={!project.hasPrd || Boolean(busy)}
               title={
                 !project.hasPrd
-                  ? "Complete the current intake and draft before starting another version."
+                  ? ui(
+                      "Complete the current intake and draft before starting another version.",
+                    )
                   : undefined
               }
               data-testid="start-new-version"
             >
-              Start new version
+              {ui(" Start new version ")}
             </Button>
             <Button
               icon="download"
@@ -7485,7 +7479,7 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
                 window.location.href = `/api/projects/${encodeURIComponent(project.id)}/exports/run-metrics-csv`;
               }}
             >
-              Download metrics
+              {ui(" Download metrics ")}
             </Button>
           </>
         }
@@ -7495,8 +7489,8 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
           className="export-download-reason"
           data-testid="metrics-approval-lock"
         >
-          {project.currentExportApproval.reason} You can inspect saved drafts
-          and metrics here.
+          {project.currentExportApproval.reason}{" "}
+          {ui(" You can inspect saved drafts and metrics here. ")}
         </p>
       ) : null}
       <section
@@ -7508,11 +7502,13 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
             <Icon name="activity" />
           </span>
           <div>
-            <small>Recorded model runs</small>
+            <small>{ui("Recorded model runs")}</small>
             <strong>{project.runs.length}</strong>
             <p>
-              <span className="text-success">{completedRuns} completed</span> ·{" "}
-              {project.runs.length - completedRuns} need review
+              <span className="text-success">
+                {completedRuns} {ui(" completed")}
+              </span>{" "}
+              · {project.runs.length - completedRuns} {ui(" need review ")}
             </p>
           </div>
         </Card>
@@ -7521,9 +7517,9 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
             <Icon name="code" />
           </span>
           <div>
-            <small>Total tokens</small>
+            <small>{ui("Total tokens")}</small>
             <strong>{tokenTotal.toLocaleString()}</strong>
-            <p>Across recorded provider calls</p>
+            <p>{ui("Across recorded provider calls")}</p>
           </div>
         </Card>
         <Card className="metric-card metric-card--large">
@@ -7531,9 +7527,13 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
             <Icon name="clock" />
           </span>
           <div>
-            <small>Median latency</small>
-            <strong>{medianLatency.toFixed(1)} s</strong>
-            <p>{latencies.length} measured model runs</p>
+            <small>{ui("Median latency")}</small>
+            <strong>
+              {medianLatency.toFixed(1)} {ui(" s")}
+            </strong>
+            <p>
+              {latencies.length} {ui(" measured model runs")}
+            </p>
           </div>
         </Card>
         <Card className="metric-card metric-card--large">
@@ -7541,12 +7541,12 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
             <Icon name="archive" />
           </span>
           <div>
-            <small>Estimated model cost</small>
+            <small>{ui("Estimated model cost")}</small>
             <strong>${costTotal.toFixed(3)}</strong>
             <p>
               {project.mode === "Demo mode"
-                ? "Configured model pricing"
-                : "Provider-estimated usage"}
+                ? ui("Configured model pricing")
+                : ui("Provider-estimated usage")}
             </p>
           </div>
         </Card>
@@ -7562,11 +7562,11 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
         <Card className="runs-card">
           <div className="panel-heading">
             <div>
-              <p className="eyebrow">EXECUTION LOG</p>
-              <h2>Recent runs</h2>
+              <p className="eyebrow">{ui("EXECUTION LOG")}</p>
+              <h2>{ui("Recent runs")}</h2>
             </div>
             <StatusChip
-              label="No raw source text logged"
+              label={ui("No raw source text logged")}
               tone="success"
               icon="shield"
             />
@@ -7575,13 +7575,13 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
             <table className="data-table run-table">
               <thead>
                 <tr>
-                  <th>Run</th>
-                  <th>Operation</th>
-                  <th>Model</th>
-                  <th>Latency</th>
-                  <th>Tokens</th>
-                  <th>Cost</th>
-                  <th>Status</th>
+                  <th>{ui("Run")}</th>
+                  <th>{ui("Operation")}</th>
+                  <th>{ui("Model")}</th>
+                  <th>{ui("Latency")}</th>
+                  <th>{ui("Tokens")}</th>
+                  <th>{ui("Cost")}</th>
+                  <th>{ui("Status")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -7594,7 +7594,7 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
                       <button
                         type="button"
                         className="run-select"
-                        aria-label={`Inspect ${item.id}`}
+                        aria-label={ui(`Inspect ${item.id}`)}
                         onClick={() => setRun(item)}
                       >
                         <code>{item.id}</code>
@@ -7622,56 +7622,56 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
             <>
               <div className="panel-heading">
                 <div>
-                  <p className="eyebrow">RUN DETAIL</p>
+                  <p className="eyebrow">{ui("RUN DETAIL")}</p>
                   <h2>{run.id}</h2>
                 </div>
                 <StatusChip label={run.status} />
               </div>
               <dl className="detail-list">
                 <div>
-                  <dt>Operation</dt>
+                  <dt>{ui("Operation")}</dt>
                   <dd>{run.operation}</dd>
                 </div>
                 <div>
-                  <dt>Started</dt>
+                  <dt>{ui("Started")}</dt>
                   <dd>{run.timestamp}</dd>
                 </div>
                 <div>
-                  <dt>Provider</dt>
+                  <dt>{ui("Provider")}</dt>
                   <dd>{run.model}</dd>
                 </div>
                 <div>
-                  <dt>Workflow step</dt>
+                  <dt>{ui("Workflow step")}</dt>
                   <dd>{run.step ?? run.operation}</dd>
                 </div>
                 <div>
-                  <dt>Latency</dt>
+                  <dt>{ui("Latency")}</dt>
                   <dd>{run.duration}</dd>
                 </div>
                 <div>
-                  <dt>Token usage</dt>
+                  <dt>{ui("Token usage")}</dt>
                   <dd>{run.tokens}</dd>
                 </div>
                 <div>
-                  <dt>Estimated cost</dt>
+                  <dt>{ui("Estimated cost")}</dt>
                   <dd>{run.cost}</dd>
                 </div>
                 <div>
-                  <dt>Call ID</dt>
+                  <dt>{ui("Call ID")}</dt>
                   <dd>{run.id}</dd>
                 </div>
               </dl>
               <div className="inline-alert inline-alert--success">
                 <Icon name="check" size={16} />
                 <div>
-                  <strong>Bounded execution</strong>
-                  <p>Completed successfully.</p>
+                  <strong>{ui("Bounded execution")}</strong>
+                  <p>{ui("Completed successfully.")}</p>
                 </div>
               </div>
             </>
           ) : (
-            <EmptyState icon="activity" title="Select a run">
-              Choose a row to inspect its auditable metadata.
+            <EmptyState icon="activity" title={ui("Select a run")}>
+              {ui(" Choose a row to inspect its auditable metadata. ")}
             </EmptyState>
           )}
         </Card>
@@ -7686,6 +7686,7 @@ function SettingsScreen({
   onAction,
   persona,
 }: ScreenProps & { persona: string }) {
+  const ui = useInterfaceText();
   const [jiraEnabled] = useState(false);
   const liveMode = project.mode === "Live-model mode";
   const currentModel =
@@ -7694,33 +7695,35 @@ function SettingsScreen({
   return (
     <div className="screen" data-testid="settings-screen">
       <ScreenHeader
-        eyebrow="System · Configuration"
-        title="Settings"
-        description="Current model access, data handling, templates, and review configuration."
+        eyebrow={ui("System · Configuration")}
+        title={ui("Settings")}
+        description={ui(
+          "Current model access, data handling, templates, and review configuration.",
+        )}
       />
       <div className="settings-layout">
-        <nav className="settings-nav" aria-label="Settings sections">
+        <nav className="settings-nav" aria-label={ui("Settings sections")}>
           <button type="button" className="active">
             <Icon name="sparkle" />
-            Model & mode
+            {ui(" Model & mode ")}
           </button>
           {downstreamDeliveryEnabled ? (
             <button type="button">
               <Icon name="jira" />
-              Jira connection
+              {ui(" Jira connection ")}
             </button>
           ) : null}
           <button type="button">
             <Icon name="user" />
-            Demo access
+            {ui(" Demo access ")}
           </button>
           <button type="button">
             <Icon name="shield" />
-            Security & privacy
+            {ui(" Security & privacy ")}
           </button>
           <button type="button">
             <Icon name="code" />
-            Templates & profiles
+            {ui(" Templates & profiles ")}
           </button>
         </nav>
         <div className="settings-main">
@@ -7730,8 +7733,12 @@ function SettingsScreen({
                 <Icon name="sparkle" />
               </span>
               <div>
-                <h2>Model mode</h2>
-                <p>Execution mode is controlled by the server configuration.</p>
+                <h2>{ui("Model mode")}</h2>
+                <p>
+                  {ui(
+                    "Execution mode is controlled by the server configuration.",
+                  )}
+                </p>
               </div>
               <StatusChip label={project.mode} tone="teal" />
             </div>
@@ -7744,11 +7751,13 @@ function SettingsScreen({
                   <Icon name="shield" />
                 </span>
                 <span>
-                  <strong>Demo mode</strong>
-                  <small>Deterministic fixtures, no external model calls</small>
+                  <strong>{ui("Demo mode")}</strong>
+                  <small>
+                    {ui("Deterministic fixtures, no external model calls")}
+                  </small>
                 </span>
                 <StatusChip
-                  label={!liveMode ? "Active" : "Available"}
+                  label={!liveMode ? ui("Active") : ui("Available")}
                   tone={!liveMode ? "success" : "neutral"}
                 />
               </label>
@@ -7760,24 +7769,26 @@ function SettingsScreen({
                   <Icon name="sparkle" />
                 </span>
                 <span>
-                  <strong>Live-model mode</strong>
-                  <small>Requires a server-side provider key</small>
+                  <strong>{ui("Live-model mode")}</strong>
+                  <small>{ui("Requires a server-side provider key")}</small>
                 </span>
                 <StatusChip
-                  label={liveMode ? "Active" : "Not configured"}
+                  label={liveMode ? ui("Active") : ui("Not configured")}
                   tone={liveMode ? "success" : "neutral"}
                 />
               </label>
             </div>
             <div className="field-grid">
               <label className="field">
-                <span>Provider</span>
+                <span>{ui("Provider")}</span>
                 <select disabled>
-                  <option>{liveMode ? "OpenAI" : "Demo provider"}</option>
+                  <option>
+                    {liveMode ? ui("OpenAI") : ui("Demo provider")}
+                  </option>
                 </select>
               </label>
               <label className="field">
-                <span>Model</span>
+                <span>{ui("Model")}</span>
                 <input value={currentModel} readOnly />
               </label>
             </div>
@@ -7789,14 +7800,15 @@ function SettingsScreen({
                   <Icon name="jira" />
                 </span>
                 <div>
-                  <h2>Jira connection</h2>
+                  <h2>{ui("Jira connection")}</h2>
                   <p>
-                    Generic export and dry-run remain available without
-                    credentials.
+                    {ui(
+                      " Generic export and dry-run remain available without credentials. ",
+                    )}
                   </p>
                 </div>
                 <StatusChip
-                  label="Jira write disabled"
+                  label={ui("Jira write disabled")}
                   tone="neutral"
                   icon="lock"
                 />
@@ -7806,11 +7818,15 @@ function SettingsScreen({
                   <Icon name="lock" size={22} />
                 </span>
                 <div>
-                  <strong>External publication is off</strong>
+                  <strong>{ui("External publication is off")}</strong>
                   <p>
-                    A live Jira connection requires server-side credentials, an
-                    approved {artifactLabel}, enabled configuration, and a
-                    second explicit confirmation immediately before writing.
+                    {ui(
+                      " A live Jira connection requires server-side credentials, an approved ",
+                    )}
+                    {artifactLabel}
+                    {ui(
+                      ", enabled configuration, and a second explicit confirmation immediately before writing. ",
+                    )}
                   </p>
                 </div>
                 <label className="switch">
@@ -7818,21 +7834,23 @@ function SettingsScreen({
                     type="checkbox"
                     checked={jiraEnabled}
                     readOnly
-                    aria-label="Enable Jira publication"
+                    aria-label={ui("Enable Jira publication")}
                   />
                   <span />
                 </label>
               </div>
               <div className="field-grid">
                 <label className="field">
-                  <span>Jira deployment</span>
+                  <span>{ui("Jira deployment")}</span>
                   <select disabled>
-                    <option>Not configured</option>
-                    <option>Jira Cloud</option>
+                    <option value="Not configured">
+                      {ui("Not configured")}
+                    </option>
+                    <option value="Jira Cloud">{ui("Jira Cloud")}</option>
                   </select>
                 </label>
                 <label className="field">
-                  <span>Project key</span>
+                  <span>{ui("Project key")}</span>
                   <input value="ALTA" readOnly />
                 </label>
               </div>
@@ -7844,10 +7862,11 @@ function SettingsScreen({
                 <Icon name="user" />
               </span>
               <div>
-                <h2>Demo persona</h2>
+                <h2>{ui("Demo persona")}</h2>
                 <p>
-                  Demonstrates workflow permissions only; this is not production
-                  security.
+                  {ui(
+                    " Demonstrates workflow permissions only; this is not production security. ",
+                  )}
                 </p>
               </div>
               <StatusChip label={persona} tone="info" />
@@ -7866,14 +7885,14 @@ function SettingsScreen({
                     <strong>{item}</strong>
                     <small>
                       {item === "Business Analyst"
-                        ? "Generate and edit"
+                        ? ui("Generate and edit")
                         : item === "Product Owner"
-                          ? "Approve business requirements"
+                          ? ui("Approve business requirements")
                           : item === "Architect"
-                            ? "Review architecture"
+                            ? ui("Review architecture")
                             : item.startsWith("Risk")
-                              ? "Review controls"
-                              : "Configure services"}
+                              ? ui("Review controls")
+                              : ui("Configure services")}
                     </small>
                   </span>
                   {item === persona ? <Icon name="check" size={16} /> : null}
@@ -7883,10 +7902,11 @@ function SettingsScreen({
             <div className="inline-alert">
               <Icon name="info" size={17} />
               <div>
-                <strong>Production identity requirements</strong>
+                <strong>{ui("Production identity requirements")}</strong>
                 <p>
-                  Enterprise SSO, authoritative identity, and enforced RBAC are
-                  required before production use.
+                  {ui(
+                    " Enterprise SSO, authoritative identity, and enforced RBAC are required before production use. ",
+                  )}
                 </p>
               </div>
             </div>
@@ -7897,9 +7917,11 @@ function SettingsScreen({
                 <Icon name="refresh" />
               </span>
               <div>
-                <h2>Reset demo workspace</h2>
+                <h2>{ui("Reset demo workspace")}</h2>
                 <p>
-                  Restore the starter project and remove local workflow changes.
+                  {ui(
+                    " Restore the starter project and remove local workflow changes. ",
+                  )}
                 </p>
               </div>
             </div>
@@ -7915,7 +7937,7 @@ function SettingsScreen({
                   void onAction("RESET_DEMO");
               }}
             >
-              Reset demo
+              {ui(" Reset demo ")}
             </Button>
           </Card>
         </div>

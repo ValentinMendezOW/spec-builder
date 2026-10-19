@@ -3574,7 +3574,7 @@ p {
   padding: 0 10px;
   border-radius: var(--radius-sm);
   background: var(--canvas-deep);
-  color: var(--muted);
+  color: var(--soft);
   font-size: 11px;
 }
 

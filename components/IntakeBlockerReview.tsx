@@ -1,5 +1,7 @@
 "use client";
 
+import { useInterfaceText } from "@/components/InterfaceLanguage";
+
 import { useState } from "react";
 import type { z } from "zod";
 
@@ -80,6 +82,7 @@ function BlockerEntry({
   onQuestion: (id: string) => void;
   onSave: (input: ResolutionInput) => Promise<boolean>;
 }) {
+  const ui = useInterfaceText();
   const [response, setResponse] = useState("");
   const [evidence, setEvidence] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -107,6 +110,8 @@ function BlockerEntry({
     <article
       className="intake-blocker"
       data-testid={`intake-blocker-${blocker.blockerId}`}
+      id={`intake-blocker-${blocker.blockerId}`}
+      tabIndex={-1}
     >
       <div className="intake-blocker__heading">
         <h3>{blocker.description}</h3>
@@ -117,7 +122,8 @@ function BlockerEntry({
         </strong>
       </div>
       <p className="intake-blocker__owner">
-        Accountable role: {blocker.targetRole}
+        {ui(" Accountable role: ")}
+        {blocker.targetRole}
       </p>
       {question ? (
         <div className="intake-blocker__question">
@@ -130,25 +136,31 @@ function BlockerEntry({
             {question.title}
           </button>
           <p>
-            Question: {question.status} · Current human disposition:{" "}
+            {ui(" Question: ")}
+            {question.status} {ui(" · Current human disposition:")}{" "}
             {answer?.disposition ?? "No response recorded"}
           </p>
           {answer ? (
             <details>
-              <summary>Inspect {answer.answeredBy}&apos;s response</summary>
+              <summary>
+                {ui("Inspect ")}
+                {answer.answeredBy}
+                {ui("'s response")}
+              </summary>
               <p>{answer.response}</p>
             </details>
           ) : null}
         </div>
       ) : (
         <p>
-          The linked clarification is unavailable. Review this blocker before
-          drafting.
+          {ui(
+            " The linked clarification is unavailable. Review this blocker before drafting. ",
+          )}
         </p>
       )}
       {blocker.sourceReferences.length ? (
         <details className="question-evidence">
-          <summary>Inspect blocker evidence</summary>
+          <summary>{ui("Inspect blocker evidence")}</summary>
           {blocker.sourceReferences.map((reference, index) => (
             <blockquote
               key={`${reference.documentId}-${reference.chunkId}-${index}`}
@@ -167,7 +179,8 @@ function BlockerEntry({
       {blocker.resolutions.length ? (
         <details className="intake-blocker__history">
           <summary>
-            Human resolution history · {blocker.resolutions.length}
+            {ui(" Human resolution history · ")}
+            {blocker.resolutions.length}
           </summary>
           {blocker.resolutions.map((resolution) => (
             <div key={resolution.resolutionId}>
@@ -175,12 +188,12 @@ function BlockerEntry({
                 {resolution.actorDisplayName} ·{" "}
                 {new Date(resolution.resolvedAt).toLocaleString()}
                 {resolution.artifactVersion
-                  ? ` · Recorded from draft v${resolution.artifactVersion}`
+                  ? ui(` · Recorded from draft v${resolution.artifactVersion}`)
                   : ""}
               </strong>
               <p>{resolution.response}</p>
               <p>
-                <strong>Evidence: </strong>
+                <strong>{ui("Evidence: ")}</strong>
                 {resolution.evidence}
               </p>
               {resolution.sourceReferences.map((reference, index) => (
@@ -197,10 +210,10 @@ function BlockerEntry({
       ) : null}
       {blocker.status === "Open" && !locked ? (
         <details className="intake-blocker__resolution">
-          <summary>Record a human resolution</summary>
+          <summary>{ui("Record a human resolution")}</summary>
           <form onSubmit={(event) => void save(event)}>
             <label>
-              Resolution explanation
+              {ui(" Resolution explanation ")}
               <textarea
                 rows={3}
                 maxLength={4000}
@@ -213,13 +226,15 @@ function BlockerEntry({
               />
             </label>
             <label>
-              Evidence for this decision
+              {ui(" Evidence for this decision ")}
               <textarea
                 rows={3}
                 maxLength={4000}
                 value={evidence}
                 disabled={disabled}
-                placeholder="Identify the accountable decision, reviewed source, or confirmed scope boundary."
+                placeholder={ui(
+                  "Identify the accountable decision, reviewed source, or confirmed scope boundary.",
+                )}
                 onChange={(event) => {
                   setEvidence(event.target.value);
                   setConfirmed(false);
@@ -228,7 +243,9 @@ function BlockerEntry({
             </label>
             {choices.length ? (
               <details className="intake-blocker__source-selection">
-                <summary>Add supporting source passages (optional)</summary>
+                <summary>
+                  {ui("Add supporting source passages (optional)")}
+                </summary>
                 {choices.map((choice) => (
                   <label key={choice.key}>
                     <input
@@ -252,7 +269,7 @@ function BlockerEntry({
                       <strong>
                         {choice.name}
                         {choice.reference.sectionHeading
-                          ? ` · ${choice.reference.sectionHeading}`
+                          ? ui(` · ${choice.reference.sectionHeading}`)
                           : ""}
                       </strong>
                       <span>{choice.reference.shortEvidenceSnippet}</span>
@@ -268,19 +285,23 @@ function BlockerEntry({
                 checked={confirmed}
                 onChange={(event) => setConfirmed(event.target.checked)}
               />
-              I confirm this explanation and evidence resolve this specific
-              blocker.
+              {ui(
+                " I confirm this explanation and evidence resolve this specific blocker. ",
+              )}
             </label>
             <p>
-              Recorded as {persona}. The linked question and this blocker will
-              receive the human decision.
+              {ui(" Recorded as ")}
+              {persona}
+              {ui(
+                ". The linked question and this blocker will receive the human decision. ",
+              )}
             </p>
             <button
               className="button button--primary"
               type="submit"
               disabled={disabled || !valid}
             >
-              Record blocker resolution
+              {ui(" Record blocker resolution ")}
             </button>
           </form>
         </details>
@@ -335,6 +356,7 @@ export function IntakeBlockerReview({
   exportDecision: ExportApprovalDecision;
   draftVersion: string | null;
 }) {
+  const ui = useInterfaceText();
   const untracked = descriptions.filter(
     (description) =>
       !blockers.some((blocker) => blocker.description === description),
@@ -349,27 +371,35 @@ export function IntakeBlockerReview({
   return (
     <section
       className="card intake-blocker-review"
-      aria-label="Critical blocker review"
+      aria-label={ui("Critical blocker review")}
       data-testid="readiness-blockers"
       id="intake-blocker-review"
       tabIndex={-1}
     >
       <div className="panel-heading">
         <div>
-          <h2>Critical blockers</h2>
-          {draftVersion ? <small>Reviewing draft v{draftVersion}</small> : null}
+          <h2>{ui("Critical blockers")}</h2>
+          {draftVersion ? (
+            <small>
+              {ui("Reviewing draft v")}
+              {draftVersion}
+            </small>
+          ) : null}
           <p>
-            {open} open · {resolved} resolved. Review the accountable input and
-            record each resolution explicitly.
+            {open} {ui(" open · ")}
+            {resolved}{" "}
+            {ui(
+              " resolved. Review the accountable input and record each resolution explicitly. ",
+            )}
           </p>
         </div>
       </div>
       {canAuthorizeDraft ? (
         <div className="intake-blocker-review__draft-permission">
           <p>
-            You can authorize an early draft while these blockers retain their
-            own Open status. Each resolution and final sign-off remain separate
-            human decisions.
+            {ui(
+              " You can authorize an early draft while these blockers retain their own Open status. Each resolution and final sign-off remain separate human decisions. ",
+            )}
           </p>
           <button
             className="button button--secondary"
@@ -378,21 +408,24 @@ export function IntakeBlockerReview({
             data-testid="approve-critical-and-continue"
             onClick={onAuthorizeDraft}
           >
-            Approve and continue
+            {ui(" Approve and continue ")}
           </button>
         </div>
       ) : null}
       {draftOverride ? (
         <p className="intake-blocker-review__draft-permission">
-          {draftOverride.actorDisplayName} authorized drafting with open
-          blockers. The blocker records remain available for review.
+          {draftOverride.actorDisplayName}{" "}
+          {ui(
+            " authorized drafting with open blockers. The blocker records remain available for review. ",
+          )}
         </p>
       ) : null}
       {locked ? (
         <div className="intake-blocker-review__locked">
           <p>
-            This intake is preserved with the approved draft. Start a new
-            version to record further intake resolutions.
+            {ui(
+              " This intake is preserved with the approved draft. Start a new version to record further intake resolutions. ",
+            )}
           </p>
           <button
             className="button button--quiet"
@@ -400,15 +433,15 @@ export function IntakeBlockerReview({
             disabled={disabled}
             onClick={onStartNewVersion}
           >
-            Start new version
+            {ui(" Start new version ")}
           </button>
         </div>
       ) : hasDraft ? (
         <div className="intake-blocker-review__draft-permission">
           <p>
-            A saved resolution creates another draft version. Reconcile the
-            draft with the human decision and complete a fresh quality review
-            before sign-off.
+            {ui(
+              " A saved resolution creates another draft version. Reconcile the draft with the human decision and complete a fresh quality review before sign-off. ",
+            )}
           </p>
           <button
             className="button button--quiet"
@@ -416,13 +449,13 @@ export function IntakeBlockerReview({
             disabled={disabled}
             onClick={onReviewDraft}
           >
-            Review the draft
+            {ui(" Review the draft ")}
           </button>
         </div>
       ) : null}
       {reconciliationFindings.length ? (
         <div className="intake-blocker-review__reconciliation">
-          <h3>Draft reconciliation required</h3>
+          <h3>{ui("Draft reconciliation required")}</h3>
           {reconciliationFindings.map((finding) => (
             <article key={finding.id}>
               <strong>{finding.title}</strong>
@@ -434,7 +467,8 @@ export function IntakeBlockerReview({
       ) : null}
       {hasDraft && !exportDecision.allowed ? (
         <p className="intake-blocker-review__export-lock" role="status">
-          Final exports locked. {exportDecision.reason}
+          {ui(" Final exports locked. ")}
+          {exportDecision.reason}
         </p>
       ) : null}
       {blockers.map((blocker) => (
@@ -459,9 +493,9 @@ export function IntakeBlockerReview({
         <article className="intake-blocker" key={`${description}-${index}`}>
           <h3>{description}</h3>
           <p>
-            Open · A linked blocker record is required to save a specific human
-            resolution. Review source readiness to establish the accountable
-            clarification.
+            {ui(
+              " Open · A linked blocker record is required to save a specific human resolution. Review source readiness to establish the accountable clarification. ",
+            )}
           </p>
         </article>
       ))}

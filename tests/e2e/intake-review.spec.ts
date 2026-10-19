@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { completeGuidedSetup } from "@/tests/e2e/guided-setup";
 
 import type { CanonicalProject } from "@/lib/schemas";
 import { demoIntakeAnswer } from "@/tests/e2e/demo-intake";
@@ -188,9 +189,7 @@ test("stakeholders can record input and open their tailored discovery questions"
   await page.goto("/");
   await page.getByTestId("nav-project-setup").click();
   await expectVoicePaused(page);
-  await page
-    .locator('[name="projectName"]')
-    .fill(`Stakeholder discovery ${Date.now()}`);
+  await completeGuidedSetup(page, `Stakeholder discovery ${Date.now()}`);
   await page.getByTestId("save-project-setup").click();
   await expect(page.getByTestId("sources-screen")).toBeVisible();
   await page.getByTestId("nav-readiness").click();

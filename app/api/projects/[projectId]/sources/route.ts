@@ -8,7 +8,10 @@ import {
   ok,
   routeError,
 } from "@/lib/api/http";
-import { withProjectMutationLock } from "@/lib/api/project-service";
+import {
+  publicProject,
+  withProjectMutationLock,
+} from "@/lib/api/project-service";
 import { getProject, persistProjectSnapshot } from "@/lib/db/projects";
 import {
   ingestPastedText,
@@ -254,8 +257,10 @@ export async function POST(request: Request, context: Context) {
       );
     }
     return ok(
-      await withProjectMutationLock(projectId, () =>
-        addSources(projectId, extracted, id),
+      publicProject(
+        await withProjectMutationLock(projectId, () =>
+          addSources(projectId, extracted, id),
+        ),
       ),
       id,
       201,

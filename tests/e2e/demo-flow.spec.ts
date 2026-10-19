@@ -91,8 +91,17 @@ test("complete demo journey produces a signed-off BRD package", async ({
     .getByRole("button", { name: "Close", exact: true })
     .click();
   await page.getByTestId("nav-project-setup").click();
-  await expect(page.getByText("Named BA / SME reviewer")).toBeVisible();
-  await expect(page.getByText("Domain Quality Guide").first()).toBeVisible();
+  const setup = page.getByTestId("project-setup-screen");
+  await expect(setup.locator('[name="projectName"]')).toBeEnabled();
+  await setup
+    .getByRole("button", { name: "Quality Guide", exact: true })
+    .click();
+  await expect(
+    setup.getByLabel(/^Who coordinates the quality review\?/),
+  ).toBeVisible();
+  await expect(
+    setup.getByLabel("Quality Guide or review expectations", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("Jira structure")).toHaveCount(0);
   await expect(page.getByText("SETUP CHECKLIST", { exact: true })).toHaveCount(
     0,
@@ -331,6 +340,23 @@ test("complete demo journey produces a signed-off BRD package", async ({
     );
     await expect(page.getByTestId("quality-review-screen")).toBeVisible();
     await expect(page.getByTestId("prd-workspace-screen")).toHaveCount(0);
+    await expect(page.getByTestId("workspace-quality-status")).toHaveText(
+      "Provisional checks",
+    );
+    await expect(page.getByTestId("signoff-brd-from-quality")).toHaveCount(0);
+    await expect(page.getByTestId("prepare-and-approve-brd")).toHaveCount(0);
+    await expect(page.getByTestId("approval-dialog")).toHaveCount(0);
+    expect(
+      (await page.request.get("/api/projects/demo/exports/prd-docx")).status(),
+    ).toBe(403);
+    await expect(page.getByTestId("run-quality-review")).toBeEnabled();
+    await page.getByTestId("run-quality-review").click();
+    await expect(page.getByTestId("workflow-notice")).toContainText(
+      "Run Review completed",
+    );
+    await expect(page.getByTestId("workspace-quality-status")).toHaveText(
+      "Formal review recorded",
+    );
   }
 
   const fixFindings = page.getByTestId("run-qa-remediation-agent");
