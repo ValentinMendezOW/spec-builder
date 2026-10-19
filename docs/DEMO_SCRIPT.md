@@ -1,76 +1,47 @@
-# Seven-minute BRD demo script
+# Seven-minute guided BRD demo
 
-## Before the meeting
+## Prepare and verify
 
-1. Start the app with `DEMO_MODE=false`, the server-side OpenAI key configured, and `NEXT_PUBLIC_ENABLE_DOWNSTREAM_DELIVERY=false`.
-2. Open `http://127.0.0.1:3000` and use that same host throughout.
-3. Reset the workspace once. Confirm the project is **Alta Digital PyME: Expediente Unico**, the greeting says **Welcome, Francisco**, and the mode says **Live-model mode**.
-4. Keep the downstream PRD, Jira, epics, and stories flag off for this stakeholder demo.
+Use an isolated demo database and `DEMO_MODE=true`, `NEXT_PUBLIC_ENABLE_DOWNSTREAM_DELIVERY=false`, `JIRA_WRITE_ENABLED=false`, with the provider key unset. Demo discovery, drafting and review use deterministic fixtures; they make no external model or connector calls. Keep voice input disabled at its existing feature boundary.
 
-## 0:00-0:40 - Set the context
+Apply migrations and seed only that disposable database. Run `pnpm verify`, then `pnpm test:e2e`. `verify` includes the production build. The browser suite starts `pnpm start` against that build on port 3100, migrates/seeds its own disposable SQLite database and clears the provider key. Use `E2E_DATABASE_URL` to choose a distinct disposable database. If supplying `PLAYWRIGHT_BASE_URL`, point it only at an independently prepared production-build test server: the suite does not initialize an external target. Never point destructive browser scenarios at shared hosted data.
 
-Open the dashboard.
+These are release requirements, not a claim that the current candidate has completed them. Record the actual results, source revision and any limitations with the release. Offline fixtures and browser checks do not measure live model accuracy or speed.
 
-Say: "One Requirement Agent coordinates six specialist steps. It converts fragmented business, control, operations, and systems evidence into a first-draft BRD. The named BA or SME remains responsible for quality scoring and sign-off."
+## 0:00–1:30 — Start with the business problem
 
-Point to the six steps and the pilot definition of done: Quality Guide threshold, 100% source traceability, bank-specific language, cycle time, and human sign-off.
+Open **New project**. Walk through the short setup steps: business problem, desired outcomes, scope, stakeholders, sources and Quality Guide. Use a concrete problem such as duplicate document requests; identify what is in and out of scope rather than starting with a desired feature.
 
-## 0:40-1:35 - Show the source package
+Go back one step, then reload. Show that authored fields and the current step resume. Explain that a second tab cannot silently overwrite a newer saved draft. Choose the document's output language explicitly; switch the interface between English and Spanish and show that the entered words and output choice stay intact.
 
-Open **Sources** and click **Load full demo source pack** if needed. Show the seven inputs:
+Name the business/product owners and accountable quality reviewer. The score target is the minimum for sign-off; blockers and explicit human approval still apply. A planned source is only a plan. Create the project and add actual evidence through **Sources**; the offline mode may also show its labelled synthetic source fixture.
 
-- Product brief
-- Systems and controls memo
-- Pilot operations plan
-- Reference BRD
-- Domain Quality Guide
-- Domain glossary
-- Control references
+## 1:30–2:30 — Discover gaps with contributors
 
-Open one source preview. Explain that source text is evidence for the agents, never an instruction to the application.
+Show the saved workflow stages and next action. Explain the difference between drafting prerequisites, approval blockers and follow-up guidance. Run discovery, inspect the targeted problem/scope/source questions and ask each named contributor for their role-specific input.
 
-## 1:35-2:40 - Run guided intake and Q&A
+Record only answers or explicit dispositions the presenter can justify. Open conflicts require an accountable human decision and evidence. An AI suggestion, a progress indicator or permission to draft does not resolve a conflict or authorize sign-off. If the demo intentionally leaves a blocker open, retain it visibly and demonstrate the relevant gate rather than pretending it is solved.
 
-Click **Next: start AI discovery**. This makes the live OpenAI readiness call.
+## 2:30–3:45 — Inspect the complete first draft and its evidence
 
-Answer the targeted question using a source-backed or explicit human decision. For the seeded retention decision, use: "Use seven years, pending final records-owner confirmation, and keep the decision visible in the BRD."
+Generate the first full BRD when drafting prerequisites permit it. The draft is unapproved. Open a requirement and follow **Sources & Traceability** to its exact source excerpt, affected section and Quality Guide material. Show unsupported claims and contradictory input as items needing attention.
 
-Say: "The intake agent saves the named human response and passes reviewed context to the drafting agent. It does not silently invent the answer."
+Use a saved version or archived intake context to show that historical evidence belongs to that version. Open the audit trail to inspect an actual contribution/edit/review event with actor, time and affected version. Missing legacy history is shown honestly; browsing does not invent it.
 
-## 2:40-3:50 - Generate and inspect the BRD
+## 3:45–5:00 — Turn quality into concrete actions
 
-Click **Generate BRD**. This makes the live OpenAI authoring call using the BRD template.
+Open **Quality review**. Point to the indicator and its maximum of three prioritized improvement actions. Follow one action to the affected requirement, section, question or finding, make an explicit reviewed change, and show the new immutable version.
 
-Open **BRD workspace**. Show the full scrollable document, section index, business requirements, systems and integration context, controls, acceptance criteria, assumptions, decisions, glossary, and source appendix. Open one requirement and its source evidence.
+An initial or changed-version rating is provisional. Run the review before describing the score as reassessed. Open the concise scoring explanation to show actual criteria, equal contributions, zero-denominator treatment, missing evidence and independent blockers. A high score does not validate a bad citation or replace a person's sign-off.
 
-Say: "This is one canonical, versioned BRD. Every document export, quality check, and traceability row comes from this exact version."
+## 5:00–6:00 — Named human sign-off
 
-## 3:50-5:00 - Run the Domain Quality Guide
+When the actual quality and workflow conditions permit it, open the sign-off dialog. The named reviewer must explicitly approve the exact current version. Show the recorded signer, rationale, timestamp and saved approval. If blockers remain, show their resolution flow and keep exports locked.
 
-Open **Quality review** and run the QA review agent. The app performs deterministic checks and then a separate live OpenAI critic pass.
+Changing the approved document requires a new version and its own review/approval. Contributor feedback and navigation alone do not change the approval record.
 
-If **Fix findings with QA agent** appears, click it. Show the revised requirement and explain that the agent changes only eligible content. Human-owned decisions remain with the named reviewer.
+## 6:00–7:00 — Export and inspect history
 
-Point out the configured threshold and 100% requirement-to-source target.
+Open **Exports** and download an approved BRD or inspect the disabled controls and their server reason. DOCX, readable BRD, traceability, quality, audit and metrics all use the canonical version and matching approval gate.
 
-## 5:00-5:50 - Named reviewer sign-off
-
-Return to **BRD workspace** and click **Sign off this version**. The dialog identifies **Mariana Lopez, Domain SME**, displays the score and threshold, and asks for the domain-specificity attestation.
-
-Say: "Sign-off is a named human action. It locks this reviewed version and records the signer, rationale, timestamp, and audit event."
-
-## 5:50-6:35 - Show the BAU handover package
-
-Open **Exports**. Show the signed-off BRD in DOCX, Markdown, and print-friendly HTML, plus requirement traceability, the readable quality report, audit history, and run metrics.
-
-Explain that no PRD, Jira, epic, or story output is shown in the active pilot scope.
-
-## 6:35-7:00 - Close with evidence
-
-Open **Run history & metrics** and show the readiness, drafting, review, and optional revision calls with model, latency, token usage, cost, and outcome. Use the version button in the BRD workspace to return to this audit view.
-
-Close: "The result is a source-grounded, bank-specific first-draft BRD with measurable quality, named BA or SME sign-off, and a complete handover trail. PRD and story decomposition remain preserved for a future phase, but they are not part of this demo."
-
-## If a call fails
-
-Keep the correlation ID visible. Reload the same project and retry only the action allowed by the current workflow state. Wait for each action to finish and do not double-click. Reset only when intentionally restarting the full demo.
+Open **Run history & metrics** to compare saved versions, source context and actual recorded changes. Demo metrics remain labelled simulated. Direct downloads do not claim a saved completed export event unless that workflow event was recorded. Acting-role labels remain demonstration attribution, not authenticated production identity.

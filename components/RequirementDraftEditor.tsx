@@ -1,5 +1,7 @@
 "use client";
 
+import { useInterfaceText } from "@/components/InterfaceLanguage";
+
 import { useState } from "react";
 
 export function RequirementDraftEditor({
@@ -13,6 +15,7 @@ export function RequirementDraftEditor({
   disabled: boolean;
   onSave: (description: string) => Promise<boolean>;
 }) {
+  const ui = useInterfaceText();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(description);
   async function save() {
@@ -25,7 +28,7 @@ export function RequirementDraftEditor({
       data-testid={`requirement-editor-${requirementId}`}
     >
       <label htmlFor={`description-${requirementId}`}>
-        Requirement description
+        {ui(" Requirement description ")}
       </label>
       <textarea
         id={`description-${requirementId}`}
@@ -36,8 +39,9 @@ export function RequirementDraftEditor({
         onChange={(event) => setDraft(event.target.value)}
       />
       <p>
-        Saving creates a new draft version and requires another quality review
-        and approval.
+        {ui(
+          " Saving creates a new draft version and requires another quality review and approval. ",
+        )}
       </p>
       <div>
         <button
@@ -49,7 +53,7 @@ export function RequirementDraftEditor({
             setEditing(false);
           }}
         >
-          Cancel
+          {ui(" Cancel ")}
         </button>
         <button
           className="button button--primary"
@@ -59,7 +63,7 @@ export function RequirementDraftEditor({
           }
           onClick={() => void save()}
         >
-          Save requirement
+          {ui(" Save requirement ")}
         </button>
       </div>
     </div>
@@ -74,7 +78,7 @@ export function RequirementDraftEditor({
         setEditing(true);
       }}
     >
-      Edit requirement
+      {ui(" Edit requirement ")}
     </button>
   );
 }

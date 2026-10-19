@@ -1,5 +1,7 @@
 "use client";
 
+import { useInterfaceText } from "@/components/InterfaceLanguage";
+
 import { useEffect, useRef, useState } from "react";
 
 import { VoiceInput } from "@/components/VoiceInput";
@@ -26,6 +28,7 @@ export function StartVersionDialog({
     outputLanguage: CanonicalProject["metadata"]["outputLanguage"];
   }) => Promise<boolean>;
 }) {
+  const ui = useInterfaceText();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const [reason, setReason] = useState("");
@@ -61,15 +64,17 @@ export function StartVersionDialog({
             });
         }}
       >
-        <p className="eyebrow">Continue this project</p>
-        <h2 id="start-version-title">Start a new BRD version</h2>
+        <p className="eyebrow">{ui("Continue this project")}</p>
+        <h2 id="start-version-title">{ui("Start a new BRD version")}</h2>
         <p>
-          Saved v{version} remains in history with its review and source
-          context. Review the next scope and evidence, then collect stakeholder
-          decisions before generating another complete draft.
+          {ui(" Saved v")}
+          {version}{" "}
+          {ui(
+            " remains in history with its review and source context. Review the next scope and evidence, then collect stakeholder decisions before generating another complete draft. ",
+          )}
         </p>
         <label className="field">
-          Reason for this version
+          {ui(" Reason for this version ")}
           <textarea
             ref={reasonRef}
             value={reason}
@@ -79,18 +84,20 @@ export function StartVersionDialog({
             required
             disabled={busy}
             onChange={(event) => setReason(event.target.value)}
-            placeholder="What changed, and why is another version needed?"
+            placeholder={ui("What changed, and why is another version needed?")}
           />
         </label>
         <label className="field">
-          Scope for the next version
+          {ui(" Scope for the next version ")}
           <textarea
             value={notes}
             maxLength={4000}
             rows={4}
             disabled={busy}
             onChange={(event) => setNotes(event.target.value)}
-            placeholder="Users, outcomes, in-scope capabilities, exclusions, or source gaps to revisit."
+            placeholder={ui(
+              "Users, outcomes, in-scope capabilities, exclusions, or source gaps to revisit.",
+            )}
           />
         </label>
         <VoiceInput
@@ -105,7 +112,7 @@ export function StartVersionDialog({
           }
         />
         <label className="field">
-          Output language
+          {ui(" Output language ")}
           <select
             value={language}
             disabled={busy}
@@ -115,8 +122,8 @@ export function StartVersionDialog({
               )
             }
           >
-            <option>English</option>
-            <option>Spanish</option>
+            <option value="English">{ui("English")}</option>
+            <option value="Spanish">{ui("Spanish")}</option>
           </select>
         </label>
         {error ? (
@@ -131,14 +138,14 @@ export function StartVersionDialog({
             disabled={busy}
             onClick={onCancel}
           >
-            Cancel
+            {ui(" Cancel ")}
           </button>
           <button
             className="button button--primary"
             type="submit"
             disabled={busy || reason.trim().length < 10}
           >
-            {busy ? "Starting version…" : "Start new version"}
+            {busy ? ui("Starting version…") : ui("Start new version")}
           </button>
         </div>
       </form>

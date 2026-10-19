@@ -1,5 +1,7 @@
 "use client";
 
+import { useInterfaceText } from "@/components/InterfaceLanguage";
+
 import { useState } from "react";
 
 import { VoiceInput } from "@/components/VoiceInput";
@@ -30,6 +32,7 @@ function StakeholderEntry({
   onSave: (input: Record<string, unknown>) => Promise<boolean>;
   onQuestion: (id: string) => void;
 }) {
+  const ui = useInterfaceText();
   const [response, setResponse] = useState(stakeholder.response);
   const [status, setStatus] = useState<Stakeholder["inputStatus"]>(
     stakeholder.inputStatus,
@@ -40,12 +43,16 @@ function StakeholderEntry({
       (!question.stakeholderId && question.owner === stakeholder.targetRole),
   );
   return (
-    <details className="stakeholder-entry">
+    <details
+      className="stakeholder-entry"
+      id={`stakeholder-${stakeholder.stakeholderId}`}
+      tabIndex={-1}
+    >
       <summary>
         <span>
-          <strong>{stakeholder.name}</strong> · {stakeholder.targetRole}
+          <strong>{stakeholder.name}</strong> · {ui(stakeholder.targetRole)}
         </span>
-        <span>{stakeholder.inputStatus}</span>
+        <span>{ui(stakeholder.inputStatus)}</span>
       </summary>
       <div className="stakeholder-entry__body">
         {assigned.length ? (
@@ -62,18 +69,19 @@ function StakeholderEntry({
                 >
                   {question.title}
                 </button>
-                <small>{question.status}</small>
+                <small>{ui(question.status)}</small>
               </li>
             ))}
           </ul>
         ) : (
           <p>
-            Save this stakeholder and analyze sources to create tailored
-            questions.
+            {ui(
+              " Save this stakeholder and analyze sources to create tailored questions. ",
+            )}
           </p>
         )}
         <label>
-          Contribution status
+          {ui(" Contribution status ")}
           <select
             value={status}
             disabled={disabled}
@@ -81,20 +89,22 @@ function StakeholderEntry({
               setStatus(event.target.value as Stakeholder["inputStatus"])
             }
           >
-            <option>Pending</option>
-            <option>Contributed</option>
-            <option>Not required</option>
+            <option value="Pending">{ui("Pending")}</option>
+            <option value="Contributed">{ui("Contributed")}</option>
+            <option value="Not required">{ui("Not required")}</option>
           </select>
         </label>
         <label>
-          Stakeholder input
+          {ui(" Stakeholder input ")}
           <textarea
             value={response}
             rows={3}
             maxLength={4000}
             disabled={disabled}
             onChange={(event) => setResponse(event.target.value)}
-            placeholder="Business need, scope, constraints, or a decision that the sources must support."
+            placeholder={ui(
+              "Business need, scope, constraints, or a decision that the sources must support.",
+            )}
           />
         </label>
         <VoiceInput
@@ -121,7 +131,7 @@ function StakeholderEntry({
             })
           }
         >
-          Save stakeholder input
+          {ui(" Save stakeholder input ")}
         </button>
       </div>
     </details>
@@ -143,6 +153,7 @@ export function StakeholderChecklist({
   onSave: (input: Record<string, unknown>) => Promise<boolean>;
   onQuestion: (id: string) => void;
 }) {
+  const ui = useInterfaceText();
   const [name, setName] = useState("");
   const [role, setRole] = useState<Stakeholder["targetRole"]>("Product Owner");
   const contributed = stakeholders.filter(
@@ -168,22 +179,26 @@ export function StakeholderChecklist({
   return (
     <section
       className="card stakeholder-checklist"
-      aria-label="Stakeholder input checklist"
+      aria-label={ui("Stakeholder input checklist")}
       data-testid="stakeholder-checklist"
     >
       <div className="panel-heading">
         <div>
-          <h2>Stakeholder input</h2>
+          <h2>{ui("Stakeholder input")}</h2>
           <p>
-            {contributed} contributed · {pending} awaiting input. Each role
-            receives focused discovery questions.
+            {contributed} {ui(" contributed · ")}
+            {pending}{" "}
+            {ui(
+              " awaiting input. Each role receives focused discovery questions. ",
+            )}
           </p>
         </div>
       </div>
       {locked ? (
         <p>
-          Stakeholder contributions are preserved with the generated draft.
-          Review their decisions in the intake conversation.
+          {ui(
+            " Stakeholder contributions are preserved with the generated draft. Review their decisions in the intake conversation. ",
+          )}
         </p>
       ) : null}
       {stakeholders.map((stakeholder) => (
@@ -197,13 +212,13 @@ export function StakeholderChecklist({
         />
       ))}
       <details className="stakeholder-add">
-        <summary>Add a stakeholder</summary>
+        <summary>{ui("Add a stakeholder")}</summary>
         <form
           className="stakeholder-add__form"
           onSubmit={(event) => void add(event)}
         >
           <label>
-            Stakeholder name
+            {ui(" Stakeholder name ")}
             <input
               value={name}
               maxLength={200}
@@ -213,7 +228,7 @@ export function StakeholderChecklist({
             />
           </label>
           <label>
-            Stakeholder role
+            {ui(" Stakeholder role ")}
             <select
               value={role}
               disabled={disabled}
@@ -222,7 +237,9 @@ export function StakeholderChecklist({
               }
             >
               {ClarificationTargetRoleSchema.options.map((option) => (
-                <option key={option}>{option}</option>
+                <option key={option} value={option}>
+                  {ui(option)}
+                </option>
               ))}
             </select>
           </label>
@@ -231,7 +248,7 @@ export function StakeholderChecklist({
             type="submit"
             disabled={disabled || !name.trim()}
           >
-            Add stakeholder
+            {ui(" Add stakeholder ")}
           </button>
         </form>
       </details>

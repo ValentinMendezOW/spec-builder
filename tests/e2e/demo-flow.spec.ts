@@ -91,8 +91,17 @@ test("complete demo journey produces a signed-off BRD package", async ({
     .getByRole("button", { name: "Close", exact: true })
     .click();
   await page.getByTestId("nav-project-setup").click();
-  await expect(page.getByText("Named BA / SME reviewer")).toBeVisible();
-  await expect(page.getByText("Domain Quality Guide").first()).toBeVisible();
+  const setup = page.getByTestId("project-setup-screen");
+  await expect(setup.locator('[name="projectName"]')).toBeEnabled();
+  await setup
+    .getByRole("button", { name: "Quality Guide", exact: true })
+    .click();
+  await expect(
+    setup.getByLabel(/^Who coordinates the quality review\?/),
+  ).toBeVisible();
+  await expect(
+    setup.getByLabel("Quality Guide or review expectations", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("Jira structure")).toHaveCount(0);
   await expect(page.getByText("SETUP CHECKLIST", { exact: true })).toHaveCount(
     0,

@@ -109,7 +109,9 @@ for (const speechMode of ["supported", "unsupported"] as const) {
     await page.goto("/");
     await page.getByTestId("nav-project-setup").click();
     await expectVoicePaused(page);
-    const notes = page.getByRole("textbox", { name: "Notes", exact: true });
+    const notes = page.getByRole("textbox", {
+      name: /^What problem needs to be solved\?/,
+    });
     await notes.fill(
       "Written project context remains available while voice is paused.",
     );

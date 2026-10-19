@@ -1,0 +1,172 @@
+.workflow-progress-summary {
+  margin: 0 0 28px;
+  padding: 20px 24px;
+  border: 1px solid var(--border, #d5e0e8);
+  border-radius: 12px;
+  background: #fff;
+  color: #10273d;
+}
+.workflow-progress-summary__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.workflow-progress-summary ol {
+  display: flex;
+  flex: 1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.workflow-progress-summary li button {
+  white-space: normal;
+  text-align: left;
+}
+.workflow-progress-summary ol button {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #304c62;
+  cursor: pointer;
+}
+.workflow-progress-summary ol button > span:first-child {
+  border: 1px solid #8096a4;
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.workflow-progress-summary
+  ol
+  button[data-status="complete"]
+  > span:first-child {
+  background: #d8efe8;
+  border-color: #17826c;
+  color: #135b49;
+}
+.workflow-progress-summary ol button[aria-current="step"] {
+  background: #eaf5f5;
+  color: #005e63;
+  font-weight: 700;
+}
+.workflow-progress-summary small {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  color: #526b80;
+  margin-top: 3px;
+}
+.workflow-progress-summary__counts {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 1px solid #dde6eb;
+}
+.workflow-progress-summary details {
+  font-size: 12px;
+  margin-top: 12px;
+}
+.workflow-progress-summary summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.workflow-progress-summary details > p {
+  line-height: 1.6;
+  margin: 14px 0;
+}
+.workflow-progress-summary dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 14px 0;
+}
+.workflow-progress-summary dt {
+  font-weight: 650;
+}
+.workflow-progress-summary dd {
+  margin: 5px 0;
+}
+.workflow-progress-summary details ul {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+.workflow-progress-summary :focus-visible,
+.interface-language-switch select:focus-visible {
+  outline: 3px solid #007f86;
+  outline-offset: 3px;
+}
+.interface-language-switch {
+  display: grid;
+  gap: 3px;
+  font-size: 10px;
+  color: #405c72;
+}
+.interface-language-switch select {
+  padding: 6px;
+  border: 1px solid #a8bcc9;
+  border-radius: 6px;
+  background: #fff;
+  color: #10273d;
+  font: inherit;
+  font-size: 12px;
+}
+@media (max-width: 1000px) {
+  .workflow-progress-summary__top {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .workflow-progress-summary__top > .button {
+    align-self: flex-start;
+  }
+}
+@media (max-width: 600px) {
+  .workflow-progress-summary {
+    padding: 16px;
+    margin-bottom: 22px;
+  }
+  .workflow-progress-summary ol {
+    gap: 6px;
+  }
+  .workflow-progress-summary ol button {
+    padding: 6px;
+    font-size: 11px;
+  }
+  .workflow-progress-summary dl {
+    grid-template-columns: 1fr;
+  }
+  .workflow-progress-summary__counts {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .interface-language-switch > span {
+    max-width: 64px;
+  }
+  .topbar-actions {
+    gap: 6px;
+  }
+}
+.quality-hero.quality-hero--actions {
+  grid-template-columns: minmax(0, 1fr) 280px;
+  margin-top: 24px;
+}
+@media (max-width: 800px) {
+  .quality-hero.quality-hero--actions {
+    grid-template-columns: 1fr;
+  }
+}

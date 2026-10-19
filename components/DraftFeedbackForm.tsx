@@ -1,5 +1,7 @@
 "use client";
 
+import { useInterfaceText } from "@/components/InterfaceLanguage";
+
 import { useState } from "react";
 
 import type { CanonicalProject } from "@/lib/schemas";
@@ -21,6 +23,7 @@ export function DraftFeedbackForm({
   disabled: boolean;
   onSave: (input: Record<string, unknown>) => Promise<boolean>;
 }) {
+  const ui = useInterfaceText();
   const [comment, setComment] = useState("");
   const [rating, setRating] = useState<Feedback["rating"] | null>(null);
   const [saved, setSaved] = useState(false);
@@ -47,15 +50,15 @@ export function DraftFeedbackForm({
     >
       <summary>
         {sectionId
-          ? "Give feedback on this section"
-          : "Give feedback on this draft"}
-        {entries.length ? ` · ${entries.length} recorded` : ""}
+          ? ui("Give feedback on this section")
+          : ui("Give feedback on this draft")}
+        {entries.length ? ui(` · ${entries.length} recorded`) : ""}
       </summary>
       <div className="draft-feedback__body">
         <div
           className="draft-feedback__ratings"
           role="group"
-          aria-label="Draft usefulness"
+          aria-label={ui("Draft usefulness")}
         >
           <button
             className="button"
@@ -67,7 +70,7 @@ export function DraftFeedbackForm({
               setSaved(false);
             }}
           >
-            👍 Helpful
+            {ui(" 👍 Helpful ")}
           </button>
           <button
             className="button"
@@ -79,11 +82,11 @@ export function DraftFeedbackForm({
               setSaved(false);
             }}
           >
-            👎 Needs improvement
+            {ui(" 👎 Needs improvement ")}
           </button>
         </div>
         <label>
-          What would improve this draft? (optional)
+          {ui(" What would improve this draft? (optional) ")}
           <textarea
             rows={2}
             value={comment}
@@ -101,12 +104,13 @@ export function DraftFeedbackForm({
           disabled={!rating || disabled}
           onClick={() => void submit()}
         >
-          Save feedback
+          {ui(" Save feedback ")}
         </button>
         {saved ? (
           <p role="status">
-            Feedback saved for this version. Review and approval remain separate
-            decisions.
+            {ui(
+              " Feedback saved for this version. Review and approval remain separate decisions. ",
+            )}
           </p>
         ) : null}
         {entries.length ? (

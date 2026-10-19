@@ -14,6 +14,11 @@ import {
   persistProjectSnapshot,
 } from "@/lib/db/projects";
 import { CanonicalProjectSchema } from "@/lib/schemas";
+import {
+  OnboardingDraftSchema,
+  onboardingContext,
+} from "@/lib/api/onboarding-schema";
+import { publicProject } from "@/lib/api/project-service";
 
 const CreateProjectSchema = z
   .object({
@@ -46,6 +51,7 @@ const CreateProjectSchema = z
       .enum(["Low", "Moderate", "High", "Critical"])
       .default("Moderate"),
     notes: z.string().max(4_000).default(""),
+    onboarding: OnboardingDraftSchema.optional(),
   })
   .strict();
 
@@ -63,14 +69,17 @@ export async function POST(request: Request) {
   try {
     assertTrustedJsonMutation(request);
     const input = CreateProjectSchema.parse(await request.json());
+    const { onboarding, ...metadataInput } = input;
+    const context = onboarding ? onboardingContext(onboarding) : null;
     const now = new Date().toISOString();
     const projectId = newProjectId();
     const runId = `run-${randomUUID()}`;
     const demoMode = process.env.DEMO_MODE !== "false";
     const project = createDemoProject();
     project.metadata = {
-      ...input,
-      scopeNotes: "",
+      ...metadataInput,
+      notes: [context?.notes, metadataInput.notes].filter(Boolean).join("\n"),
+      scopeNotes: context?.scopeNotes ?? "",
       projectId,
       demoMode,
       createdAt: now,
@@ -94,6 +103,21 @@ export async function POST(request: Request) {
     project.readiness = null;
     project.clarificationQuestions = [];
     project.clarificationAnswers = [];
+    project.stakeholderInputs = (onboarding?.stakeholders ?? [])
+      .filter((entry) => entry.name.trim())
+      .map((entry) => ({
+        stakeholderId: `stakeholder-${randomUUID()}`,
+        name: entry.name.trim(),
+        targetRole: entry.role,
+        inputStatus: "Pending" as const,
+        response: "",
+        updatedAt: now,
+      }));
+    project.draftFeedback = [];
+    project.intakeConsistency = null;
+    project.intakeBlockers = [];
+    project.intakeDraftOverride = null;
+    project.intakeArchives = [];
     project.prd = null;
     project.prdVersions = [];
     project.reviewFindings = [];
@@ -129,11 +153,17 @@ export async function POST(request: Request) {
         relatedArtifactVersion: null,
         modelCallId: null,
         correlationId: id,
-        metadata: { sourceCount: project.sources.length },
+        metadata: {
+          sourceCount: project.sources.length,
+          plannedStakeholderCount: project.stakeholderInputs.length,
+          guidedOnboarding: Boolean(onboarding),
+        },
       },
     ];
     return ok(
-      await persistProjectSnapshot(CanonicalProjectSchema.parse(project)),
+      publicProject(
+        await persistProjectSnapshot(CanonicalProjectSchema.parse(project)),
+      ),
       id,
       201,
     );

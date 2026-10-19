@@ -1,5 +1,7 @@
 "use client";
 
+import { useInterfaceText } from "@/components/InterfaceLanguage";
+
 import { useState } from "react";
 
 import { VoiceInput } from "@/components/VoiceInput";
@@ -30,6 +32,7 @@ export function ClarificationComposer({
   onSuggest: () => Promise<ClarificationSuggestionView>;
   onSend: (text: string, disposition: Disposition) => Promise<boolean>;
 }) {
+  const ui = useInterfaceText();
   const [message, setMessage] = useState("");
   const [suggestion, setSuggestion] =
     useState<ClarificationSuggestionView | null>(null);
@@ -86,7 +89,7 @@ export function ClarificationComposer({
       data-question-id={question.id}
     >
       <label className="sr-only" htmlFor="chat-answer">
-        Reply to the BRD intake agent
+        {ui(" Reply to the BRD intake agent ")}
       </label>
       <textarea
         id="chat-answer"
@@ -95,7 +98,7 @@ export function ClarificationComposer({
         value={message}
         disabled={disabled || suggesting}
         data-testid="chat-input"
-        placeholder={`Reply as ${persona}…`}
+        placeholder={ui(`Reply as ${persona}…`)}
         onChange={(event) => editMessage(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.shiftKey) {
@@ -107,14 +110,16 @@ export function ClarificationComposer({
       {suggestion ? (
         <div className="ai-draft-note" role="status">
           <span>
-            <strong>Suggested answer.</strong> {suggestion.basis}. Review or
-            edit the text, choose how to record it, and send your decision.
+            <strong>{ui("Suggested answer.")}</strong> {suggestion.basis}
+            {ui(
+              ". Review or edit the text, choose how to record it, and send your decision. ",
+            )}
           </span>
         </div>
       ) : null}
       {suggestion?.sourceReferences.length ? (
         <details className="question-evidence">
-          <summary>Sources behind the suggested answer</summary>
+          <summary>{ui("Sources behind the suggested answer")}</summary>
           <ul>
             {suggestion.sourceReferences.map((reference, index) => (
               <li key={`${reference.documentId}-${reference.chunkId}-${index}`}>
@@ -135,7 +140,9 @@ export function ClarificationComposer({
         </div>
       ) : null}
       {suggesting ? (
-        <p role="status">Preparing a suggested answer for this question…</p>
+        <p role="status">
+          {ui("Preparing a suggested answer for this question…")}
+        </p>
       ) : null}
       <VoiceInput
         disabled={disabled || suggesting}
@@ -144,7 +151,9 @@ export function ClarificationComposer({
         }
       />
       <div className="clarification-disposition">
-        <label htmlFor="answer-disposition">Record this response as</label>
+        <label htmlFor="answer-disposition">
+          {ui("Record this response as")}
+        </label>
         <select
           id="answer-disposition"
           value={disposition ?? ""}
@@ -160,11 +169,11 @@ export function ClarificationComposer({
           }
         >
           <option value="" disabled>
-            Choose after reviewing the response
+            {ui(" Choose after reviewing the response ")}
           </option>
-          <option value="Answered">Confirmed answer</option>
+          <option value="Answered">{ui("Confirmed answer")}</option>
           <option value="Continue with assumption">
-            Assumption pending owner confirmation
+            {ui(" Assumption pending owner confirmation ")}
           </option>
         </select>
       </div>
@@ -176,7 +185,9 @@ export function ClarificationComposer({
           data-testid="answer-questions-with-ai"
           onClick={() => void suggest()}
         >
-          {suggesting ? "Preparing suggestion…" : "Suggest answer with AI"}
+          {suggesting
+            ? ui("Preparing suggestion…")
+            : ui("Suggest answer with AI")}
         </button>
         {question.status !== "Deferred" ? (
           <button
@@ -190,7 +201,7 @@ export function ClarificationComposer({
               )
             }
           >
-            Defer
+            {ui(" Defer ")}
           </button>
         ) : null}
         <button
@@ -204,7 +215,7 @@ export function ClarificationComposer({
             )
           }
         >
-          Not applicable
+          {ui(" Not applicable ")}
         </button>
         <button
           className="button button--primary"
@@ -212,7 +223,7 @@ export function ClarificationComposer({
           disabled={disabled || suggesting || !message.trim() || !disposition}
           data-testid="send-chat-answer"
         >
-          Send answer
+          {ui(" Send answer ")}
         </button>
       </div>
     </form>

@@ -53,7 +53,7 @@ The seed creates the **Alta Digital PyME: Expediente Unico** project. The full d
 
 1. Open the demo project and inspect source authority, safe previews, and stable chunks.
 2. Run readiness analysis; review the retention conflict, ambiguous channel coverage, missing NFRs, and targeted questions.
-3. Confirm the underlying problem and release scope, collect stakeholder contributions, and answer or explicitly disposition the targeted questions. Use voice or an AI answer suggestion as an editable starting point for a separately submitted human response.
+3. Confirm the underlying problem and release scope, collect stakeholder contributions, and answer or explicitly disposition the targeted questions. An AI answer suggestion is an editable starting point for a separately submitted human response. Voice input remains paused behind its existing feature flag.
 4. Generate the canonical BRD and inspect its requirement-to-source evidence.
 5. Run the Domain Quality Guide review, then apply a targeted AI revision.
 6. Resolve or explicitly record any human-owned decision before the named BA/SME signs off the exact version.
@@ -62,6 +62,8 @@ The seed creates the **Alta Digital PyME: Expediente Unico** project. The full d
 Use [the timed demo script](docs/DEMO_SCRIPT.md) for a client presentation.
 
 The [13 October workshop changes](docs/workshop-feedback.md) add full-draft and section feedback, quality ratings, actionable findings, and BRD version comparisons in Run history. Changed contributor context is checked for consistency before the first draft. Approval and export remain separate human decisions.
+
+The guided setup now saves six short steps on the server so users can return after navigation or reloads. It captures the business problem, outcomes, scope, people, source plan, and Quality Guide without treating a plan as uploaded evidence. A persistent English/Spanish interface switch leaves entered text and the document output language intact. **Sources & Traceability** connects exact excerpts, requirements, sections, criteria and recorded audit history in their saved version context. The quality indicator presents up to three concrete actions and explains the actual scoring contributions; provisional checks remain distinct from formal review. See the [guided demo](docs/DEMO_SCRIPT.md) and [draft API](docs/API.md). Apply the resumable-onboarding migration through `pnpm db:migrate` before starting this version.
 
 ## Environment variables
 

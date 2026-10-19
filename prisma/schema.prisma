@@ -7,6 +7,16 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Private, resumable setup. It does not represent a generated artifact, evidence,
+// a contribution, or an approval. Browser-held random IDs identify these drafts.
+model OnboardingDraft {
+  id        String   @id
+  snapshot  Json
+  revision  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 // User-controlled and model-produced documents remain data. Application code
 // validates every JSON string against the canonical Zod contracts before use.
 model Project {

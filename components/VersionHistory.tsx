@@ -1,5 +1,7 @@
 "use client";
 
+import { useInterfaceText } from "@/components/InterfaceLanguage";
+
 import { useState } from "react";
 
 import {
@@ -18,21 +20,22 @@ export function VersionChanges({
 }: {
   changes: SectionVersionChange[];
 }) {
+  const ui = useInterfaceText();
   return changes.length ? (
     <div className="version-changes">
       {changes.map((change) => (
         <details key={change.sectionId} className="version-change">
           <summary>
             {visibleSectionTitle(change.title)} · {change.kind}
-            {change.citationsChanged ? " · evidence updated" : ""}
+            {change.citationsChanged ? ui(" · evidence updated") : ""}
           </summary>
           <div className="version-change__comparison">
             <div>
-              <h4>Previous content</h4>
+              <h4>{ui("Previous content")}</h4>
               <p>{change.before || "No previous section content."}</p>
             </div>
             <div>
-              <h4>Selected version</h4>
+              <h4>{ui("Selected version")}</h4>
               <p>{change.after || "No section content in this version."}</p>
             </div>
           </div>
@@ -42,7 +45,9 @@ export function VersionChanges({
                 <li key={requirement.requirementId}>
                   <strong>
                     {requirement.requirementId} · {requirement.kind}
-                    {requirement.citationsChanged ? " · evidence updated" : ""}
+                    {requirement.citationsChanged
+                      ? ui(" · evidence updated")
+                      : ""}
                   </strong>
                   <div className="version-change__comparison">
                     <p>{requirement.before || "No previous requirement."}</p>
@@ -56,7 +61,7 @@ export function VersionChanges({
       ))}
     </div>
   ) : (
-    <p>No section or requirement changes between these snapshots.</p>
+    <p>{ui("No section or requirement changes between these snapshots.")}</p>
   );
 }
 
@@ -69,6 +74,7 @@ export function VersionHistory({
   feedback: CanonicalProject["draftFeedback"];
   archives?: CanonicalProject["intakeArchives"];
 }) {
+  const ui = useInterfaceText();
   const [selectedId, setSelectedId] = useState(
     versions.at(-1)?.versionId ?? "",
   );
@@ -99,20 +105,26 @@ export function VersionHistory({
     <section
       className="card version-history"
       data-testid="version-history"
-      aria-label={`${artifactLabel} versions and changes`}
+      aria-label={ui(`${artifactLabel} versions and changes`)}
     >
       <div className="panel-heading">
         <div>
-          <p className="eyebrow">DOCUMENT HISTORY</p>
-          <h2>{artifactLabel} versions & changes</h2>
-          <p>Inspect saved drafts and section changes before final export.</p>
+          <p className="eyebrow">{ui("DOCUMENT HISTORY")}</p>
+          <h2>
+            {artifactLabel} {ui(" versions & changes")}
+          </h2>
+          <p>
+            {ui(
+              "Inspect saved drafts and section changes before final export.",
+            )}
+          </p>
         </div>
       </div>
       {current ? (
         <>
           <div className="version-history__selectors">
             <label>
-              Saved version
+              {ui(" Saved version ")}
               <select
                 value={current.versionId}
                 onChange={(event) => {
@@ -122,42 +134,53 @@ export function VersionHistory({
               >
                 {versions.map((version) => (
                   <option key={version.versionId} value={version.versionId}>
-                    v{version.version} · {version.actor}
+                    {ui(" v")}
+                    {version.version} · {version.actor}
                   </option>
                 ))}
               </select>
             </label>
             {preceding.length ? (
               <label>
-                Compare with
+                {ui(" Compare with ")}
                 <select
                   value={previous?.versionId ?? ""}
                   onChange={(event) => setBaselineId(event.target.value)}
                 >
                   {preceding.map((version) => (
                     <option key={version.versionId} value={version.versionId}>
-                      v{version.version}
+                      {ui(" v")}
+                      {version.version}
                     </option>
                   ))}
                 </select>
               </label>
             ) : (
-              <p>Initial full draft · v{current.version}</p>
+              <p>
+                {ui("Initial full draft · v")}
+                {current.version}
+              </p>
             )}
           </div>
           <p>
-            <strong>v{current.version}</strong> ·{" "}
-            {new Date(current.timestamp).toLocaleString()} · {current.actor}
+            <strong>
+              {ui("v")}
+              {current.version}
+            </strong>{" "}
+            · {new Date(current.timestamp).toLocaleString()} · {current.actor}
           </p>
           <p>{current.changeReason}</p>
           <h3>
             {previous
-              ? `Changes from v${previous.version} to v${current.version}`
-              : `Content added in v${current.version}`}
+              ? ui(`Changes from v${previous.version} to v${current.version}`)
+              : ui(`Content added in v${current.version}`)}
           </h3>
           <VersionChanges changes={changes} />
           <details className="version-history__snapshot">
-            <summary>Read complete saved v{current.version} draft</summary>
+            <summary>
+              {ui("Read complete saved v")}
+              {current.version} {ui(" draft")}
+            </summary>
             <h3>{visibleArtifactTitle(current.snapshot.title)}</h3>
             {current.snapshot.sections.map((section) => (
               <article key={section.sectionId}>
@@ -190,7 +213,8 @@ export function VersionHistory({
           ) : null}
           <details className="version-history__feedback">
             <summary>
-              Feedback on v{current.version} · {entries.length}
+              {ui(" Feedback on v")}
+              {current.version} · {entries.length}
             </summary>
             {entries.length ? (
               <ul className="feedback-history">
@@ -201,22 +225,25 @@ export function VersionHistory({
                     </strong>
                     <small>
                       {entry.sectionId
-                        ? `Section: ${current.snapshot.sections.find((section) => section.sectionId === entry.sectionId)?.title ?? entry.sectionId}`
-                        : "Complete draft"}
+                        ? ui(
+                            `Section: ${current.snapshot.sections.find((section) => section.sectionId === entry.sectionId)?.title ?? entry.sectionId}`,
+                          )
+                        : ui("Complete draft")}
                     </small>
                     {entry.comment ? <p>{entry.comment}</p> : null}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p>No feedback recorded for this version.</p>
+              <p>{ui("No feedback recorded for this version.")}</p>
             )}
           </details>
         </>
       ) : (
         <p>
-          A complete first draft and its version history will appear after
-          generation.
+          {ui(
+            " A complete first draft and its version history will appear after generation. ",
+          )}
         </p>
       )}
     </section>
@@ -228,6 +255,7 @@ function VersionArchive({
 }: {
   archive: CanonicalProject["intakeArchives"][number];
 }) {
+  const ui = useInterfaceText();
   const [open, setOpen] = useState(false);
   return (
     <details
@@ -235,33 +263,33 @@ function VersionArchive({
       data-testid="version-context"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary>Archived inputs, sources & review</summary>
+      <summary>{ui("Archived inputs, sources & review")}</summary>
       {open ? (
         <div className="version-context">
           <p>
             {archive.reason} · {archive.actorDisplayName} ·{" "}
             {new Date(archive.archivedAt).toLocaleString()}
           </p>
-          <h3>Business context at this version</h3>
+          <h3>{ui("Business context at this version")}</h3>
           <dl className="detail-list">
             <div>
-              <dt>Project</dt>
+              <dt>{ui("Project")}</dt>
               <dd>{archive.metadata.name}</dd>
             </div>
             <div>
-              <dt>Product</dt>
+              <dt>{ui("Product")}</dt>
               <dd>{archive.metadata.product}</dd>
             </div>
             <div>
-              <dt>Output</dt>
+              <dt>{ui("Output")}</dt>
               <dd>{archive.metadata.outputLanguage}</dd>
             </div>
             <div>
-              <dt>Audience</dt>
+              <dt>{ui("Audience")}</dt>
               <dd>{archive.metadata.targetAudience.join(", ")}</dd>
             </div>
             <div>
-              <dt>Scope notes</dt>
+              <dt>{ui("Scope notes")}</dt>
               <dd>
                 {archive.metadata.scopeNotes ||
                   "No additional scope notes were recorded."}
@@ -269,31 +297,32 @@ function VersionArchive({
             </div>
           </dl>
           <details>
-            <summary>Original business notes</summary>
+            <summary>{ui("Original business notes")}</summary>
             <p>
               {archive.metadata.notes || "No business notes were recorded."}
             </p>
           </details>
-          <h3>Archived source evidence</h3>
+          <h3>{ui("Archived source evidence")}</h3>
           {archive.sources.map((source) => (
             <details className="archived-source" key={source.documentId}>
               <summary>
-                {source.filename} · {source.chunks.length} passages
+                {source.filename} · {source.chunks.length} {ui(" passages ")}
               </summary>
               <p>
                 {source.documentId} · {source.authority} ·{" "}
                 {source.included
-                  ? "Included at this version"
-                  : "Excluded at this version"}
+                  ? ui("Included at this version")
+                  : ui("Excluded at this version")}
               </p>
               <small>
-                Content hash: <code>{source.checksum}</code>
+                {ui(" Content hash: ")}
+                <code>{source.checksum}</code>
               </small>
               {source.chunks.map((chunk) => (
                 <article key={chunk.chunkId}>
                   <strong>
                     {chunk.sectionHeading ?? chunk.chunkId}
-                    {chunk.pageNumber ? ` · page ${chunk.pageNumber}` : ""}
+                    {chunk.pageNumber ? ui(` · page ${chunk.pageNumber}`) : ""}
                   </strong>
                   <p>{chunk.text}</p>
                 </article>
@@ -302,7 +331,7 @@ function VersionArchive({
           ))}
           <details>
             <summary>
-              Archived discovery decisions ·{" "}
+              {ui(" Archived discovery decisions ·")}{" "}
               {archive.clarificationAnswers.length}
             </summary>
             <ul className="archive-decisions">
@@ -329,12 +358,15 @@ function VersionArchive({
           {archive.intakeBlockers.length ? (
             <details>
               <summary>
-                Archived critical blockers · {archive.intakeBlockers.length}
+                {ui(" Archived critical blockers · ")}
+                {archive.intakeBlockers.length}
               </summary>
               {archive.intakeDraftOverride ? (
                 <p>
-                  {archive.intakeDraftOverride.actorDisplayName} authorized
-                  drafting. The blocker decisions below retain their own status.
+                  {archive.intakeDraftOverride.actorDisplayName}{" "}
+                  {ui(
+                    " authorized drafting. The blocker decisions below retain their own status. ",
+                  )}
                 </p>
               ) : null}
               <ul className="archive-decisions">
@@ -349,7 +381,10 @@ function VersionArchive({
                         <p>
                           {resolution.actorDisplayName}: {resolution.response}
                         </p>
-                        <p>Evidence: {resolution.evidence}</p>
+                        <p>
+                          {ui("Evidence: ")}
+                          {resolution.evidence}
+                        </p>
                         {resolution.sourceReferences.map((reference, index) => (
                           <blockquote key={`${reference.chunkId}-${index}`}>
                             {reference.shortEvidenceSnippet}
@@ -366,10 +401,13 @@ function VersionArchive({
             </details>
           ) : null}
           <details>
-            <summary>Quality review at this version</summary>
+            <summary>{ui("Quality review at this version")}</summary>
             {archive.qualityReport ? (
               <>
-                <p>Recorded score: {archive.qualityReport.compositePercent}%</p>
+                <p>
+                  {ui("Recorded score: ")}
+                  {archive.qualityReport.compositePercent}%
+                </p>
                 <ul>
                   {archive.qualityReport.metrics.map((metric) => (
                     <li key={metric.metricId}>
@@ -381,7 +419,9 @@ function VersionArchive({
               </>
             ) : (
               <p>
-                A formal quality review had not been recorded for this version.
+                {ui(
+                  " A formal quality review had not been recorded for this version. ",
+                )}
               </p>
             )}
             {archive.reviewFindings.map((finding) => (

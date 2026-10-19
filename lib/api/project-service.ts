@@ -48,6 +48,7 @@ import {
   recordDraftFeedback,
   saveStakeholderInput,
 } from "@/lib/workflow/intake-mutations";
+import { projectWorkspace } from "@/lib/ux/workspace";
 
 const actionMap: Record<
   string,
@@ -718,6 +719,7 @@ export function publicProject(
   return {
     ...project,
     draftSectionScores,
+    workspace: projectWorkspace(project),
     currentExportApproval: evaluateCanonicalExportApproval(project),
     qualityReport: project.qualityReport
       ? {
