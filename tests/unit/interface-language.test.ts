@@ -8,6 +8,20 @@ import {
 } from "@/lib/schemas";
 
 describe("interface language remains separate from preserved artifacts", () => {
+  it("provides one language for all six dashboard workflow stage labels", () => {
+    const labels = [
+      ["Setup", "Preparación"],
+      ["Sources", "Fuentes"],
+      ["Agent questions", "Preguntas del agente"],
+      ["Human answers", "Respuestas humanas"],
+      ["BRD & review", "BRD y revisión"],
+      ["BA / SME sign-off", "Aprobación del analista o experto"],
+    ] as const;
+    for (const [english, spanish] of labels) {
+      expect(interfaceText("en", english)).toBe(english);
+      expect(interfaceText("es", english)).toBe(spanish);
+    }
+  });
   it("translates every canonical type, authority, requirement category and acting role", () => {
     for (const label of [
       ...SourceTypeSchema.options,

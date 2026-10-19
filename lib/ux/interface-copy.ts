@@ -2,6 +2,11 @@ import type { UiLanguage } from "@/lib/ux/language";
 
 /** Only explicitly authored interface strings are translated; evidence is never translated. */
 const spanish: Record<string, string> = {
+  Setup: "Preparación",
+  "Agent questions": "Preguntas del agente",
+  "Human answers": "Respuestas humanas",
+  "BRD & review": "BRD y revisión",
+  "Epics & stories": "Épicas e historias",
   "Deferred source conflicts still need an accountable decision before drafting. Revisit a question, review AI drafts, or record a specific blocker resolution.":
     "Las contradicciones aplazadas necesitan una decisión responsable antes de redactar. Revisa una pregunta o las propuestas del agente, o registra la resolución específica del bloqueo.",
   "Review deferred question": "Revisar pregunta aplazada",

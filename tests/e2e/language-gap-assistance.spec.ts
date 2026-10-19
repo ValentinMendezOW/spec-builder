@@ -319,3 +319,46 @@ test("bounded AI groups keep later questions reachable when earlier decisions ar
   expect(project.clarificationAnswers).toEqual([]);
   expect(project.approvals).toEqual([]);
 });
+
+test("dashboard workflow strip switches all six stage labels between EN and ES", async ({
+  page,
+}) => {
+  const project = scenario();
+  const before = structuredClone(project);
+  await mockProject(page, () => project);
+  await page.goto("/?project=demo&view=dashboard");
+  const stages = page.locator(".dashboard-screen .stage-strip > li");
+  const english = [
+    /Setup$/,
+    /Sources$/,
+    /Agent questions$/,
+    /Human answers$/,
+    /BRD & review$/,
+    /BA \/ SME sign-off$/,
+  ];
+  const spanish = [
+    /Preparación$/,
+    /Fuentes$/,
+    /Preguntas del agente$/,
+    /Respuestas humanas$/,
+    /BRD y revisión$/,
+    /Aprobación del analista o experto$/,
+  ];
+  await expect(stages).toHaveText(english);
+  await page.getByTestId("interface-language").selectOption("es");
+  await expect(stages).toHaveText(spanish);
+  await expect(page.getByTestId("page-title")).toHaveText(
+    "Tu espacio de requisitos",
+  );
+  await expect(page.getByTestId("agent-team")).toContainText(
+    "pasos coordinados",
+  );
+  await expect(page.getByTestId("agent-team")).not.toContainText(
+    "Retrieves approved source passages",
+  );
+  await page.reload();
+  await expect(stages).toHaveText(spanish);
+  await page.getByTestId("interface-language").selectOption("en");
+  await expect(stages).toHaveText(english);
+  expect(project).toEqual(before);
+});
