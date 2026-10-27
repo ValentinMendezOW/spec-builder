@@ -212,9 +212,9 @@ function EvidenceReference({
       </p>
       <blockquote>{reference.shortEvidenceSnippet}</blockquote>
       <p className="trace-meta">
-        {source?.filename ?? reference.documentId} · {reference.chunkId}
+        {source?.filename ?? reference.documentId} / {reference.chunkId}
         {reference.pageNumber !== null
-          ? ` · ${local(language, "page", "página")} ${reference.pageNumber}`
+          ? ` / ${local(language, "page", "página")} ${reference.pageNumber}`
           : ""}
       </p>
       {result.issues.length ? (
@@ -261,7 +261,7 @@ function SourceEntry({
         <span>
           <strong>{source.filename}</strong>
           <small>
-            {sourceTypeLabel(source, language)} ·{" "}
+            {sourceTypeLabel(source, language)} /{" "}
             {authorityLabel(source, language)}
           </small>
         </span>
@@ -271,7 +271,7 @@ function SourceEntry({
       </summary>
       <div className="trace-source__body">
         <p className="trace-meta">
-          {source.documentId} · {local(language, "Recorded", "Registrado")}{" "}
+          {source.documentId} / {local(language, "Recorded", "Registrado")}{" "}
           {new Date(source.createdAt).toLocaleString(language)}
         </p>
         <p>
@@ -287,7 +287,7 @@ function SourceEntry({
                 "Excluida de este contexto de fuentes",
               )}
           {source.extractionStatus !== "Extracted"
-            ? ` · ${local(language, "Text extraction is incomplete", "La extracción de texto está incompleta")}`
+            ? ` / ${local(language, "Text extraction is incomplete", "La extracción de texto está incompleta")}`
             : ""}
         </p>
         {source.warnings.length ? (
@@ -307,7 +307,7 @@ function SourceEntry({
         </p>
         <p>
           {linked.requirements.length}{" "}
-          {local(language, "linked requirements", "requisitos vinculados")} ·{" "}
+          {local(language, "linked requirements", "requisitos vinculados")} /{" "}
           {linked.sections.length}{" "}
           {local(language, "linked sections", "secciones vinculadas")}
         </p>
@@ -341,11 +341,11 @@ function SourceEntry({
               <summary>
                 {chunk.sectionHeading ?? chunk.chunkId}
                 {chunk.pageNumber !== null
-                  ? ` · ${local(language, "page", "página")} ${chunk.pageNumber}`
+                  ? ` / ${local(language, "page", "página")} ${chunk.pageNumber}`
                   : ""}
               </summary>
               <p className="trace-meta">
-                {chunk.chunkId} ·{" "}
+                {chunk.chunkId} /{" "}
                 {local(
                   language,
                   "Recorded passage hash",
@@ -391,7 +391,7 @@ function SourceEntry({
                       className="text-button"
                       onClick={() => reveal("requirement", entry.requirementId)}
                     >
-                      {entry.requirementId} · {entry.title}
+                      {entry.requirementId} / {entry.title}
                     </button>
                   ))}
                   {items.sections.map((entry) => (
@@ -561,12 +561,12 @@ export function SourcesTraceability({
                 "Espacio de trabajo actual",
               )}
               {canonicalProject.prd
-                ? ` · v${canonicalProject.prd.version}`
+                ? ` / v${canonicalProject.prd.version}`
                 : ""}
             </option>
             {canonicalProject.prdVersions.map((version) => (
               <option key={version.versionId} value={version.versionId}>
-                v{version.version} ·{" "}
+                v{version.version} /{" "}
                 {local(language, "saved snapshot", "copia guardada")}
               </option>
             ))}
@@ -649,7 +649,7 @@ export function SourcesTraceability({
               "requirements are inferred, unsupported, or have an unverified citation",
               "requisitos son inferidos, carecen de respaldo o tienen una cita sin verificar",
             )}{" "}
-            · {conflicts.length}{" "}
+            / {conflicts.length}{" "}
             {local(language, "open conflicts", "conflictos abiertos")}
           </p>
           <div className="trace-links">
@@ -660,7 +660,7 @@ export function SourcesTraceability({
                 key={entry.requirementId}
                 onClick={() => reveal("requirement", entry.requirementId)}
               >
-                {entry.requirementId} · {entry.title}
+                {entry.requirementId} / {entry.title}
               </button>
             ))}
             {conflicts.slice(0, 3).map((entry) => (
@@ -781,7 +781,7 @@ export function SourcesTraceability({
                 ? context.stakeholderInputs.map((entry) => (
                     <details key={entry.stakeholderId} className="trace-source">
                       <summary>
-                        {entry.name} · {roleLabel(entry.targetRole, language)}
+                        {entry.name} / {roleLabel(entry.targetRole, language)}
                       </summary>
                       <div className="trace-source__body">
                         <p>
@@ -790,7 +790,7 @@ export function SourcesTraceability({
                             "Latest recorded contribution",
                             "Última contribución registrada",
                           )}{" "}
-                          · {new Date(entry.updatedAt).toLocaleString(language)}
+                          / {new Date(entry.updatedAt).toLocaleString(language)}
                         </p>
                         <p>
                           {entry.inputStatus === "Contributed"
@@ -879,7 +879,7 @@ export function SourcesTraceability({
             "Requirements and their evidence",
             "Requisitos y su evidencia",
           )}{" "}
-          · {requirements.length}
+          / {requirements.length}
         </summary>
         {!requirements.length ? (
           <p>
@@ -897,7 +897,7 @@ export function SourcesTraceability({
             id={itemId("requirement", requirement.requirementId)}
           >
             <summary>
-              {requirement.requirementId} · {requirement.title}
+              {requirement.requirementId} / {requirement.title}
             </summary>
             <p>{requirement.requirementStatement}</p>
             {requirement.inference ? (
@@ -986,7 +986,7 @@ export function SourcesTraceability({
             "BRD sections and their evidence",
             "Secciones del BRD y su evidencia",
           )}{" "}
-          · {sections.length}
+          / {sections.length}
         </summary>
         {!sections.length ? (
           <p>
@@ -1115,7 +1115,7 @@ export function SourcesTraceability({
               <summary>{qualityCriterionLabel(id, language)}</summary>
               {metric ? (
                 <p>
-                  {metric.numerator}/{metric.denominator} ·{" "}
+                  {metric.numerator}/{metric.denominator} /{" "}
                   {local(language, "recorded values", "valores registrados")}
                 </p>
               ) : null}
@@ -1146,7 +1146,7 @@ export function SourcesTraceability({
                             reveal("requirement", entry.requirementId)
                           }
                         >
-                          {entry.requirementId} · {entry.title}
+                          {entry.requirementId} / {entry.title}
                         </button>
                       ))}
               </div>
@@ -1189,7 +1189,7 @@ export function SourcesTraceability({
             "Inspect the audit trail",
             "Inspeccionar el registro de auditoría",
           )}{" "}
-          · {audit.length}{" "}
+          / {audit.length}{" "}
           {local(language, "saved records", "registros guardados")}
         </summary>
         <p>
@@ -1214,7 +1214,7 @@ export function SourcesTraceability({
               <details>
                 <summary>
                   <span>
-                    {entry.actor} ·{" "}
+                    {entry.actor} /{" "}
                     {new Date(entry.timestamp).toLocaleString(language)}
                   </span>
                   <small>

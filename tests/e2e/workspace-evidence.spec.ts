@@ -152,7 +152,7 @@ test("persisted source passages navigate to requirements, sections, criteria and
   );
   await passage
     .getByRole("button", {
-      name: `${requirement.requirementId} · ${requirement.title}`,
+      name: `${requirement.requirementId} / ${requirement.title}`,
       exact: true,
     })
     .click();
@@ -187,7 +187,7 @@ test("persisted source passages navigate to requirements, sections, criteria and
   await expect(criterion.locator(":scope > summary")).toBeFocused();
   await criterion
     .getByRole("button", {
-      name: `${requirement.requirementId} · ${requirement.title}`,
+      name: `${requirement.requirementId} / ${requirement.title}`,
       exact: true,
     })
     .click();

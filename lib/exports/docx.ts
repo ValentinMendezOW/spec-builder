@@ -74,7 +74,7 @@ export async function prdToDocx(prd: PRDDocument): Promise<Uint8Array> {
                 new TableCell({
                   children: [
                     new Paragraph({
-                      text: `${requirement.category} · ${requirement.priority}`,
+                      text: `${requirement.category} / ${requirement.priority}`,
                     }),
                   ],
                 }),

@@ -49,7 +49,7 @@ describe("interface language remains separate from preserved artifacts", () => {
       "Deferred pending confirmation from Product Owner.",
       "Aplazada hasta la confirmación de Responsable de producto.",
     ],
-    ["BRD document · Version 2.4", "Documento BRD · Versión 2.4"],
+    ["BRD document / Version 2.4", "Documento BRD / Versión 2.4"],
   ])(
     "localizes authored dynamic copy %s without changing IDs",
     (english, spanish) => {
@@ -63,6 +63,7 @@ describe("interface language remains separate from preserved artifacts", () => {
       "The user confirmed ten months for the pilot.",
       "Política de riesgo y criterios internos",
       "Business Analyst approved document v0.3",
+      "Saved evidence · Original wording",
       "project_demo_á_9",
     ];
     for (const value of values) {

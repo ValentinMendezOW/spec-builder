@@ -47,7 +47,7 @@ describe("SpecBuilder quality normalization", () => {
     const original = structuredClone(canonical);
     const project = normalizeProject(canonical);
     expect(project.requirements[0]?.citations).toEqual([
-      "source-review · passage-scope",
+      "source-review / passage-scope",
     ]);
     expect(project.questions[0]?.sourceReferences).toEqual(references);
     expect(canonical).toEqual(original);

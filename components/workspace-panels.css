@@ -1,6 +1,6 @@
 .traceability-workspace,
 .workspace-quality-actions {
-  color: var(--ink, #142c41);
+  color: var(--ink, var(--bbva-navy));
   min-width: 0;
 }
 
@@ -8,14 +8,14 @@
 .workspace-quality-actions .text-button {
   display: inline-flex;
   align-items: center;
-  border: 1px solid #b6d3d7;
-  border-radius: 7px;
-  background: #fff;
+  border: 1px solid var(--bbva-border-strong);
+  border-radius: var(--bbva-radius-control);
+  background: var(--bbva-surface);
   padding: 8px 12px;
-  color: #00676e;
+  color: var(--bbva-action);
   font: inherit;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: var(--bbva-weight-medium);
   line-height: 1.45;
   text-align: left;
   cursor: pointer;
@@ -23,8 +23,8 @@
 
 .traceability-workspace .text-button:hover,
 .workspace-quality-actions .text-button:hover {
-  background: #eaf6f5;
-  border-color: #087e80;
+  background: var(--bbva-border);
+  border-color: var(--bbva-action);
 }
 
 .traceability-workspace {
@@ -48,7 +48,7 @@
 
 .traceability-header p,
 .trace-source-group > p {
-  color: var(--muted, #52677f);
+  color: var(--muted, var(--bbva-muted));
   margin: 0;
   line-height: 1.6;
   max-width: 78ch;
@@ -58,14 +58,14 @@
   display: grid;
   gap: 6px;
   font-size: 0.85rem;
-  font-weight: 650;
+  font-weight: var(--bbva-weight-medium);
   max-width: 100%;
 }
 
 .traceability-header select {
-  border: 1px solid var(--border, #cbd7e3);
-  border-radius: 8px;
-  background: #fff;
+  border: 1px solid var(--border, var(--bbva-border-strong));
+  border-radius: var(--bbva-radius-control);
+  background: var(--bbva-surface);
   color: inherit;
   padding: 10px 12px;
   max-width: 100%;
@@ -74,18 +74,18 @@
 .trace-context,
 .trace-attention,
 .quality-actions__note {
-  background: #edf7f6;
-  border-left: 3px solid #087e80;
+  background: var(--bbva-border);
+  border-left: 3px solid var(--bbva-action);
   padding: 14px 18px;
   margin: 0;
   line-height: 1.6;
-  border-radius: 0 8px 8px 0;
+  border-radius: var(--bbva-radius-panel);
 }
 
 .trace-context--warning,
 .trace-attention {
-  background: #fff7e9;
-  border-left-color: #a96718;
+  background: var(--bbva-warning-bg);
+  border-left-color: var(--bbva-warning);
 }
 
 .trace-attention h3 {
@@ -101,14 +101,14 @@
 }
 
 .trace-jump-links button {
-  border: 1px solid #cadce1;
-  border-radius: 8px;
-  background: #fff;
-  color: #08696c;
+  border: 1px solid var(--bbva-border-strong);
+  border-radius: var(--bbva-radius-control);
+  background: var(--bbva-surface);
+  color: var(--bbva-action);
   padding: 10px 13px;
   font: inherit;
   font-size: 0.85rem;
-  font-weight: 650;
+  font-weight: var(--bbva-weight-medium);
   cursor: pointer;
 }
 
@@ -137,9 +137,9 @@
 .trace-connections,
 .trace-passage,
 .trace-audit-list > li > details {
-  border: 1px solid var(--border, #d5e0e9);
-  border-radius: 9px;
-  background: #fff;
+  border: 1px solid var(--border, var(--bbva-border-strong));
+  border-radius: var(--bbva-radius-panel);
+  background: var(--bbva-surface);
   overflow-wrap: anywhere;
   min-width: 0;
 }
@@ -153,7 +153,7 @@
 .traceability-workspace summary {
   cursor: pointer;
   padding: 14px;
-  font-weight: 650;
+  font-weight: var(--bbva-weight-medium);
   line-height: 1.5;
 }
 
@@ -162,15 +162,15 @@
   display: block;
   margin-top: 6px;
   font-size: 0.75rem;
-  font-weight: 450;
-  color: var(--muted, #52677f);
+  font-weight: var(--bbva-weight-book);
+  color: var(--muted, var(--bbva-muted));
 }
 
 .trace-source > summary > span:last-child {
   display: block;
   margin-top: 7px;
   font-size: 0.75rem;
-  font-weight: 450;
+  font-weight: var(--bbva-weight-book);
 }
 
 .trace-source__body,
@@ -194,7 +194,7 @@
 .trace-meta,
 .trace-empty {
   font-size: 0.78rem;
-  color: var(--muted, #52677f);
+  color: var(--muted, var(--bbva-muted));
   overflow-wrap: anywhere;
   line-height: 1.6;
 }
@@ -209,8 +209,8 @@
 }
 
 .trace-passage__text mark {
-  color: #142c41;
-  background: #fff0bb;
+  color: var(--bbva-navy);
+  background: var(--bbva-warning-bg);
   text-decoration: underline;
   text-decoration-thickness: 1px;
 }
@@ -222,9 +222,9 @@
 .trace-passage blockquote,
 .trace-evidence blockquote {
   padding: 10px 14px;
-  border-left: 3px solid #96b9c4;
-  background: #f7fafc;
-  color: #213c51;
+  border-left: 3px solid var(--bbva-border-strong);
+  background: var(--bbva-surface);
+  color: var(--bbva-navy);
   font-size: 0.85rem;
 }
 
@@ -238,21 +238,21 @@
   margin-top: 12px;
   margin-bottom: 16px;
   padding: 12px 16px;
-  border: 1px solid #d7e4e8;
-  border-radius: 8px;
+  border: 1px solid var(--bbva-border);
+  border-radius: var(--bbva-radius-panel);
 }
 
 .trace-evidence--attention {
-  border-left: 3px solid #a96718;
+  border-left: 3px solid var(--bbva-warning);
 }
 
 .trace-evidence--valid {
-  border-left: 3px solid #087e80;
+  border-left: 3px solid var(--bbva-action);
 }
 
 .trace-status {
   font-size: 0.82rem;
-  font-weight: 650;
+  font-weight: var(--bbva-weight-medium);
   line-height: 1.6;
 }
 
@@ -276,7 +276,7 @@
 }
 
 .trace-audit__body dt {
-  color: #52677f;
+  color: var(--bbva-muted);
 }
 
 .trace-audit__body dd {
@@ -288,9 +288,9 @@
   grid-template-columns: minmax(145px, 0.7fr) minmax(0, 2fr);
   gap: 22px;
   padding: 24px;
-  border: 1px solid var(--border, #d5e0e9);
-  border-radius: 12px;
-  background: #fff;
+  border: 1px solid var(--border, var(--bbva-border-strong));
+  border-radius: var(--bbva-radius-panel);
+  background: var(--bbva-surface);
 }
 
 .quality-actions__indicator {
@@ -307,7 +307,7 @@
 
 .quality-actions__indicator small,
 .quality-actions__meta {
-  color: #52677f;
+  color: var(--bbva-muted);
   font-size: 0.78rem;
   line-height: 1.6;
 }
@@ -340,14 +340,14 @@
 }
 
 .quality-actions__explanation {
-  border-top: 1px solid #d5e0e9;
+  border-top: 1px solid var(--bbva-border-strong);
   padding-top: 16px;
   font-size: 0.85rem;
   line-height: 1.65;
 }
 
 .quality-actions__explanation summary {
-  font-weight: 650;
+  font-weight: var(--bbva-weight-medium);
   cursor: pointer;
 }
 
@@ -359,15 +359,15 @@
 
 .quality-actions__criteria li > small {
   display: block;
-  color: #52677f;
+  color: var(--bbva-muted);
 }
 
 .traceability-workspace :is(button, a, select, summary):focus-visible,
 .workspace-quality-actions :is(button, a, summary):focus-visible,
 .traceability-workspace [tabindex="-1"]:focus-visible {
-  outline: 3px solid #0b777a;
+  outline: 3px solid var(--bbva-focus);
   outline-offset: 3px;
-  border-radius: 5px;
+  border-radius: var(--bbva-radius-control);
 }
 
 @media (max-width: 1100px) {

@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/components/icons";
+import { BbvaLogo } from "@/components/BbvaLogo";
+import { DemoSessionMenu } from "@/components/demo-access";
+import { displayMetadata } from "@/lib/ux/display-metadata";
 import { ClarificationComposer } from "@/components/ClarificationComposer";
 import { ClarificationBatchReview } from "@/components/ClarificationBatchReview";
 import { IntakeBlockerReview } from "@/components/IntakeBlockerReview";
@@ -1109,7 +1112,7 @@ export function normalizeProject(value: unknown): DemoProject {
             ...new Set(
               references.map((reference) => {
                 const sourceReference = asRecord(reference);
-                return `${readString(sourceReference, ["documentId"], "Source")} · ${readString(sourceReference, ["chunkId"], "chunk")}`;
+                return `${readString(sourceReference, ["documentId"], "Source")} / ${readString(sourceReference, ["chunkId"], "chunk")}`;
               }),
             ),
           ],
@@ -1533,28 +1536,32 @@ export function normalizeProject(value: unknown): DemoProject {
 }
 
 function statusTone(value: string): Tone {
-  const status = value.toLowerCase();
+  const status = value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  if (/not approved|no aprobad|sin aproba|pending|pendiente/.test(status))
+    return "warning";
   if (
-    status.includes("approved") ||
-    status.includes("pass") ||
-    status.includes("complete") ||
-    status.includes("source-backed")
-  )
-    return "success";
-  if (
-    status.includes("critical") ||
-    status.includes("blocked") ||
-    status.includes("conflict")
+    /critical|critico|blocked|bloquead|conflict|error|failed|fallid/.test(
+      status,
+    )
   )
     return "danger";
   if (
-    status.includes("high") ||
-    status.includes("attention") ||
-    status.includes("inferred") ||
-    status.includes("review")
+    /approved|aprobad|pass|complete|complet|source-backed|con respaldo|resolved|resuelt/.test(
+      status,
+    )
+  )
+    return "success";
+  if (
+    /high|alto|attention|atencion|inferred|inferid|review|revisi|draft|borrador|deferred|aplazad/.test(
+      status,
+    )
   )
     return "warning";
-  if (status.includes("demo") || status.includes("draft")) return "info";
+  if (/demo|live-model|modelo real|in progress|en curso/.test(status))
+    return "info";
   return "neutral";
 }
 
@@ -2106,6 +2113,7 @@ function SpecBuilderWorkspace() {
           project={project}
           persona={persona}
           loading={loading}
+          busy={Boolean(operation)}
           onMenu={() => setSidebarOpen(true)}
           onNew={() => navigate("project-setup")}
           onViewPrd={() => navigate("prd-workspace")}
@@ -2338,9 +2346,8 @@ function Sidebar({
       data-testid="sidebar"
     >
       <div className="brand">
-        <span className="brand-mark">{ui("S")}</span>
         <span>
-          <strong>{ui("SpecBuilder")}</strong>
+          <strong>Spec Builder</strong>
           <small>
             {artifactLabel} {ui(" authoring workspace")}
           </small>
@@ -2380,7 +2387,7 @@ function Sidebar({
       </nav>
       <div className="sidebar-foot">
         <StatusChip label={project.mode} tone="teal" />
-        <p>{ui("Safe local data · External writes off")}</p>
+        <p>{ui("Safe local data / External writes off")}</p>
       </div>
     </aside>
   );
@@ -2390,6 +2397,7 @@ function Topbar({
   project,
   persona,
   loading,
+  busy,
   onMenu,
   onNew,
   onViewPrd,
@@ -2398,12 +2406,14 @@ function Topbar({
   project: DemoProject;
   persona: string;
   loading: boolean;
+  busy: boolean;
   onMenu: () => void;
   onNew: () => void;
   onViewPrd: () => void;
   onPersona: (value: string) => void;
 }) {
   const ui = useInterfaceText();
+  const { language } = useInterfaceLanguage();
   const initials =
     project.name
       .trim()
@@ -2413,106 +2423,122 @@ function Topbar({
       .join("")
       .toUpperCase() || "PR";
   return (
-    <header className="topbar">
-      <button
-        className="icon-button mobile-menu"
-        type="button"
-        aria-label={ui("Open navigation")}
-        onClick={onMenu}
-      >
-        <Icon name="menu" />
-      </button>
-      <div className="project-crumb">
-        <span className="project-monogram">{initials}</span>
-        <div>
-          <strong>{loading ? ui("Loading project…") : project.name}</strong>
-          <span>
-            {project.product} ·{" "}
-            {project.hasPrd
-              ? ui(`${artifactLabel} v${project.version}`)
-              : ui(`${artifactLabel} not generated`)}
-          </span>
+    <>
+      <header className="topbar">
+        <button
+          className="icon-button mobile-menu"
+          type="button"
+          aria-label={ui("Open navigation")}
+          onClick={onMenu}
+        >
+          <Icon name="menu" />
+        </button>
+        <div className="bbva-header-brand" data-testid="bbva-header-brand">
+          <BbvaLogo />
+          <span className="bbva-header-divider" aria-hidden="true" />
+          <strong>Spec Builder</strong>
         </div>
-      </div>
-      <div className="topbar-actions">
-        {project.hasPrd ? (
+        <div className="topbar-actions">
+          <InterfaceLanguageSwitch />
+          <details
+            className="persona-menu"
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) {
+                event.currentTarget.removeAttribute("open");
+              }
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.currentTarget.removeAttribute("open");
+                event.currentTarget
+                  .querySelector<HTMLElement>("summary")
+                  ?.focus();
+              }
+            }}
+          >
+            <summary
+              className="persona-trigger"
+              aria-label={ui(`Acting as ${persona}`)}
+              data-testid="persona-selector"
+            >
+              <Icon name="user" size={16} />
+              <span>simple / {ui(persona)}</span>
+              <Icon name="chevron-down" size={14} />
+            </summary>
+            <div
+              className="persona-popover"
+              role="menu"
+              aria-label={ui("Acting role")}
+            >
+              {personas.map((item) => (
+                <button
+                  className={`persona-option ${item === persona ? "persona-option--active" : ""}`}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={item === persona}
+                  key={item}
+                  onClick={(event) => {
+                    onPersona(item);
+                    event.currentTarget
+                      .closest("details")
+                      ?.removeAttribute("open");
+                  }}
+                >
+                  {item === persona ? <Icon name="check" size={14} /> : null}
+                  {ui(item)}
+                </button>
+              ))}
+            </div>
+          </details>
+          <DemoSessionMenu disabled={busy} locale={language} />
+        </div>
+      </header>
+      <div className="project-contextbar">
+        <div className="project-crumb">
+          <span className="project-monogram">{initials}</span>
+          <div>
+            <strong>
+              {loading ? ui("Loading project…") : displayMetadata(project.name)}
+            </strong>
+            <span>
+              {displayMetadata(project.product)} /{" "}
+              {project.hasPrd
+                ? ui(`${artifactLabel} v${project.version}`)
+                : ui(`${artifactLabel} not generated`)}
+            </span>
+          </div>
+        </div>
+        <div className="project-context-actions">
+          {project.hasPrd ? (
+            <Button
+              className="view-prd-button"
+              icon="clipboard"
+              onClick={onViewPrd}
+              data-testid="view-prd"
+              aria-label={`${ui("View")} ${artifactLabel}`}
+            >
+              <span>
+                {ui("View ")}
+                {artifactLabel}
+              </span>
+            </Button>
+          ) : null}
           <Button
-            className="view-prd-button"
-            icon="clipboard"
-            onClick={onViewPrd}
-            data-testid="view-prd"
+            className="create-prd-button"
+            variant="primary"
+            icon="plus"
+            onClick={onNew}
+            data-testid="create-prd"
+            aria-label={`${ui("Create")} ${artifactLabel}`}
           >
             <span>
-              {ui("View ")}
+              {ui("Create ")}
               {artifactLabel}
             </span>
           </Button>
-        ) : null}
-        <Button
-          className="create-prd-button"
-          variant="primary"
-          icon="plus"
-          onClick={onNew}
-          data-testid="create-prd"
-        >
-          <span>
-            {ui("Create ")}
-            {artifactLabel}
-          </span>
-        </Button>
-        <details
-          className="persona-menu"
-          onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget)) {
-              event.currentTarget.removeAttribute("open");
-            }
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.currentTarget.removeAttribute("open");
-              event.currentTarget
-                .querySelector<HTMLElement>("summary")
-                ?.focus();
-            }
-          }}
-        >
-          <summary
-            className="persona-trigger"
-            aria-label={ui(`Acting as ${persona}`)}
-            data-testid="persona-selector"
-          >
-            <Icon name="user" size={16} />
-            <span>{ui(persona)}</span>
-            <Icon name="chevron-down" size={14} />
-          </summary>
-          <div
-            className="persona-popover"
-            role="menu"
-            aria-label={ui("Acting role")}
-          >
-            {personas.map((item) => (
-              <button
-                className={`persona-option ${item === persona ? "persona-option--active" : ""}`}
-                type="button"
-                role="menuitemradio"
-                aria-checked={item === persona}
-                key={item}
-                onClick={(event) => {
-                  onPersona(item);
-                  event.currentTarget
-                    .closest("details")
-                    ?.removeAttribute("open");
-                }}
-              >
-                {item === persona ? <Icon name="check" size={14} /> : null}
-                {ui(item)}
-              </button>
-            ))}
-          </div>
-        </details>
-        <InterfaceLanguageSwitch />
+        </div>
       </div>
-    </header>
+    </>
   );
 }
 
@@ -2719,9 +2745,18 @@ function StatusChip({
   icon?: Parameters<typeof Icon>[0]["name"];
 }) {
   const ui = useInterfaceText();
+  const statusIcon =
+    icon ??
+    (tone === "success"
+      ? "check"
+      : tone === "danger"
+        ? "warning"
+        : tone === "warning"
+          ? "clock"
+          : "info");
   return (
     <span className={`status-chip status-chip--${tone}`}>
-      {icon ? <Icon name={icon} size={13} /> : null}
+      <Icon name={statusIcon} size={13} />
       {ui(label)}
     </span>
   );
@@ -2881,7 +2916,7 @@ function ApprovalDialog({
             {ui(" open findings ")}
           </span>
           <span>
-            <Icon name="user" size={16} /> {project.reviewer}
+            <Icon name="user" size={16} /> {displayMetadata(project.reviewer)}
           </span>
           <span>
             <Icon name="shield" size={16} /> {ui(" Quality score")}{" "}
@@ -3150,9 +3185,9 @@ function DashboardScreen({
     <div className="screen dashboard-screen" data-testid="dashboard-screen">
       <ScreenHeader
         eyebrow={ui("Requirements portfolio")}
-        title={ui("Your requirements workspace")}
+        title={ui("Requirements workspace")}
         description={ui(
-          `Turn fragmented source evidence into a traceable, review-ready ${artifactLabel} for ${project.product}.`,
+          `Review source material, resolve decisions and prepare the ${artifactLabel}.`,
         )}
         actions={
           <Button icon="plus" onClick={() => onNavigate("project-setup")}>
@@ -3182,10 +3217,10 @@ function DashboardScreen({
                   tone={project.approval === "Approved" ? "success" : "warning"}
                 />
               </div>
-              <h2>{project.name}</h2>
+              <h2>{displayMetadata(project.name)}</h2>
               <p>
-                {project.product} {ui(" · Owned by ")}
-                {project.owner}
+                {displayMetadata(project.product)} {ui(" / Owned by ")}
+                {displayMetadata(project.owner)}
               </p>
             </div>
           </div>
@@ -3208,8 +3243,8 @@ function DashboardScreen({
             </Button>
             <small>
               {project.mode === "Demo mode"
-                ? ui("Project workspace · Safe to reset")
-                : ui("Local workspace · Human approval required")}
+                ? ui("Project workspace / Safe to reset")
+                : ui("Local workspace / Human approval required")}
             </small>
           </div>
         </div>
@@ -3293,7 +3328,7 @@ function DashboardScreen({
                     (requirement) => requirement.status === "Conflicting",
                   ).length
                 }{" "}
-                {ui(" contradictions · ")}
+                {ui(" contradictions / ")}
                 {traceability}
                 {ui("% with sources ")}
               </span>
@@ -3326,7 +3361,7 @@ function DashboardScreen({
                     (finding) => finding.severity === "Critical",
                   ).length
                 }{" "}
-                {ui(" critical · ")}
+                {ui(" critical / ")}
                 {sourceContradictions.length} {ui(" source contradictions ")}
               </span>
               <b>{ui("Review specific items →")}</b>
@@ -3404,7 +3439,7 @@ function DashboardScreen({
                     return (
                       <li key={requirement.id}>
                         <h3>
-                          {requirement.id} · {requirement.title}
+                          {requirement.id} / {requirement.title}
                         </h3>
                         <p>{requirement.description}</p>
                         {requirement.status === "Conflicting" ? (
@@ -3658,7 +3693,7 @@ function SourcesScreen({
   return (
     <div className="screen" data-testid="sources-screen">
       <ScreenHeader
-        eyebrow={ui("Build · Step 2 of 4")}
+        eyebrow={ui("Build / Step 2 of 4")}
         title={ui("Source library")}
         description={ui(
           `Upload the evidence used to build and trace this ${artifactLabel}.`,
@@ -3696,7 +3731,7 @@ function SourcesScreen({
           <small>
             {ui(project.outputLanguage)}{" "}
             {ui(
-              " output · Review these boundaries against the source evidence and stakeholder decisions. ",
+              " output / Review these boundaries against the source evidence and stakeholder decisions. ",
             )}
           </small>
         </Card>
@@ -3752,7 +3787,7 @@ function SourcesScreen({
           <small>{ui("Sources")}</small>
           <strong>{project.sources.length}</strong>
           <span>
-            {includedCount} {ui(" included · ")}
+            {includedCount} {ui(" included / ")}
             {project.sources.length - includedCount} {ui(" need attention ")}
           </span>
         </Card>
@@ -3805,7 +3840,7 @@ function SourcesScreen({
                 <span className="source-row__body">
                   <strong>{source.name}</strong>
                   <small>
-                    {source.id} · {ui(source.kind)} · {source.chunks}{" "}
+                    {source.id} / {ui(source.kind)} / {source.chunks}{" "}
                     {ui(" chunks ")}
                   </small>
                   <span className="chip-row">
@@ -3843,7 +3878,7 @@ function SourcesScreen({
                     {selectedSource.id}
                     {selectedSource.createdAt
                       ? ui(
-                          ` · Added ${new Date(selectedSource.createdAt).toLocaleString()}`,
+                          ` / Added ${new Date(selectedSource.createdAt).toLocaleString()}`,
                         )
                       : ""}
                   </span>
@@ -4040,7 +4075,7 @@ function SourcesScreen({
             <h2>{ui("Add another source")}</h2>
             <p>
               {ui(
-                " PDF, DOCX, TXT, MD, CSV, PY, or pasted text · Maximum 10 MB per file ",
+                " PDF, DOCX, TXT, MD, CSV, PY, or pasted text / Maximum 10 MB per file ",
               )}
             </p>
           </div>
@@ -4357,7 +4392,7 @@ function ReadinessScreen({
   return (
     <div className="screen screen--readiness" data-testid="readiness-screen">
       <ScreenHeader
-        eyebrow={ui("Build · Step 3 of 4")}
+        eyebrow={ui("Build / Step 3 of 4")}
         title={ui("Readiness & clarifications")}
         description={ui(
           "Confirm whether the evidence is sufficient, resolve contradictions, and make assumptions explicit before generation.",
@@ -4425,8 +4460,8 @@ function ReadinessScreen({
             </h2>
             <p>
               {project.mode === "Live-model mode"
-                ? ui("Live AI agent · grounded in your sources")
-                : ui("Demo agent · deterministic responses")}
+                ? ui("Live AI agent / grounded in your sources")
+                : ui("Demo agent / deterministic responses")}
             </p>
           </div>
           <StatusChip
@@ -4477,7 +4512,7 @@ function ReadinessScreen({
                     </span>
                     <div>
                       <small>
-                        {artifactLabel} {ui(" intake agent · For")}{" "}
+                        {artifactLabel} {ui(" intake agent / For")}{" "}
                         {ui(answeredQuestion.owner)}
                       </small>
                       <p>{answeredQuestion.title}</p>
@@ -4508,7 +4543,7 @@ function ReadinessScreen({
               </span>
               <div>
                 <small>
-                  {artifactLabel} {ui(" intake agent ·")}{" "}
+                  {artifactLabel} {ui(" intake agent /")}{" "}
                   {currentQuestion.status === "Deferred"
                     ? ui("Revisiting deferred question")
                     : ui(`Question ${project.answers.length + 1}`)}
@@ -4553,7 +4588,7 @@ function ReadinessScreen({
                                 (source) => source.id === reference.documentId,
                               )?.name ?? reference.documentId}
                               {reference.sectionHeading
-                                ? ui(` · ${reference.sectionHeading}`)
+                                ? ui(` / ${reference.sectionHeading}`)
                                 : ""}
                             </strong>
                             <p>{reference.shortEvidenceSnippet}</p>
@@ -4573,7 +4608,7 @@ function ReadinessScreen({
               </span>
               <div>
                 <small>
-                  {artifactLabel} {ui(" intake agent · Decision to confirm ")}
+                  {artifactLabel} {ui(" intake agent / Decision to confirm ")}
                 </small>
                 <h3>
                   {ui("Authorize ")}
@@ -4794,8 +4829,8 @@ function ReadinessScreen({
       {project.questions.length ? (
         <details className="card discovery-question-list">
           <summary>
-            {ui(" Discovery questions · ")}
-            {project.questions.length} {ui(" total ·")} {questions.length}{" "}
+            {ui(" Discovery questions / ")}
+            {project.questions.length} {ui(" total /")} {questions.length}{" "}
             {ui(" open ")}
           </summary>
           <ol>
@@ -4816,8 +4851,8 @@ function ReadinessScreen({
                   {question.title}
                 </button>
                 <span>
-                  {ui(question.owner)} · {ui(question.purpose ?? "Source gap")}{" "}
-                  · {ui(question.status)}
+                  {ui(question.owner)} / {ui(question.purpose ?? "Source gap")}{" "}
+                  / {ui(question.status)}
                 </span>
               </li>
             ))}
@@ -5198,7 +5233,7 @@ function PrdWorkspaceScreen({
     return (
       <div className="screen" data-testid="prd-workspace-screen">
         <ScreenHeader
-          eyebrow={ui(`Review · ${artifactLabel}`)}
+          eyebrow={ui(`Review / ${artifactLabel}`)}
           title={ui(`${artifactLabel} workspace`)}
           description={ui(
             `The ${artifactLabel} will appear here after source review and clarification.`,
@@ -5230,7 +5265,7 @@ function PrdWorkspaceScreen({
   return (
     <div className="screen screen--wide" data-testid="prd-workspace-screen">
       <ScreenHeader
-        eyebrow={ui(`${artifactLabel} document · Version ${project.version}`)}
+        eyebrow={ui(`${artifactLabel} document / Version ${project.version}`)}
         title={project.prdTitle}
         description={ui(
           `Read the complete ${artifactLabel} below. Use the section index to jump anywhere.`,
@@ -5430,7 +5465,7 @@ function PrdWorkspaceScreen({
               <h2>{project.prdTitle}</h2>
               <p>
                 {ui(" Version ")}
-                {project.version} · {project.approval} ·{" "}
+                {project.version} / {project.approval} /{" "}
                 {project.prdSections.length} {ui(" sections ")}
               </p>
             </div>
@@ -5505,7 +5540,7 @@ function PrdWorkspaceScreen({
                             )
                               ? ui("Quality")
                               : ui("Draft quality")}
-                            : {ui(quality.rating)} · {quality.scorePercent}%
+                            : {ui(quality.rating)} / {quality.scorePercent}%
                           </summary>
                           <ul>
                             {quality.criteria.map((criterion) => (
@@ -5584,7 +5619,7 @@ function PrdWorkspaceScreen({
                           ? ui("New content")
                           : ui("Content changed")}{" "}
                         {ui(" in v")}
-                        {project.version} {ui(" · inspect changes ")}
+                        {project.version} {ui(" / inspect changes ")}
                       </summary>
                       <VersionChanges changes={[change]} />
                     </details>
@@ -5691,7 +5726,7 @@ function PrdWorkspaceScreen({
                                   }
                                 >
                                   <Icon name="link" size={14} />
-                                  {citation}
+                                  {displayMetadata(citation)}
                                   <Icon name="external" size={12} />
                                 </button>
                               ))}
@@ -5927,7 +5962,7 @@ function PrdWorkspaceScreen({
                         }
                       >
                         <Icon name="link" size={14} />
-                        {citation}
+                        {displayMetadata(citation)}
                         <Icon name="external" size={12} />
                       </button>
                     ))}
@@ -6044,7 +6079,8 @@ function PrdWorkspaceScreen({
                           key={citation}
                           onClick={() => setActiveCitation(citation)}
                         >
-                          <Icon name="link" size={13} /> {citation}
+                          <Icon name="link" size={13} />{" "}
+                          {displayMetadata(citation)}
                         </button>
                       ))}
                     </div>
@@ -6055,7 +6091,7 @@ function PrdWorkspaceScreen({
                           <div>
                             <strong>{evidenceSource.name}</strong>
                             <small>
-                              {evidenceSource.id} ·{" "}
+                              {evidenceSource.id} /{" "}
                               {ui(evidenceSource.authority)}
                             </small>
                           </div>
@@ -6160,15 +6196,15 @@ function PrdWorkspaceScreen({
                 <p className="eyebrow">{ui("AGENT RUN HISTORY")}</p>
                 {project.runs.length ? (
                   <div className="drawer-history-list">
-                    {project.runs.slice(0, 6).map((run) => (
-                      <article key={run.id}>
+                    {project.runs.slice(0, 6).map((run, index) => (
+                      <article key={`${run.id}-${index}`}>
                         <span className="metric-icon metric-icon--blue">
                           <Icon name="sparkle" size={14} />
                         </span>
                         <div>
                           <strong>{ui(run.operation)}</strong>
                           <small>
-                            {run.model} · {run.duration} · {ui(run.status)}
+                            {run.model} / {run.duration} / {ui(run.status)}
                           </small>
                         </div>
                       </article>
@@ -6402,7 +6438,7 @@ function QualityReviewScreen({
     return (
       <div className="screen" data-testid="quality-review-screen">
         <ScreenHeader
-          eyebrow={ui("Review · Independent checks")}
+          eyebrow={ui("Review / Independent checks")}
           title={ui("Domain Quality Guide review")}
           description={ui(
             `Quality checks start after the drafting agent creates the ${artifactLabel}.`,
@@ -6439,7 +6475,7 @@ function QualityReviewScreen({
     return (
       <div className="screen" data-testid="quality-review-screen">
         <ScreenHeader
-          eyebrow={ui("Review · Independent checks")}
+          eyebrow={ui("Review / Independent checks")}
           title={ui("Domain Quality Guide review")}
           description={ui(
             `Run the required checks against this ${artifactLabel} version.`,
@@ -6474,7 +6510,7 @@ function QualityReviewScreen({
   return (
     <div className="screen" data-testid="quality-review-screen">
       <ScreenHeader
-        eyebrow={ui("Review · Independent checks")}
+        eyebrow={ui("Review / Independent checks")}
         title={ui("Domain Quality Guide review")}
         description={ui(
           "The critic and citation agents check template fidelity, source traceability, bank specificity, testability, and control gaps.",
@@ -6940,7 +6976,7 @@ function JiraBacklogScreen({
   return (
     <div className="screen" data-testid="jira-backlog-screen">
       <ScreenHeader
-        eyebrow={ui("Deliver · Epics and stories")}
+        eyebrow={ui("Deliver / Epics and stories")}
         title={ui("Jira backlog")}
         description={ui(
           "Epics and stories generated from the approved PRD. Publishing requires separate confirmation.",
@@ -7074,7 +7110,7 @@ function JiraBacklogScreen({
                   {project.version}
                 </strong>{" "}
                 {ui(
-                  " · Parent-first ordering validated · All items labelled for human review ",
+                  " / Parent-first ordering validated / All items labelled for human review ",
                 )}
               </span>
             </div>
@@ -7126,7 +7162,7 @@ function JiraBacklogScreen({
                       <div>
                         <strong>{epic.summary}</strong>
                         <small>
-                          {epic.id} ·{" "}
+                          {epic.id} /{" "}
                           {
                             project.jira.filter(
                               (item) => item.parent === epic.id,
@@ -7181,7 +7217,7 @@ function JiraBacklogScreen({
                               <span>
                                 <strong>{story.summary}</strong>
                                 <small>
-                                  {story.id} · {ui(story.priority)}
+                                  {story.id} / {ui(story.priority)}
                                 </small>
                               </span>
                               <span className="chip-row">
@@ -7472,7 +7508,7 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
   return (
     <div className="screen" data-testid="exports-screen">
       <ScreenHeader
-        eyebrow={ui("Deliver · Downloads")}
+        eyebrow={ui("Deliver / Downloads")}
         title={ui("Exports")}
         description={ui(
           `Download files generated from the same signed-off ${artifactLabel} version.`,
@@ -7498,7 +7534,7 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
           </div>
           <h2>{ui("BAU handover package")}</h2>
           <p>
-            {project.name}
+            {displayMetadata(project.name)}
             {ui(
               ": signed-off document, traceability, quality review, audit history, and run metrics from one canonical version. ",
             )}
@@ -7649,7 +7685,7 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
   return (
     <div className="screen" data-testid="run-history-screen">
       <ScreenHeader
-        eyebrow={ui("System · Observability")}
+        eyebrow={ui("System / Observability")}
         title={ui("Run history & metrics")}
         description={ui(
           "Review saved BRD versions, section changes, feedback, and workflow metrics.",
@@ -7713,7 +7749,7 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
               <span className="text-success">
                 {completedRuns} {ui(" completed")}
               </span>{" "}
-              · {project.runs.length - completedRuns} {ui(" need review ")}
+              / {project.runs.length - completedRuns} {ui(" need review ")}
             </p>
           </div>
         </Card>
@@ -7790,9 +7826,9 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
                 </tr>
               </thead>
               <tbody>
-                {project.runs.map((item) => (
+                {project.runs.map((item, index) => (
                   <tr
-                    key={item.id}
+                    key={`${item.id}-${index}`}
                     className={run?.id === item.id ? "selected" : ""}
                   >
                     <td>
@@ -7900,7 +7936,7 @@ function SettingsScreen({
   return (
     <div className="screen" data-testid="settings-screen">
       <ScreenHeader
-        eyebrow={ui("System · Configuration")}
+        eyebrow={ui("System / Configuration")}
         title={ui("Settings")}
         description={ui(
           "Current model access, data handling, templates, and review configuration.",

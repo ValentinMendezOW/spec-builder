@@ -161,7 +161,7 @@ function BlockerEntry({
           </button>
           <p>
             {ui(" Question: ")}
-            {ui(question.status)} {ui(" · Current human disposition:")}{" "}
+            {ui(question.status)} {ui(" / Current human disposition:")}{" "}
             {ui(answer?.disposition ?? "No response recorded")}
           </p>
           {answer ? (
@@ -194,7 +194,7 @@ function BlockerEntry({
                 {sources.find(
                   (source) => source.documentId === reference.documentId,
                 )?.filename ?? reference.documentId}{" "}
-                · {reference.chunkId}
+                / {reference.chunkId}
               </small>
             </blockquote>
           ))}
@@ -203,16 +203,16 @@ function BlockerEntry({
       {blocker.resolutions.length ? (
         <details className="intake-blocker__history">
           <summary>
-            {ui(" Human resolution history · ")}
+            {ui(" Human resolution history / ")}
             {blocker.resolutions.length}
           </summary>
           {blocker.resolutions.map((resolution) => (
             <div key={resolution.resolutionId}>
               <strong>
-                {resolution.actorDisplayName} ·{" "}
+                {resolution.actorDisplayName} /{" "}
                 {new Date(resolution.resolvedAt).toLocaleString()}
                 {resolution.artifactVersion
-                  ? ui(` · Recorded from draft v${resolution.artifactVersion}`)
+                  ? ui(` / Recorded from draft v${resolution.artifactVersion}`)
                   : ""}
               </strong>
               <p>{resolution.response}</p>
@@ -315,7 +315,7 @@ function BlockerEntry({
                       <strong>
                         {choice.name}
                         {choice.reference.sectionHeading
-                          ? ui(` · ${choice.reference.sectionHeading}`)
+                          ? ui(` / ${choice.reference.sectionHeading}`)
                           : ""}
                       </strong>
                       <span>{choice.reference.shortEvidenceSnippet}</span>
@@ -434,7 +434,7 @@ export function IntakeBlockerReview({
             </small>
           ) : null}
           <p>
-            {open} {ui(" open · ")}
+            {open} {ui(" open / ")}
             {resolved}{" "}
             {ui(
               " resolved. Review the accountable input and record each resolution explicitly. ",
@@ -545,7 +545,7 @@ export function IntakeBlockerReview({
           <h3>{description}</h3>
           <p>
             {ui(
-              " Open · A linked blocker record is required to save a specific human resolution. Review source readiness to establish the accountable clarification. ",
+              " Open / A linked blocker record is required to save a specific human resolution. Review source readiness to establish the accountable clarification. ",
             )}
           </p>
         </article>

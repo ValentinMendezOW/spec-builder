@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
 
+import "./bbva-tokens.css";
 import "./globals.css";
+import "./bbva-theme.css";
+import "./demo-access.css";
 
 const title = "SpecBuilder | AI-assisted BRD workspace";
 const description =

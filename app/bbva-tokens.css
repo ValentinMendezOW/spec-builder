@@ -1,0 +1,54 @@
+/* BBVA México visual preview. Proprietary fonts are used only when installed/licensed. */
+:root {
+  --bbva-navy: #070e46;
+  --bbva-action: #001391;
+  --bbva-sky: #85c8ff;
+  --bbva-sky-pressed: #53a9ef;
+  --bbva-page: #f7f8f8;
+  --bbva-surface: #ffffff;
+  --bbva-border: #e2e6ea;
+  --bbva-border-strong: #cad1d8;
+  --bbva-muted: #46536d;
+  --bbva-disabled: #e2e6ea;
+  --bbva-danger: #c30a0a;
+  --bbva-danger-bg: #ffe9e5;
+  --bbva-success: #024700;
+  --bbva-success-accent: #88e783;
+  --bbva-success-bg: color-mix(in srgb, var(--bbva-success-accent) 23%, var(--bbva-surface));
+  --bbva-warning: #b98409;
+  /* B98409 is retained as an accent; this darker foreground meets AA at normal text sizes. */
+  --bbva-warning-ink: #6b4b00;
+  --bbva-warning-accent: #ffe761;
+  --bbva-warning-soft: #ffb56b;
+  --bbva-warning-bg: color-mix(in srgb, var(--bbva-warning-accent) 28%, var(--bbva-surface));
+  --bbva-turquoise: #8be1e9;
+  --bbva-turquoise-deep: #59aeb7;
+  --bbva-purple: #9694ff;
+  --bbva-info-bg: color-mix(in srgb, var(--bbva-sky) 24%, var(--bbva-surface));
+  --bbva-purple-bg: color-mix(in srgb, var(--bbva-purple) 20%, var(--bbva-surface));
+  --bbva-overlay: color-mix(in srgb, var(--bbva-navy) 35%, transparent);
+  --bbva-focus: var(--bbva-action);
+  --bbva-font-body: "Benton Sans BBVA", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --bbva-font-headline: "Tiempos Headline", Georgia, "Times New Roman", serif;
+  --bbva-font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --bbva-weight-book: 400;
+  --bbva-weight-medium: 500;
+  --bbva-weight-bold: 700;
+  --bbva-radius-panel: 0;
+  --bbva-radius-control: 8px;
+  --bbva-radius-card: 16px;
+  --bbva-radius-avatar: 50%;
+  --bbva-border-width: 1px;
+  --bbva-space-1: 4px;
+  --bbva-space-2: 8px;
+  --bbva-space-3: 12px;
+  --bbva-space-4: 16px;
+  --bbva-space-5: 20px;
+  --bbva-space-6: 24px;
+  --bbva-space-8: 32px;
+  --bbva-space-10: 40px;
+  --bbva-header-height: 80px;
+  --bbva-sidebar-width: 226px;
+  --bbva-shadow-none: none;
+  color-scheme: light;
+}

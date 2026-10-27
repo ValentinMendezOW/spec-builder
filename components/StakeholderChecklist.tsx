@@ -50,7 +50,7 @@ function StakeholderEntry({
     >
       <summary>
         <span>
-          <strong>{stakeholder.name}</strong> · {ui(stakeholder.targetRole)}
+          <strong>{stakeholder.name}</strong> / {ui(stakeholder.targetRole)}
         </span>
         <span>{ui(stakeholder.inputStatus)}</span>
       </summary>
@@ -186,7 +186,7 @@ export function StakeholderChecklist({
         <div>
           <h2>{ui("Stakeholder input")}</h2>
           <p>
-            {contributed} {ui(" contributed · ")}
+            {contributed} {ui(" contributed / ")}
             {pending}{" "}
             {ui(
               " awaiting input. Each role receives focused discovery questions. ",

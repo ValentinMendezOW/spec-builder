@@ -26,8 +26,8 @@ export function VersionChanges({
       {changes.map((change) => (
         <details key={change.sectionId} className="version-change">
           <summary>
-            {visibleSectionTitle(change.title)} · {ui(change.kind)}
-            {change.citationsChanged ? ui(" · evidence updated") : ""}
+            {visibleSectionTitle(change.title)} / {ui(change.kind)}
+            {change.citationsChanged ? ui(" / evidence updated") : ""}
           </summary>
           <div className="version-change__comparison">
             <div>
@@ -44,9 +44,9 @@ export function VersionChanges({
               {change.requirementChanges.map((requirement) => (
                 <li key={requirement.requirementId}>
                   <strong>
-                    {requirement.requirementId} · {ui(requirement.kind)}
+                    {requirement.requirementId} / {ui(requirement.kind)}
                     {requirement.citationsChanged
-                      ? ui(" · evidence updated")
+                      ? ui(" / evidence updated")
                       : ""}
                   </strong>
                   <div className="version-change__comparison">
@@ -135,7 +135,7 @@ export function VersionHistory({
                 {versions.map((version) => (
                   <option key={version.versionId} value={version.versionId}>
                     {ui(" v")}
-                    {version.version} · {version.actor}
+                    {version.version} / {version.actor}
                   </option>
                 ))}
               </select>
@@ -157,7 +157,7 @@ export function VersionHistory({
               </label>
             ) : (
               <p>
-                {ui("Initial full draft · v")}
+                {ui("Initial full draft / v")}
                 {current.version}
               </p>
             )}
@@ -167,7 +167,7 @@ export function VersionHistory({
               {ui("v")}
               {current.version}
             </strong>{" "}
-            · {new Date(current.timestamp).toLocaleString()} · {current.actor}
+            / {new Date(current.timestamp).toLocaleString()} / {current.actor}
           </p>
           <p>{current.changeReason}</p>
           <h3>
@@ -193,7 +193,7 @@ export function VersionHistory({
                   .map((requirement) => (
                     <div key={requirement.requirementId}>
                       <strong>
-                        {requirement.requirementId} · {requirement.title}
+                        {requirement.requirementId} / {requirement.title}
                       </strong>
                       <p>{requirement.requirementStatement}</p>
                       <ul>
@@ -214,14 +214,14 @@ export function VersionHistory({
           <details className="version-history__feedback">
             <summary>
               {ui(" Feedback on v")}
-              {current.version} · {entries.length}
+              {current.version} / {entries.length}
             </summary>
             {entries.length ? (
               <ul className="feedback-history">
                 {entries.map((entry) => (
                   <li key={entry.feedbackId}>
                     <strong>
-                      {entry.actorDisplayName} · {entry.rating}
+                      {entry.actorDisplayName} / {entry.rating}
                     </strong>
                     <small>
                       {entry.sectionId
@@ -267,7 +267,7 @@ function VersionArchive({
       {open ? (
         <div className="version-context">
           <p>
-            {archive.reason} · {archive.actorDisplayName} ·{" "}
+            {archive.reason} / {archive.actorDisplayName} /{" "}
             {new Date(archive.archivedAt).toLocaleString()}
           </p>
           <h3>{ui("Business context at this version")}</h3>
@@ -306,10 +306,10 @@ function VersionArchive({
           {archive.sources.map((source) => (
             <details className="archived-source" key={source.documentId}>
               <summary>
-                {source.filename} · {source.chunks.length} {ui(" passages ")}
+                {source.filename} / {source.chunks.length} {ui(" passages ")}
               </summary>
               <p>
-                {source.documentId} · {ui(source.authority)} ·{" "}
+                {source.documentId} / {ui(source.authority)} /{" "}
                 {source.included
                   ? ui("Included at this version")
                   : ui("Excluded at this version")}
@@ -322,7 +322,7 @@ function VersionArchive({
                 <article key={chunk.chunkId}>
                   <strong>
                     {chunk.sectionHeading ?? chunk.chunkId}
-                    {chunk.pageNumber ? ui(` · page ${chunk.pageNumber}`) : ""}
+                    {chunk.pageNumber ? ui(` / page ${chunk.pageNumber}`) : ""}
                   </strong>
                   <p>{chunk.text}</p>
                 </article>
@@ -331,7 +331,7 @@ function VersionArchive({
           ))}
           <details>
             <summary>
-              {ui(" Archived discovery decisions ·")}{" "}
+              {ui(" Archived discovery decisions /")}{" "}
               {archive.clarificationAnswers.length}
             </summary>
             <ul className="archive-decisions">
@@ -339,7 +339,7 @@ function VersionArchive({
                 <li key={question.questionId}>
                   <strong>{question.question}</strong>
                   <small>
-                    {ui(question.targetRole)} · {ui(question.status)}
+                    {ui(question.targetRole)} / {ui(question.status)}
                   </small>
                   {archive.clarificationAnswers
                     .filter(
@@ -358,7 +358,7 @@ function VersionArchive({
           {archive.intakeBlockers.length ? (
             <details>
               <summary>
-                {ui(" Archived critical blockers · ")}
+                {ui(" Archived critical blockers / ")}
                 {archive.intakeBlockers.length}
               </summary>
               {archive.intakeDraftOverride ? (
@@ -374,7 +374,7 @@ function VersionArchive({
                   <li key={blocker.blockerId}>
                     <strong>{blocker.description}</strong>
                     <small>
-                      {ui(blocker.targetRole)} · {ui(blocker.status)}
+                      {ui(blocker.targetRole)} / {ui(blocker.status)}
                     </small>
                     {blocker.resolutions.map((resolution) => (
                       <div key={resolution.resolutionId}>
@@ -389,7 +389,7 @@ function VersionArchive({
                           <blockquote key={`${reference.chunkId}-${index}`}>
                             {reference.shortEvidenceSnippet}
                             <small>
-                              {reference.documentId} · {reference.chunkId}
+                              {reference.documentId} / {reference.chunkId}
                             </small>
                           </blockquote>
                         ))}
@@ -412,7 +412,7 @@ function VersionArchive({
                   {archive.qualityReport.metrics.map((metric) => (
                     <li key={metric.metricId}>
                       {ui(metric.label)}: {metric.numerator}/
-                      {metric.denominator} · {ui(metric.status)}
+                      {metric.denominator} / {ui(metric.status)}
                     </li>
                   ))}
                 </ul>
@@ -427,7 +427,7 @@ function VersionArchive({
             {archive.reviewFindings.map((finding) => (
               <article key={finding.findingId}>
                 <strong>
-                  {finding.category} · {ui(finding.severity)} ·{" "}
+                  {finding.category} / {ui(finding.severity)} /{" "}
                   {ui(finding.status)}
                 </strong>
                 <p>{finding.explanation}</p>

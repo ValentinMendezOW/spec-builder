@@ -1,10 +1,10 @@
 .workflow-progress-summary {
   margin: 0 0 28px;
   padding: 20px 24px;
-  border: 1px solid var(--border, #d5e0e8);
-  border-radius: 12px;
-  background: #fff;
-  color: #10273d;
+  border: 1px solid var(--border, var(--bbva-border-strong));
+  border-radius: var(--bbva-radius-panel);
+  background: var(--bbva-surface);
+  color: var(--bbva-navy);
 }
 .workflow-progress-summary__top {
   display: flex;
@@ -27,18 +27,18 @@
 }
 .workflow-progress-summary ol button {
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--bbva-radius-control);
   background: transparent;
   padding: 8px;
   display: flex;
   align-items: center;
   gap: 9px;
-  color: #304c62;
+  color: var(--bbva-muted);
   cursor: pointer;
 }
 .workflow-progress-summary ol button > span:first-child {
-  border: 1px solid #8096a4;
-  border-radius: 50%;
+  border: 1px solid var(--bbva-border-strong);
+  border-radius: var(--bbva-radius-control);
   width: 26px;
   height: 26px;
   display: grid;
@@ -49,20 +49,20 @@
   ol
   button[data-status="complete"]
   > span:first-child {
-  background: #d8efe8;
-  border-color: #17826c;
-  color: #135b49;
+  background: var(--bbva-info-bg);
+  border-color: var(--bbva-action);
+  color: var(--bbva-action);
 }
 .workflow-progress-summary ol button[aria-current="step"] {
-  background: #eaf5f5;
-  color: #005e63;
-  font-weight: 700;
+  background: var(--bbva-border);
+  color: var(--bbva-action);
+  font-weight: var(--bbva-weight-bold);
 }
 .workflow-progress-summary small {
   display: block;
   font-size: 11px;
-  font-weight: 400;
-  color: #526b80;
+  font-weight: var(--bbva-weight-book);
+  color: var(--bbva-muted);
   margin-top: 3px;
 }
 .workflow-progress-summary__counts {
@@ -72,7 +72,7 @@
   font-size: 12px;
   margin-top: 12px;
   padding-top: 14px;
-  border-top: 1px solid #dde6eb;
+  border-top: 1px solid var(--bbva-border);
 }
 .workflow-progress-summary details {
   font-size: 12px;
@@ -80,7 +80,7 @@
 }
 .workflow-progress-summary summary {
   cursor: pointer;
-  font-weight: 650;
+  font-weight: var(--bbva-weight-medium);
 }
 .workflow-progress-summary details > p {
   line-height: 1.6;
@@ -93,7 +93,7 @@
   margin: 14px 0;
 }
 .workflow-progress-summary dt {
-  font-weight: 650;
+  font-weight: var(--bbva-weight-medium);
 }
 .workflow-progress-summary dd {
   margin: 5px 0;
@@ -107,21 +107,21 @@
 }
 .workflow-progress-summary :focus-visible,
 .interface-language-switch select:focus-visible {
-  outline: 3px solid #007f86;
+  outline: 3px solid var(--bbva-focus);
   outline-offset: 3px;
 }
 .interface-language-switch {
   display: grid;
   gap: 3px;
   font-size: 10px;
-  color: #405c72;
+  color: var(--bbva-muted);
 }
 .interface-language-switch select {
   padding: 6px;
-  border: 1px solid #a8bcc9;
-  border-radius: 6px;
-  background: #fff;
-  color: #10273d;
+  border: 1px solid var(--bbva-border-strong);
+  border-radius: var(--bbva-radius-control);
+  background: var(--bbva-surface);
+  color: var(--bbva-navy);
   font: inherit;
   font-size: 12px;
 }
@@ -200,9 +200,9 @@
 .saved-content-language {
   padding: 10px 14px;
   margin-bottom: 18px;
-  border-left: 3px solid #23787c;
-  background: #f1f7f7;
-  color: #405c72;
+  border-left: 3px solid var(--bbva-action);
+  background: var(--bbva-border);
+  color: var(--bbva-muted);
   font-size: 12px;
 }
 .clarification-batch {
@@ -220,7 +220,7 @@
   flex: 1 1 360px;
 }
 .clarification-batch p {
-  color: #405c72;
+  color: var(--bbva-muted);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -232,8 +232,8 @@
   margin: 20px 0;
 }
 .clarification-batch__row {
-  border: 1px solid #dce7eb;
-  border-radius: 10px;
+  border: 1px solid var(--bbva-border);
+  border-radius: var(--bbva-radius-panel);
   padding: 18px;
   display: grid;
   gap: 14px;
@@ -242,20 +242,20 @@
   display: grid;
   gap: 8px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--bbva-weight-medium);
 }
 .clarification-batch__row textarea,
 .clarification-batch__row select {
   width: 100%;
-  border: 1px solid #a8bcc9;
-  border-radius: 6px;
+  border: 1px solid var(--bbva-border-strong);
+  border-radius: var(--bbva-radius-control);
   padding: 10px;
   font: inherit;
 }
 .clarification-batch__row .clarification-batch__confirmation {
   display: flex;
   align-items: flex-start;
-  font-weight: 400;
+  font-weight: var(--bbva-weight-book);
 }
 .clarification-batch__row input {
   margin-top: 3px;
@@ -264,14 +264,14 @@
   justify-self: start;
 }
 .clarification-batch__notice {
-  background: #eef6f5;
+  background: var(--bbva-border);
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--bbva-radius-panel);
 }
 .clarification-batch__actions {
   align-items: center;
 }
 .clarification-batch :focus-visible {
-  outline: 3px solid #007f86;
+  outline: 3px solid var(--bbva-focus);
   outline-offset: 3px;
 }

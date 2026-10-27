@@ -40,6 +40,18 @@ const LanguageContext = createContext<{
   setLanguage: (language: UiLanguage) => void;
 }>({ language: "en", setLanguage: () => undefined });
 
+/** The demo access screen and the workspace share one interface preference. */
+export function setInterfaceLanguage(next: UiLanguage) {
+  sessionLanguage = next;
+  try {
+    localStorage.setItem(storageKey, next);
+  } catch {
+    /* Session preference remains usable. */
+  }
+  if (typeof window !== "undefined")
+    window.dispatchEvent(new Event(changeEvent));
+}
+
 export function InterfaceLanguageProvider({
   children,
 }: {
@@ -50,20 +62,13 @@ export function InterfaceLanguageProvider({
     currentLanguage,
     () => "en" as const,
   );
-  function changeLanguage(next: UiLanguage) {
-    sessionLanguage = next;
-    try {
-      localStorage.setItem(storageKey, next);
-    } catch {
-      /* Session preference remains usable. */
-    }
-    window.dispatchEvent(new Event(changeEvent));
-  }
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
   return (
-    <LanguageContext.Provider value={{ language, setLanguage: changeLanguage }}>
+    <LanguageContext.Provider
+      value={{ language, setLanguage: setInterfaceLanguage }}
+    >
       {children}
     </LanguageContext.Provider>
   );
@@ -82,7 +87,7 @@ export function InterfaceLanguageSwitch() {
   const { language, setLanguage } = useInterfaceLanguage();
   return (
     <label className="interface-language-switch">
-      <span>
+      <span className="sr-only">
         {language === "es" ? "Idioma de la interfaz" : "Interface language"}
       </span>
       <select

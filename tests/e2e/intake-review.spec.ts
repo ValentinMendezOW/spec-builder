@@ -326,7 +326,7 @@ test("saved versions show section diffs and dashboard review links target the ex
   const queue = page.getByTestId("dashboard-review-queue");
   const first = queue.locator(".review-queue-list > li").first();
   const requirementId = (await first.locator("h3").innerText()).split(
-    " · ",
+    " / ",
   )[0]!;
   await first
     .getByRole("button", { name: "Open requirement & sources" })

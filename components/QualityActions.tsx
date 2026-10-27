@@ -154,7 +154,7 @@ function affectedContent(
         (entry) => entry.requirementId === target.id,
       );
       return requirement
-        ? `${requirement.requirementId} · ${requirement.title}`
+        ? `${requirement.requirementId} / ${requirement.title}`
         : target.id;
     }
     case "section":
@@ -455,7 +455,7 @@ export function QualityActions({
                 ) : null}
                 <small>
                   {criterion.included
-                    ? `${local(language, "Weight", "Peso")}: ${criterion.weightPercent.toFixed(1)}% · ${local(language, "Contribution", "Contribución")}: ${criterion.contributionPercent.toFixed(1)} ${local(language, "points", "puntos")}`
+                    ? `${local(language, "Weight", "Peso")}: ${criterion.weightPercent.toFixed(1)}% / ${local(language, "Contribution", "Contribución")}: ${criterion.contributionPercent.toFixed(1)} ${local(language, "points", "puntos")}`
                     : local(
                         language,
                         "Separate check; excluded from the composite",

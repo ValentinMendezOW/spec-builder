@@ -1,0 +1,936 @@
+/* Local visual layer only. Canonical sources, workflow and approvals are unchanged. */
+html {
+  background: var(--bbva-page);
+}
+body {
+  font-family: var(--bbva-font-body);
+  color: var(--bbva-navy);
+  background: var(--bbva-page);
+  font-size: 14px;
+}
+h1 {
+  font-family: var(--bbva-font-headline);
+  font-weight: var(--bbva-weight-bold);
+  font-size: clamp(28px, 2.2vw, 36px);
+  letter-spacing: -0.02em;
+  line-height: 1.18;
+}
+h2,
+h3,
+h4,
+button,
+input,
+select,
+textarea,
+table {
+  font-family: var(--bbva-font-body);
+}
+h2 {
+  font-size: 19px;
+  font-weight: var(--bbva-weight-bold);
+  letter-spacing: 0;
+}
+h3 {
+  font-weight: var(--bbva-weight-bold);
+  letter-spacing: 0;
+}
+code,
+pre,
+kbd {
+  font-family: var(--bbva-font-mono);
+}
+a:not(.button) {
+  color: var(--bbva-action);
+}
+:focus-visible {
+  outline: 2px solid var(--bbva-focus);
+  outline-offset: 3px;
+}
+::selection {
+  background: var(--bbva-sky);
+  color: var(--bbva-navy);
+}
+
+.bbva-logo {
+  display: block;
+  width: auto;
+  height: 26px;
+  flex: 0 0 auto;
+  color: var(--bbva-action);
+}
+.topbar {
+  position: fixed;
+  z-index: 60;
+  inset: 0 0 auto;
+  width: 100%;
+  height: var(--bbva-header-height);
+  min-height: var(--bbva-header-height);
+  gap: var(--bbva-space-6);
+  padding: 0 26px;
+  background: var(--bbva-surface);
+  border-bottom: 1px solid var(--bbva-border);
+  backdrop-filter: none;
+  box-shadow: var(--bbva-shadow-none);
+}
+.bbva-header-brand {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 26px;
+  min-width: 0;
+  color: var(--bbva-navy);
+}
+.bbva-header-brand strong {
+  font-size: 18px;
+  font-weight: var(--bbva-weight-bold);
+  white-space: nowrap;
+}
+.bbva-header-divider {
+  display: block;
+  height: 26px;
+  width: 1px;
+  background: var(--bbva-border);
+}
+.topbar-actions {
+  gap: var(--bbva-space-3);
+  margin-left: auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.topbar-actions > .button,
+.topbar-actions .persona-trigger,
+.topbar-actions .interface-language-switch select {
+  min-height: 38px;
+  height: 38px;
+}
+.topbar-actions > .button {
+  padding-right: var(--bbva-space-4);
+  padding-left: var(--bbva-space-4);
+}
+.interface-language-switch {
+  display: flex;
+  margin: 0;
+  min-height: 38px;
+  align-items: center;
+  align-self: center;
+  padding: 0 var(--bbva-space-3);
+  border: 1px solid var(--bbva-border-strong);
+  border-radius: var(--bbva-radius-control);
+  background: var(--bbva-surface);
+  font: inherit;
+}
+.interface-language-switch .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.topbar-actions .interface-language-switch select {
+  width: auto;
+  min-width: 0;
+  min-height: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  appearance: none;
+  background: transparent;
+  color: var(--bbva-navy);
+  font-size: 12px;
+  font-weight: var(--bbva-weight-medium);
+}
+.persona-trigger {
+  min-width: 180px;
+  color: var(--bbva-navy);
+  background: var(--bbva-surface);
+  border-color: var(--bbva-border-strong);
+  font-weight: var(--bbva-weight-medium);
+}
+.persona-trigger:hover,
+.persona-menu[open] .persona-trigger {
+  border-color: var(--bbva-action);
+  box-shadow: var(--bbva-shadow-none);
+}
+.persona-popover {
+  top: calc(100% + 8px);
+  border: 1px solid var(--bbva-border);
+  border-radius: var(--bbva-radius-control);
+  box-shadow: var(--bbva-shadow-none);
+}
+.persona-option {
+  color: var(--bbva-navy);
+}
+.persona-option:hover,
+.persona-option--active {
+  background: var(--bbva-info-bg);
+  color: var(--bbva-action);
+}
+
+.sidebar {
+  top: var(--bbva-header-height);
+  width: var(--bbva-sidebar-width);
+  padding: 0 var(--bbva-space-3) var(--bbva-space-4);
+  background: var(--bbva-surface);
+  color: var(--bbva-navy);
+  border-right: 1px solid var(--bbva-border);
+}
+.brand {
+  min-height: 68px;
+  gap: var(--bbva-space-2);
+  padding: var(--bbva-space-4) var(--bbva-space-3);
+  border-bottom: 1px solid var(--bbva-border);
+}
+.brand strong {
+  color: var(--bbva-navy);
+  font-size: 15px;
+  font-weight: var(--bbva-weight-bold);
+}
+.brand small {
+  color: var(--bbva-muted);
+  font-size: 11px;
+  letter-spacing: 0;
+}
+.primary-nav {
+  padding: var(--bbva-space-2) 0;
+}
+.nav-section {
+  color: var(--bbva-muted);
+  margin: var(--bbva-space-5) var(--bbva-space-3) var(--bbva-space-2);
+  font-size: 10px;
+  font-weight: var(--bbva-weight-medium);
+  letter-spacing: 0.08em;
+}
+.nav-item {
+  min-height: 42px;
+  gap: var(--bbva-space-3);
+  margin-bottom: var(--bbva-space-1);
+  padding: var(--bbva-space-2) var(--bbva-space-3);
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: var(--bbva-radius-panel);
+  color: var(--bbva-muted);
+  background: transparent;
+  box-shadow: var(--bbva-shadow-none);
+}
+.nav-item:hover {
+  background: var(--bbva-page);
+  color: var(--bbva-action);
+}
+.nav-item--active {
+  color: var(--bbva-action);
+  background: var(--bbva-info-bg);
+  border-left-color: var(--bbva-action);
+  box-shadow: var(--bbva-shadow-none);
+}
+.nav-item > span:nth-child(2) {
+  font-size: 13px;
+  font-weight: var(--bbva-weight-medium);
+}
+.nav-count {
+  background: var(--bbva-page);
+  color: var(--bbva-muted);
+  border: 1px solid var(--bbva-border);
+  border-radius: var(--bbva-radius-control);
+}
+.nav-alert {
+  background: var(--bbva-danger-bg);
+  color: var(--bbva-danger);
+  border: 1px solid var(--bbva-danger);
+  border-radius: var(--bbva-radius-control);
+}
+.sidebar-foot {
+  padding: var(--bbva-space-4) var(--bbva-space-2) 0;
+  border-color: var(--bbva-border);
+}
+.sidebar-foot p {
+  color: var(--bbva-muted);
+  font-size: 10px;
+}
+.app-frame {
+  padding-top: var(--bbva-header-height);
+  margin-left: var(--bbva-sidebar-width);
+}
+.project-contextbar {
+  min-height: 66px;
+  display: flex;
+  align-items: center;
+  gap: var(--bbva-space-4);
+  padding: var(--bbva-space-3) var(--bbva-space-6);
+  background: var(--bbva-surface);
+  border-bottom: 1px solid var(--bbva-border);
+}
+.project-monogram {
+  height: 34px;
+  width: 34px;
+  background: var(--bbva-info-bg);
+  border: 1px solid var(--bbva-border);
+  border-radius: var(--bbva-radius-avatar);
+  color: var(--bbva-action);
+  font-weight: var(--bbva-weight-bold);
+}
+.project-crumb {
+  min-width: 0;
+}
+.project-crumb > div > strong {
+  max-width: 100%;
+  color: var(--bbva-navy);
+  font-size: 13px;
+}
+.project-crumb > div > span {
+  max-width: 100%;
+  color: var(--bbva-muted);
+  font-size: 11px;
+}
+.workflow-journey {
+  position: sticky;
+  top: var(--bbva-header-height);
+  z-index: 35;
+  gap: var(--bbva-space-2);
+  padding: var(--bbva-space-3) var(--bbva-space-6);
+  background: var(--bbva-surface);
+  border-bottom: 1px solid var(--bbva-border);
+}
+.workflow-journey__step {
+  min-height: 36px;
+  padding: var(--bbva-space-2) var(--bbva-space-3);
+  color: var(--bbva-muted);
+  border-radius: var(--bbva-radius-control);
+  background: transparent;
+  border-color: transparent;
+  font-size: 12px;
+  font-weight: var(--bbva-weight-medium);
+  box-shadow: var(--bbva-shadow-none);
+}
+.workflow-journey__step--done {
+  color: var(--bbva-success);
+}
+.workflow-journey__step--active {
+  color: var(--bbva-action);
+  border-color: var(--bbva-action);
+  background: var(--bbva-info-bg);
+  box-shadow: var(--bbva-shadow-none);
+}
+
+.screen {
+  padding: var(--bbva-space-6) var(--bbva-space-6) var(--bbva-space-10);
+}
+.screen-header {
+  margin-bottom: var(--bbva-space-5);
+  gap: var(--bbva-space-4);
+}
+.screen-header p:not(.eyebrow) {
+  max-width: 80ch;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--bbva-muted);
+}
+.eyebrow {
+  color: var(--bbva-muted);
+  font-size: 10px;
+  font-weight: var(--bbva-weight-medium);
+  letter-spacing: 0.08em;
+}
+.card,
+.workflow-progress-summary,
+.trace-source,
+.trace-claim,
+.trace-connections,
+.trace-passage,
+.guided-onboarding__panel,
+.quality-grid,
+.source-preview {
+  border-color: var(--bbva-border);
+  border-radius: var(--bbva-radius-panel);
+  background: var(--bbva-surface);
+  box-shadow: var(--bbva-shadow-none);
+}
+.project-hero,
+.quality-hero,
+.source-viewer,
+.approval-dialog,
+.start-version-dialog {
+  border-radius: var(--bbva-radius-card);
+}
+.project-hero__main {
+  padding: var(--bbva-space-5);
+}
+.project-hero__title h2 {
+  font-size: 21px;
+  margin-top: var(--bbva-space-1);
+}
+.hero-mark {
+  background: var(--bbva-info-bg);
+  color: var(--bbva-action);
+  border-radius: var(--bbva-radius-control);
+  width: 44px;
+  height: 44px;
+}
+.hero-progress {
+  background: var(--bbva-surface);
+  padding: var(--bbva-space-4) var(--bbva-space-5);
+}
+.stage-strip {
+  margin-top: var(--bbva-space-4);
+}
+.stage-strip li {
+  font-size: 11px;
+  color: var(--bbva-muted);
+}
+.stage-strip span {
+  border-radius: var(--bbva-radius-control);
+  border-color: var(--bbva-border-strong);
+}
+.stage-strip__done,
+.stage-strip__active {
+  color: var(--bbva-action);
+}
+.stage-strip__done span {
+  background: var(--bbva-success-bg);
+  border-color: var(--bbva-success);
+  color: var(--bbva-success);
+}
+.stage-strip__active span {
+  background: var(--bbva-action);
+  border-color: var(--bbva-action);
+  color: var(--bbva-surface);
+}
+.metric-card,
+.agent-team__grid li {
+  border-radius: var(--bbva-radius-control);
+  background: var(--bbva-surface);
+}
+.agent-team {
+  padding: var(--bbva-space-5);
+}
+.agent-team__grid {
+  gap: var(--bbva-space-3);
+}
+.agent-team__grid strong {
+  font-size: 12px;
+}
+.agent-team__grid p {
+  font-size: 11px;
+  line-height: 1.45;
+}
+.agent-team__icon,
+.metric-icon--teal,
+.metric-icon--blue {
+  background: var(--bbva-info-bg);
+  color: var(--bbva-action);
+  border-radius: var(--bbva-radius-control);
+}
+.metric-icon--navy {
+  background: var(--bbva-page);
+  color: var(--bbva-navy);
+}
+.metric-icon--coral {
+  background: var(--bbva-danger-bg);
+  color: var(--bbva-danger);
+}
+.agent-team__note {
+  background: var(--bbva-page);
+  border-radius: var(--bbva-radius-control);
+  font-size: 11px;
+}
+.workflow-progress-summary {
+  margin-bottom: var(--bbva-space-5);
+  padding: var(--bbva-space-4) var(--bbva-space-5);
+}
+.workflow-progress-summary ol button[aria-current="step"] {
+  background: var(--bbva-info-bg);
+  color: var(--bbva-action);
+}
+.workflow-progress-summary ol button > span:first-child {
+  border-radius: var(--bbva-radius-control);
+}
+.workflow-progress-summary
+  ol
+  button[data-status="complete"]
+  > span:first-child {
+  background: var(--bbva-success-bg);
+  border-color: var(--bbva-success);
+  color: var(--bbva-success);
+}
+
+.button,
+.icon-button {
+  border-radius: var(--bbva-radius-control);
+  box-shadow: var(--bbva-shadow-none);
+  font-weight: var(--bbva-weight-medium);
+}
+.button {
+  min-height: 38px;
+  padding: var(--bbva-space-2) var(--bbva-space-4);
+}
+.button--primary,
+.onboarding-actions .button--primary {
+  background: var(--bbva-action);
+  border-color: var(--bbva-action);
+  color: var(--bbva-surface);
+  box-shadow: var(--bbva-shadow-none);
+}
+.button--primary:hover:not(:disabled),
+.button--primary:active:not(:disabled),
+.button--primary:focus-visible {
+  background: var(--bbva-navy);
+  border-color: var(--bbva-navy);
+  color: var(--bbva-surface);
+}
+.button--secondary,
+.traceability-workspace .text-button,
+.workspace-quality-actions .text-button {
+  background: var(--bbva-surface);
+  color: var(--bbva-action);
+  border: 1px solid var(--bbva-action);
+}
+.button--secondary:hover:not(:disabled),
+.traceability-workspace .text-button:hover,
+.workspace-quality-actions .text-button:hover {
+  background: var(--bbva-info-bg);
+  color: var(--bbva-action);
+  border-color: var(--bbva-action);
+}
+.button--quiet {
+  color: var(--bbva-action);
+  background: transparent;
+}
+.button--danger {
+  background: var(--bbva-danger);
+  border-color: var(--bbva-danger);
+  color: var(--bbva-surface);
+}
+.button:disabled,
+.icon-button:disabled {
+  background: var(--bbva-disabled);
+  color: var(--bbva-muted);
+  border-color: var(--bbva-border-strong);
+  opacity: 1;
+  box-shadow: var(--bbva-shadow-none);
+}
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  border-color: var(--bbva-border-strong);
+  border-radius: var(--bbva-radius-control);
+  background: var(--bbva-surface);
+  color: var(--bbva-navy);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--bbva-muted);
+  opacity: 1;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--bbva-action);
+}
+.progress-track,
+.progress-track > span {
+  border-radius: var(--bbva-radius-control);
+}
+.progress-fill {
+  background: var(--bbva-action);
+}
+
+.status-chip {
+  min-height: 24px;
+  padding: var(--bbva-space-1) var(--bbva-space-2);
+  gap: var(--bbva-space-1);
+  border-radius: var(--bbva-radius-control);
+  font-size: 10.5px;
+  font-weight: var(--bbva-weight-medium);
+  line-height: 1.25;
+}
+.status-chip > svg {
+  flex: 0 0 auto;
+}
+.status-chip--neutral {
+  background: var(--bbva-page);
+  color: var(--bbva-muted);
+  border: 1px solid var(--bbva-border-strong);
+}
+.status-chip--success {
+  background: var(--bbva-success-bg);
+  color: var(--bbva-success);
+  border: 1px solid var(--bbva-success);
+}
+.status-chip--warning {
+  background: var(--bbva-warning-bg);
+  color: var(--bbva-warning-ink);
+  border: 1px solid var(--bbva-warning);
+}
+.status-chip--danger {
+  background: var(--bbva-danger-bg);
+  color: var(--bbva-danger);
+  border: 1px solid var(--bbva-danger);
+}
+.status-chip--info,
+.status-chip--teal {
+  background: var(--bbva-info-bg);
+  color: var(--bbva-action);
+  border: 1px solid var(--bbva-action);
+}
+.finding-card--critical {
+  border: 1px solid var(--bbva-danger);
+  border-left-width: 4px;
+}
+.finding-card--high {
+  border-left-color: var(--bbva-warning);
+}
+.finding-card--medium {
+  border-left-color: var(--bbva-action);
+}
+.finding-card--low {
+  border-left-color: var(--bbva-border-strong);
+}
+.finding-severity {
+  background: var(--bbva-danger-bg);
+  color: var(--bbva-danger);
+  border-radius: var(--bbva-radius-control);
+}
+.finding-card--high .finding-severity {
+  background: var(--bbva-warning-bg);
+  color: var(--bbva-warning-ink);
+}
+.finding-card--medium .finding-severity {
+  background: var(--bbva-info-bg);
+  color: var(--bbva-action);
+}
+.finding-card--low .finding-severity {
+  background: var(--bbva-page);
+  color: var(--bbva-muted);
+}
+.text-danger {
+  color: var(--bbva-danger);
+}
+.text-warning {
+  color: var(--bbva-warning-ink);
+}
+.inline-alert--warning,
+.trace-context--warning,
+.trace-attention {
+  color: var(--bbva-warning-ink);
+  background: var(--bbva-warning-bg);
+  border-color: var(--bbva-warning);
+}
+.global-message--error,
+.ai-draft-note--error {
+  color: var(--bbva-danger);
+  background: var(--bbva-danger-bg);
+  border-color: var(--bbva-danger);
+}
+.global-message--success {
+  color: var(--bbva-success);
+  background: var(--bbva-success-bg);
+  border-color: var(--bbva-success);
+}
+
+.table-wrap,
+table,
+thead,
+tbody,
+tr,
+th,
+td {
+  border-radius: var(--bbva-radius-panel);
+}
+th {
+  background: var(--bbva-page);
+  color: var(--bbva-navy);
+  font-weight: var(--bbva-weight-medium);
+}
+th,
+td {
+  padding-top: var(--bbva-space-3);
+  padding-bottom: var(--bbva-space-3);
+  border-color: var(--bbva-border);
+}
+tr:hover td {
+  background: var(--bbva-page);
+}
+.modal-backdrop,
+.source-viewer-backdrop,
+.sidebar-scrim {
+  background: var(--bbva-overlay);
+  backdrop-filter: none;
+}
+.source-viewer__section,
+.source-viewer__document,
+.prd-document,
+.prd-document-section {
+  border-radius: var(--bbva-radius-panel);
+}
+.agent-chat,
+.agent-chat__head,
+.agent-chat__messages,
+.agent-chat__composer {
+  background: var(--bbva-surface);
+  border-color: var(--bbva-border);
+}
+.agent-chat__avatar,
+.chat-message__avatar {
+  background: var(--bbva-info-bg);
+  color: var(--bbva-action);
+  border-radius: var(--bbva-radius-avatar);
+}
+.chat-message--agent > div,
+.chat-message--human > div {
+  border-radius: var(--bbva-radius-control);
+}
+.saved-content-language {
+  background: var(--bbva-page);
+  color: var(--bbva-muted);
+  border-left-color: var(--bbva-action);
+}
+.workspace-footer {
+  padding: var(--bbva-space-3) var(--bbva-space-6);
+  color: var(--bbva-muted);
+  background: var(--bbva-surface);
+  border-color: var(--bbva-border);
+}
+
+@media (max-width: 1180px) {
+  .topbar-actions {
+    gap: var(--bbva-space-2);
+  }
+  .topbar-actions > .button {
+    padding-right: var(--bbva-space-3);
+    padding-left: var(--bbva-space-3);
+  }
+  .persona-trigger {
+    min-width: 156px;
+  }
+  .bbva-header-brand {
+    gap: 26px;
+  }
+}
+@media (max-width: 820px) {
+  .sidebar {
+    top: var(--bbva-header-height);
+    width: var(--bbva-sidebar-width);
+  }
+  .app-frame {
+    margin-left: 0;
+  }
+  .topbar {
+    padding-right: var(--bbva-space-4);
+    padding-left: var(--bbva-space-4);
+    gap: var(--bbva-space-3);
+  }
+  .bbva-header-brand {
+    gap: 26px;
+  }
+  .bbva-header-brand strong {
+    font-size: 15px;
+  }
+  .project-contextbar,
+  .workflow-journey {
+    padding-right: var(--bbva-space-4);
+    padding-left: var(--bbva-space-4);
+  }
+  .screen {
+    padding: var(--bbva-space-5) var(--bbva-space-4) var(--bbva-space-8);
+  }
+  .workflow-journey {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+  .workflow-journey__step {
+    flex: 0 0 auto;
+  }
+}
+@media (max-width: 600px) {
+  .topbar {
+    gap: var(--bbva-space-2);
+    padding-right: var(--bbva-space-3);
+    padding-left: var(--bbva-space-3);
+    flex-wrap: wrap;
+    align-content: center;
+  }
+  .bbva-header-brand {
+    gap: 26px;
+  }
+  .bbva-header-brand .bbva-logo {
+    height: 26px;
+  }
+  .bbva-header-brand strong {
+    font-size: 14px;
+  }
+  .bbva-header-divider {
+    height: 22px;
+  }
+  .topbar-actions {
+    gap: var(--bbva-space-2);
+  }
+  .persona-trigger {
+    min-width: 40px;
+    width: 40px;
+    height: 38px;
+    padding: 0;
+  }
+  .interface-language-switch {
+    padding: 0 var(--bbva-space-2);
+  }
+  .topbar-actions > .create-prd-button,
+  .topbar-actions > .view-prd-button {
+    min-width: 36px;
+    width: 36px;
+    padding: 0;
+  }
+  .project-contextbar {
+    min-height: 60px;
+  }
+  .workflow-journey {
+    padding-top: var(--bbva-space-2);
+    padding-bottom: var(--bbva-space-2);
+  }
+  .screen-actions {
+    gap: var(--bbva-space-2);
+  }
+}
+
+.project-contextbar {
+  justify-content: space-between;
+}
+.project-context-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--bbva-space-2);
+  flex: 0 0 auto;
+}
+.topbar .bbva-demo-session > summary {
+  height: 38px;
+  width: 38px;
+}
+.bbva-header-brand strong {
+  font-weight: var(--bbva-weight-medium);
+}
+@media (max-width: 600px) {
+  .topbar {
+    row-gap: 0;
+  }
+  .topbar .mobile-menu {
+    min-height: 32px;
+    height: 32px;
+    width: 32px;
+  }
+  .project-context-actions {
+    gap: var(--bbva-space-2);
+  }
+  .project-context-actions > .create-prd-button,
+  .project-context-actions > .view-prd-button {
+    min-width: 36px;
+    width: 36px;
+    padding: 0;
+  }
+}
+
+/* Summary badges wrap beneath their heading instead of widening the mobile card. */
+.agent-team .panel-heading {
+  flex-wrap: wrap;
+  gap: var(--bbva-space-3);
+}
+.agent-team .panel-heading > .chip-row {
+  max-width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+/* One content grid for saved progress, setup and every workspace view. */
+.workspace-main > .workflow-progress-summary {
+  margin: var(--bbva-space-6) var(--bbva-space-6) 0;
+}
+.workspace-main > .guided-onboarding {
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+}
+.screen-header > div:first-child,
+.guided-onboarding__header > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.screen-actions {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--bbva-space-2);
+  padding-top: 0;
+}
+.screen-header,
+.guided-onboarding__header {
+  align-items: flex-start;
+}
+.guided-onboarding__save {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.field-grid,
+.guided-onboarding__grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  column-gap: var(--bbva-space-5);
+}
+.field :is(input, select):not([type="checkbox"]):not([type="radio"]),
+.guided-onboarding__field :is(input, select) {
+  min-height: 38px;
+  height: 38px;
+  padding-block: var(--bbva-space-2);
+  line-height: 20px;
+}
+.agent-team__grid li {
+  grid-template-columns: 34px minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+}
+.agent-team__grid li > .status-chip {
+  grid-column: 2;
+  justify-self: start;
+  margin-top: 0;
+}
+.panel-heading > :first-child,
+.section-title > :first-child {
+  min-width: 0;
+}
+.workflow-progress-summary__top {
+  flex-wrap: wrap;
+  gap: var(--bbva-space-4);
+}
+.workflow-progress-summary__top > ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  min-width: min(100%, 650px);
+  gap: var(--bbva-space-2);
+}
+.workflow-progress-summary__top > ol button {
+  height: 100%;
+  width: 100%;
+}
+.workflow-progress-summary__top > .button {
+  margin-left: auto;
+}
+.screen > .workspace-quality-actions {
+  margin-bottom: var(--bbva-space-5);
+}
+
+@media (max-width: 820px) {
+  .workspace-main > .workflow-progress-summary {
+    margin-inline: var(--bbva-space-4);
+  }
+}
+@media (max-width: 600px) {
+  .field-grid,
+  .guided-onboarding__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workflow-progress-summary__top > ol {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    width: 100%;
+  }
+}

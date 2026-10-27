@@ -1,0 +1,298 @@
+.bbva-demo-loading {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  background: var(--bbva-page);
+  color: var(--bbva-navy);
+  font-family: var(--bbva-font-body);
+}
+.bbva-demo-access {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.95fr) minmax(480px, 1.05fr);
+  min-height: 100dvh;
+  font-family: var(--bbva-font-body);
+  color: var(--bbva-navy);
+  background: var(--bbva-surface);
+}
+.bbva-demo-access__brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(32px, 5vw, 72px);
+  overflow: hidden;
+  background: var(--bbva-navy);
+  color: var(--bbva-surface);
+}
+.bbva-demo-access__brand .bbva-logo {
+  align-self: flex-start;
+  width: auto;
+  height: 26px;
+  color: inherit;
+}
+.bbva-demo-access__intro {
+  max-width: 540px;
+  padding-block: 64px;
+}
+.bbva-demo-access__eyebrow {
+  display: block;
+  margin-bottom: 24px;
+  font-size: 12px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--bbva-sky);
+}
+.bbva-demo-access h1 {
+  margin: 0 0 24px;
+  color: inherit;
+  font-family: var(--bbva-font-headline);
+  font-size: clamp(32px, 3vw, 40px);
+  font-weight: var(--bbva-weight-bold);
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+}
+.bbva-demo-access__intro p {
+  margin: 0;
+  max-width: 340px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: inherit;
+}
+.bbva-demo-access__footer {
+  margin: 0;
+  color: var(--bbva-sky);
+  font-size: 13px;
+}
+.bbva-demo-access__content {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 104px 56px 64px;
+}
+.bbva-demo-access__language {
+  position: absolute;
+  inset: 24px 32px auto auto;
+}
+.bbva-demo-access__language select {
+  min-width: 42px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 12px;
+  appearance: none;
+  border: 1px solid var(--bbva-border-strong);
+  border-radius: var(--bbva-radius-control);
+  background: var(--bbva-surface);
+  color: var(--bbva-navy);
+  font: inherit;
+  font-size: 12px;
+  font-weight: var(--bbva-weight-medium);
+  text-align: center;
+}
+.bbva-demo-access__form-wrap {
+  width: 100%;
+  max-width: 400px;
+}
+.bbva-demo-access__demo-label {
+  display: inline-block;
+  padding: 6px 10px;
+  margin-bottom: 20px;
+  background: var(--bbva-info-bg);
+  color: var(--bbva-navy);
+  font-size: 12px;
+  line-height: 1.4;
+  border-radius: var(--bbva-radius-control);
+}
+.bbva-demo-access h2 {
+  margin: 0 0 12px;
+  color: var(--bbva-navy);
+  font-size: 29px;
+  line-height: 1.2;
+  font-weight: var(--bbva-weight-medium);
+}
+.bbva-demo-access__form-wrap > p {
+  margin: 0 0 28px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--bbva-muted);
+}
+.bbva-demo-access form {
+  display: flex;
+  flex-direction: column;
+}
+.bbva-demo-access form > label {
+  display: block;
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: var(--bbva-weight-medium);
+}
+.bbva-demo-access input {
+  width: 100%;
+  min-height: 52px;
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  border: 1px solid var(--bbva-border-strong);
+  border-radius: var(--bbva-radius-control);
+  background: var(--bbva-surface);
+  color: var(--bbva-navy);
+  font: inherit;
+}
+.bbva-demo-access input[aria-invalid="true"] {
+  border-color: var(--bbva-danger);
+}
+.bbva-demo-access form > small {
+  margin-top: -4px;
+  color: var(--bbva-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.bbva-demo-access__error {
+  padding: 12px 14px;
+  margin: 16px 0 0;
+  border-left: 3px solid var(--bbva-danger);
+  background: var(--bbva-danger-bg);
+  color: var(--bbva-danger);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.bbva-demo-access__submit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 28px;
+  padding: 14px 20px;
+  border: 1px solid var(--bbva-action);
+  border-radius: var(--bbva-radius-control);
+  background: var(--bbva-action);
+  color: var(--bbva-surface);
+  font: inherit;
+  font-weight: var(--bbva-weight-medium);
+  cursor: pointer;
+}
+.bbva-demo-access__submit:hover,
+.bbva-demo-access__submit:active {
+  background: var(--bbva-navy);
+  border-color: var(--bbva-navy);
+}
+.bbva-demo-access__submit span {
+  font-size: 24px;
+  line-height: 1;
+}
+.bbva-demo-access .bbva-demo-access__disclaimer {
+  padding-top: 24px;
+  margin: 28px 0 0;
+  border-top: 1px solid var(--bbva-border);
+  color: var(--bbva-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.bbva-demo-access :is(input, select, button):focus-visible {
+  outline: 3px solid var(--bbva-focus);
+  outline-offset: 3px;
+}
+.bbva-demo-session {
+  position: relative;
+  flex: 0 0 auto;
+  font-family: var(--bbva-font-body);
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--bbva-muted);
+}
+.bbva-demo-session > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--bbva-border-strong);
+  border-radius: var(--bbva-radius-control);
+  color: var(--bbva-action);
+  background: var(--bbva-surface);
+  font-size: 26px;
+  cursor: pointer;
+}
+.bbva-demo-session > summary::-webkit-details-marker {
+  display: none;
+}
+.bbva-demo-session > summary:focus-visible {
+  outline: 3px solid var(--bbva-focus);
+  outline-offset: 2px;
+}
+.bbva-demo-session > summary[aria-disabled="true"] {
+  color: var(--bbva-muted);
+  background: var(--bbva-disabled);
+  cursor: not-allowed;
+}
+.bbva-demo-session__popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 80;
+  display: grid;
+  gap: 10px;
+  min-width: 170px;
+  padding: 14px;
+  border: 1px solid var(--bbva-border);
+  background: var(--bbva-surface);
+}
+.bbva-demo-session__popover > small {
+  color: var(--bbva-muted);
+  font-size: 11px;
+}
+.bbva-demo-session button {
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--bbva-border-strong);
+  border-radius: var(--bbva-radius-control);
+  background: var(--bbva-surface);
+  color: var(--bbva-action);
+  font: inherit;
+  cursor: pointer;
+}
+.bbva-demo-session button:hover {
+  background: var(--bbva-info-bg);
+}
+.bbva-demo-session button:focus-visible {
+  outline: 3px solid var(--bbva-focus);
+  outline-offset: 2px;
+}
+.bbva-demo-session button:disabled {
+  color: var(--bbva-muted);
+  background: var(--bbva-disabled);
+  cursor: not-allowed;
+}
+@media (max-width: 850px) {
+  .bbva-demo-access {
+    grid-template-columns: 1fr;
+  }
+  .bbva-demo-access__brand {
+    padding: 32px 28px;
+  }
+  .bbva-demo-access__intro {
+    padding-block: 32px 12px;
+  }
+  .bbva-demo-access h1 {
+    margin-bottom: 12px;
+    font-size: 32px;
+  }
+  .bbva-demo-access__intro p {
+    max-width: 100%;
+    font-size: 16px;
+  }
+  .bbva-demo-access__footer {
+    display: none;
+  }
+  .bbva-demo-access__content {
+    padding: 96px 28px 48px;
+  }
+  .bbva-demo-access__language {
+    right: 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bbva-demo-access * {
+    transition: none;
+  }
+}

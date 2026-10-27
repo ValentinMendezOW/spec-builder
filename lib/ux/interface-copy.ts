@@ -2,6 +2,9 @@ import type { UiLanguage } from "@/lib/ux/language";
 
 /** Only explicitly authored interface strings are translated; evidence is never translated. */
 const spanish: Record<string, string> = {
+  "Requirements workspace": "Espacio de requisitos",
+  "Review source material, resolve decisions and prepare the BRD.":
+    "Revisa las fuentes, resuelve las decisiones y prepara el BRD.",
   Setup: "Preparación",
   "Agent questions": "Preguntas del agente",
   "Human answers": "Respuestas humanas",
@@ -233,8 +236,8 @@ const spanish: Record<string, string> = {
   "Correlation:": "Referencia:",
   "authoring workspace": "espacio de redacción",
   "Workspace navigation": "Navegación del espacio de trabajo",
-  "Safe local data · External writes off":
-    "Datos locales · Escrituras externas desactivadas",
+  "Safe local data / External writes off":
+    "Datos locales / Escrituras externas desactivadas",
   "Open navigation": "Abrir navegación",
   View: "Ver",
   Create: "Crear",
@@ -264,18 +267,18 @@ const spanish: Record<string, string> = {
   "Requirements portfolio": "Cartera de requisitos",
   "Your requirements workspace": "Tu espacio de requisitos",
   "Create new": "Crear nuevo",
-  "· Owned by": "· Responsable:",
+  "/ Owned by": "/ Responsable:",
   "Workflow progress": "Progreso del flujo",
   "Workflow stages": "Etapas del flujo",
   "Project overview": "Resumen del proyecto",
   "Included sources": "Fuentes incluidas",
   "indexed chunks": "fragmentos indexados",
   Requirements: "Requisitos",
-  "contradictions ·": "contradicciones ·",
+  "contradictions /": "contradicciones /",
   "% with sources": "% con fuentes",
   "Inspect requirements →": "Consultar requisitos →",
   "Open findings": "Hallazgos abiertos",
-  "critical ·": "críticos ·",
+  "critical /": "críticos /",
   "source contradictions": "contradicciones entre fuentes",
   "Review specific items →": "Revisar elementos →",
   "Domain Quality Guide": "Guía de Calidad",
@@ -316,12 +319,12 @@ const spanish: Record<string, string> = {
   "Approve BRD": "Aprobar BRD",
   "Complete the current workflow step first.":
     "Completa primero el paso actual.",
-  "Build · Step 2 of 4": "Preparación · Paso 2 de 4",
+  "Build / Step 2 of 4": "Preparación / Paso 2 de 4",
   "Source library": "Biblioteca de fuentes",
   "Next: start AI discovery": "Siguiente: analizar fuentes",
   "Scope for this version": "Alcance de esta versión",
-  "output · Review these boundaries against the source evidence and stakeholder decisions.":
-    "de salida · Contrasta estos límites con las fuentes y las decisiones de los participantes.",
+  "output / Review these boundaries against the source evidence and stakeholder decisions.":
+    "de salida / Contrasta estos límites con las fuentes y las decisiones de los participantes.",
   "Source pack could not be loaded": "No se pudo cargar el paquete de fuentes",
   "READY-TO-UPLOAD DEMO CONTEXT": "FUENTES PARA LA DEMOSTRACIÓN",
   "Alta Digital PyME source pack": "Paquete de fuentes de Alta Digital PyME",
@@ -329,7 +332,7 @@ const spanish: Record<string, string> = {
     "Usa el botón de carga o descarga estos archivos para subirlos durante la demostración.",
   "Add approved reference BRDs, the Domain Quality Guide, glossary, policies, or workshop notes to extend the same source corpus.":
     "Añade BRD de referencia, la Guía de Calidad, glosarios, políticas o notas de talleres al conjunto de fuentes.",
-  "included ·": "incluidas ·",
+  "included /": "incluidas /",
   "need attention": "requieren atención",
   "Indexed chunks": "Fragmentos indexados",
   "Stable citation anchors": "Referencias estables para las citas",
@@ -370,8 +373,8 @@ const spanish: Record<string, string> = {
   "Content extracted and indexed": "Contenido extraído e indexado",
   "Close viewer": "Cerrar visor",
   "Add another source": "Añadir otra fuente",
-  "PDF, DOCX, TXT, MD, CSV, PY, or pasted text · Maximum 10 MB per file":
-    "PDF, DOCX, TXT, MD, CSV, PY o texto pegado · Máximo 10 MB por archivo",
+  "PDF, DOCX, TXT, MD, CSV, PY, or pasted text / Maximum 10 MB per file":
+    "PDF, DOCX, TXT, MD, CSV, PY o texto pegado / Máximo 10 MB por archivo",
   "Upload files": "Subir archivos",
   "Paste text": "Pegar texto",
   "Choose trusted files from your device":
@@ -385,7 +388,7 @@ const spanish: Record<string, string> = {
   "Paste workshop notes, approved decisions, or source text…":
     "Pega notas de talleres, decisiones aprobadas o texto de una fuente…",
   "Add pasted source": "Añadir texto como fuente",
-  "Build · Step 3 of 4": "Preparación · Paso 3 de 4",
+  "Build / Step 3 of 4": "Preparación / Paso 3 de 4",
   "Readiness & clarifications": "Descubrimiento y aclaraciones",
   "Confirm whether the evidence is sufficient, resolve contradictions, and make assumptions explicit before generation.":
     "Comprueba la evidencia, resuelve contradicciones y deja explícitos los supuestos antes de generar el borrador.",
@@ -395,13 +398,13 @@ const spanish: Record<string, string> = {
   "Clarification conversation": "Conversación de aclaraciones",
   "Let’s establish the problem, success measures, and scope before drafting. I compare stakeholder input with your sources and ask accountable owners to clarify gaps or contradictory decisions.":
     "Definamos el problema, los resultados y el alcance antes de redactar. Comparo las aportaciones con las fuentes y pido aclaraciones a los responsables sobre vacíos y contradicciones.",
-  "intake agent · For": "agente de descubrimiento · Para",
-  "intake agent ·": "agente de descubrimiento ·",
+  "intake agent / For": "agente de descubrimiento / Para",
+  "intake agent /": "agente de descubrimiento /",
   "Deferred, still editable": "Aplazada, aún editable",
   "Approval needed": "Decisión necesaria",
   "Inspect source evidence": "Consultar evidencia de las fuentes",
-  "intake agent · Decision to confirm":
-    "agente de descubrimiento · Decisión pendiente",
+  "intake agent / Decision to confirm":
+    "agente de descubrimiento / Decisión pendiente",
   Authorize: "Autorizar",
   drafting: "redacción",
   "This records permission to begin drafting. Open blockers stay visible below, and each needs its own human resolution before final sign-off. The drafting agent starts after your decision.":
@@ -417,8 +420,8 @@ const spanish: Record<string, string> = {
   "Saving your decision…": "Guardando tu decisión…",
   "Discovery responses are preserved with this draft. Use the blocker resolution controls below to record a new accountable decision.":
     "Las respuestas se conservan con este borrador. Usa la resolución de bloqueos para registrar una nueva decisión del responsable.",
-  "Discovery questions ·": "Preguntas de descubrimiento ·",
-  "total ·": "en total ·",
+  "Discovery questions /": "Preguntas de descubrimiento /",
+  "total /": "en total /",
   open: "abiertas",
   "Analysis complete": "Análisis completo",
   "The readiness agent checks the source package, asks only targeted questions, and records every answer before the authoring agent builds the":
@@ -456,7 +459,7 @@ const spanish: Record<string, string> = {
   "Fix with QA agent": "Corregir con el agente de calidad",
   "Edit section": "Editar sección",
   "in v": "en v",
-  "· inspect changes": "· consultar cambios",
+  "/ inspect changes": "/ consultar cambios",
   "Section content": "Contenido de la sección",
   "Save section": "Guardar sección",
   "Acceptance criteria": "Criterios de aceptación",
@@ -524,7 +527,7 @@ const spanish: Record<string, string> = {
   "Agent activity will appear after the first workflow step.":
     "La actividad aparecerá tras el primer paso del flujo.",
   "Open full run history": "Abrir historial completo",
-  "Review · Independent checks": "Revisión · Comprobaciones independientes",
+  "Review / Independent checks": "Revisión / Comprobaciones independientes",
   "Domain Quality Guide review": "Revisión de la Guía de Calidad",
   "Your analysis and human answers are saved. Complete the discovery handoff, generate the draft, then run the independent review.":
     "El análisis y las respuestas están guardados. Completa el descubrimiento, genera el borrador y ejecuta la revisión independiente.",
@@ -587,7 +590,7 @@ const spanish: Record<string, string> = {
   directly: "directamente",
   "Save directly to": "Guardar directamente en",
   "Confirm and continue": "Confirmar y continuar",
-  "Deliver · Downloads": "Entrega · Descargas",
+  "Deliver / Downloads": "Entrega / Descargas",
   "View export history": "Ver historial de exportaciones",
   "Schema v1.0": "Esquema v1.0",
   "BAU handover package": "Paquete para la entrega operativa",
@@ -602,7 +605,7 @@ const spanish: Record<string, string> = {
   "Generated on demand": "Se genera al solicitarlo",
   "No exports found": "No se encontraron exportaciones",
   "Try a broader search term.": "Prueba con un término de búsqueda más amplio.",
-  "System · Observability": "Sistema · Seguimiento",
+  "System / Observability": "Sistema / Seguimiento",
   "Review saved BRD versions, section changes, feedback, and workflow metrics.":
     "Consulta versiones del BRD, cambios por sección, comentarios y métricas.",
   "Download metrics": "Descargar métricas",
@@ -639,7 +642,7 @@ const spanish: Record<string, string> = {
   "Select a run": "Selecciona una ejecución",
   "Choose a row to inspect its auditable metadata.":
     "Selecciona una fila para consultar sus metadatos.",
-  "System · Configuration": "Sistema · Configuración",
+  "System / Configuration": "Sistema / Configuración",
   "Current model access, data handling, templates, and review configuration.":
     "Acceso al modelo, tratamiento de datos, plantillas y revisión.",
   "Settings sections": "Secciones de configuración",
@@ -697,7 +700,7 @@ const spanish: Record<string, string> = {
     "Necesidad de negocio, alcance, restricciones o decisiones que deben respaldar las fuentes.",
   "Save stakeholder input": "Guardar aportación",
   "Stakeholder input checklist": "Lista de aportaciones de participantes",
-  "contributed ·": "aportaciones recibidas ·",
+  "contributed /": "aportaciones recibidas /",
   "awaiting input. Each role receives focused discovery questions.":
     "pendientes. Cada rol recibe preguntas específicas.",
   "Stakeholder contributions are preserved with the generated draft. Review their decisions in the intake conversation.":
@@ -708,13 +711,13 @@ const spanish: Record<string, string> = {
   "Add stakeholder": "Añadir participante",
   "Accountable role:": "Rol responsable:",
   "Question:": "Pregunta:",
-  "· Current human disposition:": "· Decisión humana actual:",
+  "/ Current human disposition:": "/ Decisión humana actual:",
   Inspect: "Consultar",
   "&apos;s response": ": respuesta",
   "The linked clarification is unavailable. Review this blocker before drafting.":
     "La aclaración vinculada no está disponible. Revisa este bloqueo antes de redactar.",
   "Inspect blocker evidence": "Consultar evidencia del bloqueo",
-  "Human resolution history ·": "Historial de resoluciones humanas ·",
+  "Human resolution history /": "Historial de resoluciones humanas /",
   "Evidence:": "Evidencia:",
   "Record a human resolution": "Registrar resolución humana",
   "Resolution explanation": "Explicación de la resolución",
@@ -732,7 +735,7 @@ const spanish: Record<string, string> = {
   "Critical blocker review": "Revisión de bloqueos críticos",
   "Critical blockers": "Bloqueos críticos",
   "Reviewing draft v": "Revisando borrador v",
-  "open ·": "abiertos ·",
+  "open /": "abiertos /",
   "resolved. Review the accountable input and record each resolution explicitly.":
     "resueltos. Revisa las aportaciones y registra cada resolución explícitamente.",
   "You can authorize an early draft while these blockers retain their own Open status. Each resolution and final sign-off remain separate human decisions.":
@@ -748,8 +751,8 @@ const spanish: Record<string, string> = {
   "Draft reconciliation required":
     "El borrador debe ajustarse a las decisiones",
   "Final exports locked.": "Exportaciones finales bloqueadas.",
-  "Open · A linked blocker record is required to save a specific human resolution. Review source readiness to establish the accountable clarification.":
-    "Abierto · Se requiere un registro de bloqueo vinculado para guardar la resolución. Revisa el descubrimiento para identificar la aclaración y al responsable.",
+  "Open / A linked blocker record is required to save a specific human resolution. Review source readiness to establish the accountable clarification.":
+    "Abierto / Se requiere un registro de bloqueo vinculado para guardar la resolución. Revisa el descubrimiento para identificar la aclaración y al responsable.",
   "Continue this project": "Continuar este proyecto",
   "Start a new BRD version": "Iniciar nueva versión del BRD",
   "Saved v": "La versión guardada v",
@@ -774,7 +777,7 @@ const spanish: Record<string, string> = {
     "Consulta los borradores y los cambios por sección antes de exportar.",
   "Saved version": "Versión guardada",
   "Compare with": "Comparar con",
-  "Initial full draft · v": "Primer borrador completo · v",
+  "Initial full draft / v": "Primer borrador completo / v",
   "Read complete saved v": "Leer versión completa guardada v",
   draft: "borrador",
   "Feedback on v": "Comentarios sobre v",
@@ -794,8 +797,8 @@ const spanish: Record<string, string> = {
   "Archived source evidence": "Evidencia archivada",
   passages: "fragmentos",
   "Content hash:": "Huella del contenido:",
-  "Archived discovery decisions ·": "Decisiones de descubrimiento archivadas ·",
-  "Archived critical blockers ·": "Bloqueos críticos archivados ·",
+  "Archived discovery decisions /": "Decisiones de descubrimiento archivadas /",
+  "Archived critical blockers /": "Bloqueos críticos archivados /",
   "authorized drafting. The blocker decisions below retain their own status.":
     "autorizó la redacción. Las decisiones de los bloqueos conservan su propio estado.",
   "Quality review at this version": "Revisión de calidad de esta versión",
@@ -854,10 +857,10 @@ const spanish: Record<string, string> = {
   "In progress": "En curso",
   "Continue in agent chat": "Continuar en la conversación",
   "Open project": "Abrir proyecto",
-  "Project workspace · Safe to reset":
-    "Espacio del proyecto · Se puede restablecer",
-  "Local workspace · Human approval required":
-    "Espacio local · Requiere aprobación humana",
+  "Project workspace / Safe to reset":
+    "Espacio del proyecto / Se puede restablecer",
+  "Local workspace / Human approval required":
+    "Espacio local / Requiere aprobación humana",
   "Named reviewer signed off": "Aprobado por el revisor designado",
   "Named BA / SME review required":
     "Requiere revisión del analista o experto designado",
@@ -867,10 +870,10 @@ const spanish: Record<string, string> = {
   "Load Alta Digital source pack": "Cargar fuentes de Alta Digital",
   No: "No",
   Yes: "Sí",
-  "Live AI agent · grounded in your sources":
-    "Agente con modelo real · Basado en tus fuentes",
-  "Demo agent · deterministic responses":
-    "Agente de demostración · Respuestas predefinidas",
+  "Live AI agent / grounded in your sources":
+    "Agente con modelo real / Basado en tus fuentes",
+  "Demo agent / deterministic responses":
+    "Agente de demostración / Respuestas predefinidas",
   "Analyzing sources": "Analizando fuentes",
   "Revisiting deferred question": "Revisando pregunta aplazada",
   "Analyze sources & start chat": "Analizar fuentes e iniciar conversación",
@@ -938,11 +941,11 @@ const spanish: Record<string, string> = {
   "Review controls": "Revisar controles",
   "Configure services": "Configurar servicios",
   "Starting version…": "Iniciando versión…",
-  "· evidence updated": "· evidencia actualizada",
+  "/ evidence updated": "/ evidencia actualizada",
   "Complete draft": "Borrador completo",
   "Included at this version": "Incluida en esta versión",
   "Excluded at this version": "Excluida en esta versión",
-  "Deliver · Epics and stories": "Entrega · Épicas e historias",
+  "Deliver / Epics and stories": "Entrega / Épicas e historias",
   "Jira backlog": "Backlog de Jira",
   "Epics and stories generated from the approved PRD. Publishing requires separate confirmation.":
     "Épicas e historias del PRD aprobado. Publicarlas requiere otra confirmación.",
@@ -967,8 +970,8 @@ const spanish: Record<string, string> = {
   "Requirement links": "Vínculos a requisitos",
   "Items approved": "Elementos aprobados",
   "Generated from PRD v": "Generado desde el PRD v",
-  "· Parent-first ordering validated · All items labelled for human review":
-    "· Orden jerárquico validado · Elementos pendientes de revisión humana",
+  "/ Parent-first ordering validated / All items labelled for human review":
+    "/ Orden jerárquico validado / Elementos pendientes de revisión humana",
   "Draft backlog": "Borrador del backlog",
   Hierarchy: "Jerarquía",
   Table: "Tabla",
@@ -1067,7 +1070,7 @@ export function interfaceText(language: UiLanguage, text: string): string {
       (artifact) =>
         `Revisa los bloqueos antes de autorizar un borrador del ${artifact}`,
     ],
-    [/^Review · (BRD|PRD)$/, (artifact) => `Revisión · ${artifact}`],
+    [/^Review \/ (BRD|PRD)$/, (artifact) => `Revisión / ${artifact}`],
     [/^(BRD|PRD) workspace$/, (artifact) => `Espacio del ${artifact}`],
     [
       /^The (BRD|PRD) will appear here after source review and clarification\.$/,
@@ -1079,8 +1082,8 @@ export function interfaceText(language: UiLanguage, text: string): string {
       (artifact) => `Genera primero el ${artifact}`,
     ],
     [
-      /^(BRD|PRD) document · Version (.+)$/,
-      (artifact, version) => `Documento ${artifact} · Versión ${version}`,
+      /^(BRD|PRD) document \/ Version (.+)$/,
+      (artifact, version) => `Documento ${artifact} / Versión ${version}`,
     ],
     [/^(BRD|PRD) document$/, (artifact) => `Documento ${artifact}`],
     [
@@ -1112,13 +1115,13 @@ export function interfaceText(language: UiLanguage, text: string): string {
     [/^Download (.+)$/, (title) => `Descargar ${spanish[title] ?? title}`],
     [/^Inspect (.+)$/, (id) => `Consultar ${id}`],
     [/^Copy (.+)$/, (title) => `Copiar ${title}`],
-    [/^· (\d+) recorded$/, (count) => `· ${count} registrados`],
+    [/^\/ (\d+) recorded$/, (count) => `/ ${count} registrados`],
     [
-      /^· Recorded from draft v(.+)$/,
-      (version) => `· Registrado desde el borrador v${version}`,
+      /^\/ Recorded from draft v(.+)$/,
+      (version) => `/ Registrado desde el borrador v${version}`,
     ],
-    [/^· Added (.+)$/, (timestamp) => `· Añadida ${timestamp}`],
-    [/^· page (\d+)$/, (page) => `· página ${page}`],
+    [/^\/ Added (.+)$/, (timestamp) => `/ Añadida ${timestamp}`],
+    [/^\/ page (\d+)$/, (page) => `/ página ${page}`],
     [
       /^Changes from v(.+) to v(.+)$/,
       (before, after) => `Cambios de v${before} a v${after}`,

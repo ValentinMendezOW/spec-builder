@@ -186,7 +186,7 @@ export function WorkflowProgress({
       <details data-testid="workflow-gaps">
         <summary>
           {tr(language, "What still needs attention", "Qué requiere atención")}{" "}
-          · {workspace.gaps.length}
+          / {workspace.gaps.length}
         </summary>
         <p>
           {tr(

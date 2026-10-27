@@ -52,7 +52,7 @@ export function DraftFeedbackForm({
         {sectionId
           ? ui("Give feedback on this section")
           : ui("Give feedback on this draft")}
-        {entries.length ? ui(` · ${entries.length} recorded`) : ""}
+        {entries.length ? ui(` / ${entries.length} recorded`) : ""}
       </summary>
       <div className="draft-feedback__body">
         <div
@@ -118,7 +118,7 @@ export function DraftFeedbackForm({
             {entries.map((entry) => (
               <li key={entry.feedbackId}>
                 <strong>
-                  {entry.actorDisplayName} · {entry.rating}
+                  {entry.actorDisplayName} / {entry.rating}
                 </strong>
                 {entry.comment ? <p>{entry.comment}</p> : null}
               </li>

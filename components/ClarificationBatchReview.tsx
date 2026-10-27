@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Icon } from "@/components/icons";
 import {
   useInterfaceLanguage,
   useInterfaceText,
@@ -211,8 +212,8 @@ export function ClarificationBatchReview({
       {preview ? (
         <>
           <p className="clarification-batch__notice" role="status">
-            {t("AI drafts for review", "Borradores de IA para revisión")} ·{" "}
-            {draftLanguage === "es" ? "ES" : "EN"} · {preview.model}.{" "}
+            {t("AI drafts for review", "Borradores de IA para revisión")} /{" "}
+            {draftLanguage === "es" ? "ES" : "EN"} / {preview.model}.{" "}
             {t(
               "Nothing is recorded until you confirm rows and save. This does not approve the BRD.",
               "No se registra nada hasta confirmar las filas y guardar. Esto no aprueba el BRD.",
@@ -234,6 +235,7 @@ export function ClarificationBatchReview({
                 >
                   <h3>{question?.title ?? row.questionId}</h3>
                   <span className="status-chip status-chip--info">
+                    <Icon name="info" size={13} />
                     {ui(row.basis)}
                   </span>
                   {draft ? (
@@ -340,7 +342,7 @@ export function ClarificationBatchReview({
                         >
                           <p>{reference.shortEvidenceSnippet}</p>
                           <small>
-                            {reference.documentId} · {reference.chunkId}
+                            {reference.documentId} / {reference.chunkId}
                           </small>
                         </blockquote>
                       ))

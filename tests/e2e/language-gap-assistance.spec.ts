@@ -64,7 +64,14 @@ test("EN/ES switches authored discovery copy, persists after reload and preserve
   await expect(selector.locator("option")).toHaveText(["EN", "ES"]);
   const selectorBox = await selector.boundingBox();
   const roleBox = await page.getByTestId("persona-selector").boundingBox();
-  expect(selectorBox!.x).toBeGreaterThan(roleBox!.x + roleBox!.width);
+  expect(selectorBox!.x + selectorBox!.width).toBeLessThanOrEqual(roleBox!.x);
+  expect(
+    Math.abs(
+      selectorBox!.y +
+        selectorBox!.height / 2 -
+        (roleBox!.y + roleBox!.height / 2),
+    ),
+  ).toBeLessThan(1);
   const written = "Original draft text typed by the accountable owner.";
   await page.getByTestId("chat-input").fill(written);
   await selector.selectOption("es");
@@ -158,7 +165,7 @@ test("one batch request creates editable AI drafts and only explicitly reviewed 
   await first.getByRole("checkbox").check();
   await page.getByTestId("interface-language").selectOption("en");
   await expect(first.getByRole("textbox")).toHaveValue(reviewed + " Validado.");
-  await expect(batch).toContainText("AI drafts for review · ES");
+  await expect(batch).toContainText("AI drafts for review / ES");
   const accessibility = await new AxeBuilder({ page })
     .include(".clarification-batch")
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
@@ -348,7 +355,7 @@ test("dashboard workflow strip switches all six stage labels between EN and ES",
   await page.getByTestId("interface-language").selectOption("es");
   await expect(stages).toHaveText(spanish);
   await expect(page.getByTestId("page-title")).toHaveText(
-    "Tu espacio de requisitos",
+    "Espacio de requisitos",
   );
   await expect(page.getByTestId("agent-team")).toContainText(
     "pasos coordinados",

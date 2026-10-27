@@ -291,7 +291,7 @@ for (const withDraft of [false, true]) {
       await expect(page.getByTestId("prd-workspace-screen")).toBeVisible();
       const requirement = project.prd!.requirements[0]!;
       expect(requirement.sourceReferences).toEqual(references);
-      const citation = `${source.documentId} · ${chunk.chunkId}`;
+      const citation = `${source.documentId} / ${chunk.chunkId}`;
       const citationButton = page
         .locator(`[id="requirement-${requirement.requirementId}"]`)
         .getByRole("button", { name: citation, exact: true });

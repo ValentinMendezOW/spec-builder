@@ -1,7 +1,7 @@
 .guided-onboarding {
   max-width: 1050px;
   margin-inline: auto;
-  color: #153042;
+  color: var(--bbva-navy);
 }
 .guided-onboarding__header {
   display: flex;
@@ -19,22 +19,22 @@
   max-width: 680px;
 }
 .guided-onboarding__eyebrow {
-  font-weight: 700;
-  color: #006c70;
+  font-weight: var(--bbva-weight-bold);
+  color: var(--bbva-action);
 }
 .guided-onboarding__save {
   flex: 0 1 240px;
   font-size: 13px;
   line-height: 1.5;
   padding: 10px 14px;
-  border: 1px solid #cfdee4;
-  border-radius: 8px;
-  background: #f4f9fa;
+  border: 1px solid var(--bbva-border-strong);
+  border-radius: var(--bbva-radius-panel);
+  background: var(--bbva-surface);
 }
 .guided-onboarding__save--error,
 .guided-onboarding__save--conflict {
-  background: #fff4e7;
-  border-color: #ba7527;
+  background: var(--bbva-warning-bg);
+  border-color: var(--bbva-warning);
 }
 .guided-onboarding__steps {
   margin: 20px 0 24px;
@@ -48,19 +48,19 @@
   gap: 8px;
 }
 .guided-onboarding button {
-  border: 1px solid #b9cbd5;
-  border-radius: 8px;
+  border: 1px solid var(--bbva-border-strong);
+  border-radius: var(--bbva-radius-control);
   padding: 10px 14px;
-  background: #fff;
-  color: #17475b;
+  background: var(--bbva-surface);
+  color: var(--bbva-action);
   cursor: pointer;
   font: inherit;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--bbva-weight-medium);
 }
 .guided-onboarding button:hover:not(:disabled) {
-  background: #edf7f7;
-  border-color: #16878a;
+  background: var(--bbva-border);
+  border-color: var(--bbva-action);
 }
 .guided-onboarding button:disabled {
   cursor: default;
@@ -77,23 +77,23 @@
 }
 .guided-onboarding__steps button span {
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--bbva-weight-book);
 }
 .guided-onboarding__steps button[aria-current="step"] {
-  background: #e6f5f2;
-  color: #005d60;
-  border: 2px solid #007c7e;
+  background: var(--bbva-border);
+  color: var(--bbva-action);
+  border: 2px solid var(--bbva-action);
   padding: 9px 13px;
 }
 .guided-onboarding__panel {
-  background: #fff;
-  border: 1px solid #d8e3e9;
-  border-radius: 14px;
+  background: var(--bbva-surface);
+  border: 1px solid var(--bbva-border);
+  border-radius: var(--bbva-radius-panel);
   padding: 28px;
-  box-shadow: 0 2px 4px #19344b08;
+  box-shadow: var(--bbva-shadow-none);
 }
 .guided-onboarding__step-count {
-  color: #526a7a;
+  color: var(--bbva-muted);
   font-size: 13px;
   margin: 0 0 6px;
 }
@@ -121,20 +121,20 @@
   gap: 8px;
   margin-top: 22px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--bbva-weight-medium);
   min-width: 0;
 }
 .guided-onboarding__field input,
 .guided-onboarding__field textarea,
 .guided-onboarding__field select {
   width: 100%;
-  border: 1px solid #a8bdca;
-  border-radius: 8px;
-  background: #fff;
-  color: #153042;
+  border: 1px solid var(--bbva-border-strong);
+  border-radius: var(--bbva-radius-control);
+  background: var(--bbva-surface);
+  color: var(--bbva-navy);
   padding: 11px 12px;
   font: inherit;
-  font-weight: 400;
+  font-weight: var(--bbva-weight-book);
   box-sizing: border-box;
   line-height: 1.5;
 }
@@ -143,14 +143,14 @@
   min-height: 100px;
 }
 .guided-onboarding__field small {
-  font-weight: 400;
+  font-weight: var(--bbva-weight-book);
   font-size: 13px;
   line-height: 1.5;
-  color: #526a7a;
+  color: var(--bbva-muted);
 }
 .guided-onboarding__required {
-  font-weight: 400;
-  color: #526a7a;
+  font-weight: var(--bbva-weight-book);
+  color: var(--bbva-muted);
   font-size: 12px;
 }
 .guided-onboarding__grid {
@@ -170,9 +170,9 @@
 }
 .guided-onboarding__callout {
   margin-top: 24px;
-  border-left: 3px solid #007c7e;
-  background: #f0f8f8;
-  border-radius: 0 8px 8px 0;
+  border-left: 3px solid var(--bbva-action);
+  background: var(--bbva-border);
+  border-radius: var(--bbva-radius-panel);
   padding: 14px 18px;
   font-size: 14px;
 }
@@ -182,11 +182,11 @@
 .guided-onboarding details {
   margin-top: 24px;
   padding-top: 20px;
-  border-top: 1px solid #d8e3e9;
+  border-top: 1px solid var(--bbva-border);
 }
 .guided-onboarding summary {
   cursor: pointer;
-  font-weight: 600;
+  font-weight: var(--bbva-weight-medium);
 }
 .guided-onboarding__actions {
   display: flex;
@@ -196,33 +196,33 @@
   padding: 22px 0;
 }
 .guided-onboarding__actions span {
-  color: #526a7a;
+  color: var(--bbva-muted);
   font-size: 13px;
   margin-right: auto;
 }
 .guided-onboarding button.guided-onboarding__primary {
-  background: #006e73;
-  border-color: #006e73;
-  color: #fff;
+  background: var(--bbva-action);
+  border-color: var(--bbva-action);
+  color: var(--bbva-surface);
 }
 .guided-onboarding button.guided-onboarding__primary:hover:not(:disabled) {
-  background: #005c60;
+  background: var(--bbva-action);
 }
 .guided-onboarding__recovery {
   margin: 10px 0;
 }
 .guided-onboarding__error {
-  color: #923513;
-  background: #fff4e7;
+  color: var(--bbva-danger);
+  background: var(--bbva-warning-bg);
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--bbva-radius-panel);
 }
 .guided-onboarding [aria-invalid="true"] {
-  border: 2px solid #ab411d;
+  border: 2px solid var(--bbva-danger);
 }
 .guided-onboarding :is(button, input, select, textarea, summary):focus-visible,
 .guided-onboarding h2:focus {
-  outline: 3px solid #006d9c;
+  outline: 3px solid var(--bbva-focus);
   outline-offset: 3px;
 }
 @media (max-width: 720px) {
