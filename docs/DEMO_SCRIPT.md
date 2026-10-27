@@ -10,7 +10,9 @@ These are release requirements, not a claim that the current candidate has compl
 
 ## 0:00–1:30 — Start with the business problem
 
-Open **Create BRD**. Walk through the short setup steps: business problem, desired outcomes, scope, stakeholders, sources and Quality Guide. Use a concrete problem such as duplicate document requests; identify what is in and out of scope rather than starting with a desired feature.
+Open **Create BRD**. A new setup is prefilled with the editable synthetic **Alta Digital PyME / Expediente Único** example: business problem, desired outcomes, scope, stakeholders, planned sources and Quality Guide. Review or edit the six steps without having to type the example from scratch. The example keeps branch-assisted handoff explicitly undecided. It does not answer discovery questions or approve anything.
+
+Existing saved setups are never replaced by the example. **Fill empty fields with example** adds sample text only to empty fields and preserves entered text, people, document language, quality threshold and progress. Delete or edit example values to use your own case. Interface-language changes translate controls, not saved setup content.
 
 Go back one step, then reload. Show that authored fields and the current step resume. Explain that a second tab cannot silently overwrite a newer saved draft. Choose the document's output language explicitly; switch the interface between English and Spanish and show that the entered words and output choice stay intact.
 

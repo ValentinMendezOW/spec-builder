@@ -11,6 +11,7 @@ test("guided setup resumes persisted context and preserves document language acr
   await page.goto("/?view=project-setup");
   const setup = page.getByTestId("project-setup-screen");
   await expect(setup.locator('[name="projectName"]')).toBeEnabled();
+  await setup.locator('[name="projectName"]').clear();
   await setup.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(setup.getByRole("alert")).toContainText("required");
   await expect(setup.locator('[name="projectName"]')).toBeFocused();

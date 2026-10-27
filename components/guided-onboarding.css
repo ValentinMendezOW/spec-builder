@@ -22,6 +22,36 @@
   font-weight: var(--bbva-weight-bold);
   color: var(--bbva-action);
 }
+.guided-onboarding__example {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px 20px;
+  border: 1px solid var(--bbva-border);
+  background: var(--bbva-surface);
+}
+.guided-onboarding__example p {
+  margin: 6px 0 0;
+  max-width: 760px;
+  color: var(--bbva-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.guided-onboarding__example button {
+  flex-shrink: 0;
+}
+.guided-onboarding__example-status {
+  color: var(--bbva-muted);
+  font-size: 13px;
+}
+@media (max-width: 800px) {
+  .guided-onboarding__example {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+}
 .guided-onboarding__save {
   flex: 0 1 240px;
   font-size: 13px;

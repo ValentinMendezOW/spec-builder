@@ -7,6 +7,10 @@ import {
   type OnboardingDraft,
 } from "@/lib/api/onboarding-schema";
 import { activeTemplateId } from "@/lib/product-scope";
+import {
+  createOnboardingExample,
+  fillEmptyOnboardingFields,
+} from "@/lib/ux/onboarding-example";
 import "@/components/guided-onboarding.css";
 
 type Language = "en" | "es";
@@ -126,6 +130,8 @@ export function GuidedOnboarding({
   const [ready, setReady] = useState(false);
   const [validation, setValidation] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [exampleApplied, setExampleApplied] = useState(false);
+  const initialLanguage = useRef(language);
   const draftRef = useRef(draft);
   const draftId = useRef<string | null>(null);
   const revision = useRef<number | null>(null);
@@ -237,6 +243,7 @@ export function GuidedOnboarding({
     async (discardUnsaved = false) => {
       setSaveStatus("loading");
       setReady(false);
+      setExampleApplied(false);
       let cached: UnsavedDraft | undefined;
       try {
         let stored = localStorage.getItem(onboardingStorageKey);
@@ -257,7 +264,7 @@ export function GuidedOnboarding({
             ? body.data
             : undefined;
         if (data === undefined) throw new Error("Invalid draft response");
-        let next = structuredClone(defaultOnboardingDraft);
+        let next = createOnboardingExample(initialLanguage.current);
         if (data !== null) {
           if (
             typeof data !== "object" ||
@@ -513,6 +520,41 @@ export function GuidedOnboarding({
           {statusText}
         </p>
       </header>
+      <div className="guided-onboarding__example">
+        <div>
+          <strong>
+            {t("An example to get started", "Un ejemplo para empezar")}
+          </strong>
+          <p>
+            {t(
+              "New setups include editable, synthetic Alta Digital PyME context. Saved entries stay as you wrote them. Example text is not source evidence or approval.",
+              "Las nuevas configuraciones incluyen el ejemplo sintético y editable de Alta Digital PyME. Tus datos guardados se conservan. El texto del ejemplo no es evidencia ni aprobación.",
+            )}
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => {
+            update(fillEmptyOnboardingFields(draftRef.current, language));
+            setValidation(false);
+            setExampleApplied(true);
+          }}
+        >
+          {t(
+            "Fill empty fields with example",
+            "Completar campos vacíos con el ejemplo",
+          )}
+        </button>
+      </div>
+      {exampleApplied ? (
+        <p role="status" className="guided-onboarding__example-status">
+          {t(
+            "Empty fields filled with the example. Your existing entries were kept.",
+            "Completamos los campos vacíos con el ejemplo. Conservamos tus datos anteriores.",
+          )}
+        </p>
+      ) : null}
       {saveStatus === "error" || saveStatus === "conflict" ? (
         <div className="guided-onboarding__recovery">
           <button
@@ -1149,6 +1191,7 @@ export function GuidedOnboarding({
           </span>
           {draft.step === "quality" ? (
             <button
+              key="create-brief"
               className="guided-onboarding__primary"
               type="submit"
               disabled={disabled}
@@ -1163,9 +1206,15 @@ export function GuidedOnboarding({
             </button>
           ) : (
             <button
+              key="continue-setup"
               className="guided-onboarding__primary"
               type="button"
-              onClick={() => void nextStep()}
+              onClick={(event) => {
+                // A completed example must never submit when this step changes
+                // the footer from Continue into the final submit button.
+                event.preventDefault();
+                void nextStep();
+              }}
               disabled={disabled}
             >
               {t("Continue", "Continuar")}
