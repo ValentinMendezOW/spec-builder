@@ -9,12 +9,19 @@ import {
   StartNewVersionPayloadSchema,
   ClarificationPayloadSchema,
   ResolveIntakeBlockerPayloadSchema,
+  SetDocumentLanguagePayloadSchema,
 } from "@/lib/api/intake-payloads";
 import { PrdEditPayloadSchema } from "@/lib/api/prd-edit-schema";
 import { executeProjectAction, publicProject } from "@/lib/api/project-service";
 
 const EmptyPayloadSchema = z.object({}).strict();
 const ActionRequestSchema = z.discriminatedUnion("action", [
+  z
+    .object({
+      action: z.literal("SET_DOCUMENT_LANGUAGE"),
+      payload: SetDocumentLanguagePayloadSchema,
+    })
+    .strict(),
   z
     .object({
       action: z.literal("START_NEW_VERSION"),

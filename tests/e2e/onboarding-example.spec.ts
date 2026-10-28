@@ -46,7 +46,7 @@ test("a fresh editable example completes every setup step without typing or gran
     .click();
   await expect(setup.locator('[name="outputLanguage"]')).toHaveValue("English");
   await page.getByTestId("interface-language").selectOption("es");
-  await expect(setup.locator('[name="outputLanguage"]')).toHaveValue("English");
+  await expect(setup.locator('[name="outputLanguage"]')).toHaveValue("Spanish");
   await expect(setup.locator('[name="inScope"]')).toHaveValue(
     createOnboardingExample("es").inScope,
   );
@@ -85,7 +85,7 @@ test("a fresh editable example completes every setup step without typing or gran
     await expect(page.getByTestId("workflow-notice")).toHaveText(
       "BRD project created with the Alta Digital PyME source pack. Add your own source or continue.",
     );
-    expect(created.metadata.outputLanguage).toBe("English");
+    expect(created.metadata.outputLanguage).toBe("Spanish");
     // Demo creation retains its one existing source fixture; the example plan
     // must not create any extra source or promote that fixture's authority.
     expect(created.sources).toHaveLength(1);
@@ -141,7 +141,7 @@ test("hydrated Spanish preference initializes every generated setup section in S
   await setup
     .getByText("Idioma del documento y contexto de sistemas", { exact: true })
     .click();
-  await expect(setup.locator('[name="outputLanguage"]')).toHaveValue("English");
+  await expect(setup.locator('[name="outputLanguage"]')).toHaveValue("Spanish");
   await setup.getByRole("button", { name: "Continuar", exact: true }).click();
   await setup.getByRole("button", { name: "Continuar", exact: true }).click();
   await expect(setup.locator('[name="sourcePlan"]')).toHaveValue(
@@ -241,10 +241,13 @@ test("existing saved context remains literal until fill-empty is requested and s
     savedDraft.name,
   );
   await expect(setup.locator('[name="businessProblem"]')).toHaveValue("");
+  await expect(page.getByTestId("onboarding-save-status")).toHaveText(
+    "Setup saved. You can return later.",
+  );
   const before = (
     await (await request.get(`/api/onboarding/${draftId}`)).json()
   ).data.draft;
-  expect(before).toEqual(savedDraft);
+  expect(before).toEqual({ ...savedDraft, outputLanguage: "English" });
   await setup
     .getByRole("button", {
       name: "Fill empty fields with example",

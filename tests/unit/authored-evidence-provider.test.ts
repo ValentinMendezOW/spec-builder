@@ -1,6 +1,7 @@
 import type OpenAI from "openai";
 import { describe, expect, it, vi } from "vitest";
 import { createDemoProject } from "@/fixtures/demo-project";
+import { createSpanishDemoBrd } from "@/fixtures/demo-brd-spanish";
 import { OpenAIModelProvider } from "@/lib/ai/openai-model-provider";
 import { runLiveModelAction } from "@/lib/ai/workflow-orchestrator";
 import {
@@ -8,6 +9,7 @@ import {
   buildAuthoredEvidenceCatalogue,
 } from "@/lib/ai/authored-evidence";
 import { isExactReadinessReference } from "@/lib/ai/readiness-semantics";
+import { loadWorkspacePrompt } from "@/lib/ai/workspace-assets";
 
 function readyFixture() {
   const project = createDemoProject();
@@ -51,6 +53,136 @@ function provider(create: ReturnType<typeof vi.fn>) {
 }
 
 describe("authored evidence through the real SDK parser", () => {
+  it("passes the selected Spanish language to authoring and retains actual Spanish prose with literal evidence", async () => {
+    const { project } = readyFixture();
+    project.metadata.outputLanguage = "Spanish";
+    // An existing prompt record is historical provenance, never edited in place.
+    const historical = await loadWorkspacePrompt(
+      project,
+      "prompts/brd-authoring-evidence-v5.md",
+      "authoring",
+    );
+    const previousPrompts = structuredClone(project.promptVersions);
+    const previousSources = structuredClone(project.sources);
+    const authored = createSpanishDemoBrd();
+    const expectedRequirement = authored.requirements[0]!;
+    for (const section of authored.sections) section.requirementIds = [];
+    const catalogue = buildAuthoredEvidenceCatalogue(project);
+    const wire = authoredFixtureWire(authored, catalogue);
+    const expectedReferences = wire.requirements[0]!.referenceHandles.map(
+      (handle) =>
+        catalogue.choices.find((choice) => choice.handle === handle)!.reference,
+    );
+    const create = vi.fn().mockResolvedValue(completed(wire));
+
+    const result = await runLiveModelAction(
+      project,
+      "generate-prd",
+      provider(create),
+    );
+
+    expect(create).toHaveBeenCalledTimes(1);
+    const parameters = create.mock.calls[0]![0];
+    expect(JSON.parse(parameters.input).project.outputLanguage).toBe("Spanish");
+    expect(parameters.instructions).toContain("`project.outputLanguage`");
+    expect(parameters.instructions).toContain(
+      "Write every authored narrative field in that language",
+    );
+    expect(parameters.instructions).toContain(
+      "never translate or paraphrase that evidence",
+    );
+    expect(parameters.instructions).toContain("schema enum values");
+    expect(result.prd).toMatchObject({
+      language: "Spanish",
+      promptVersion: "brd-authoring-evidence-v6",
+      status: "Draft",
+      approval: null,
+    });
+    expect(result.prd!.sections).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          sectionId: "executive-summary",
+          title: "Resumen ejecutivo",
+          content: authored.sections.find(
+            (section) => section.sectionId === "executive-summary",
+          )!.content,
+        }),
+      ]),
+    );
+    expect(result.prd!.requirements[0]).toMatchObject({
+      requirementId: expectedRequirement.requirementId,
+      title: expectedRequirement.title,
+      requirementStatement: expectedRequirement.requirementStatement,
+      rationale: expectedRequirement.rationale,
+      category: expectedRequirement.category,
+      humanApprovalStatus: "Not approved",
+      acceptanceCriteria: expectedRequirement.acceptanceCriteria,
+    });
+    const linkedRequirementIds = new Set(
+      result.prd!.sections.flatMap((section) => section.requirementIds),
+    );
+    expect(
+      result.prd!.requirements.every((requirement) =>
+        linkedRequirementIds.has(requirement.requirementId),
+      ),
+    ).toBe(true);
+    expect(result.sources).toEqual(previousSources);
+    expect(result.prd!.requirements[0]!.sourceReferences).toEqual(
+      expectedReferences,
+    );
+    expect(
+      result
+        .prd!.requirements.flatMap(
+          (requirement) => requirement.sourceReferences,
+        )
+        .every((reference) => isExactReadinessReference(result, reference)),
+    ).toBe(true);
+    expect(result.promptVersions).toEqual(
+      expect.arrayContaining(previousPrompts),
+    );
+    expect(result.promptVersions).toContainEqual(historical.record);
+    expect(result.promptVersions.at(-1)).toMatchObject({
+      version: "brd-authoring-evidence-v6",
+      checksum: expect.stringMatching(/^[a-f0-9]{64}$/),
+    });
+    expect(project.prd).toBeNull();
+    expect(project.promptVersions).toEqual(previousPrompts);
+    expect(result.approvals).toEqual([]);
+  });
+
+  it.each([
+    { requested: "Spanish", returned: "English" },
+    { requested: "English", returned: "Spanish" },
+  ] as const)(
+    "rejects an explicit $returned response to a $requested request instead of relabeling it",
+    async ({ requested, returned }) => {
+      const { project, wire } = readyFixture();
+      project.metadata.outputLanguage = requested;
+      wire.language = returned;
+      const previous = structuredClone(project);
+      const create = vi.fn().mockResolvedValue(completed(wire));
+
+      await expect(
+        runLiveModelAction(project, "generate-prd", provider(create)),
+      ).rejects.toMatchObject({
+        providerCode: "MALFORMED_OUTPUT",
+        usage: {
+          inputTokens: 50,
+          outputTokens: 20,
+          totalTokens: 70,
+          retryCount: 0,
+          outcome: "Failure",
+        },
+        promptRecord: { version: "brd-authoring-evidence-v6" },
+      });
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(project).toEqual(previous);
+      expect(project.prd).toBeNull();
+      expect(project.prdVersions).toEqual([]);
+      expect(project.approvals).toEqual([]);
+    },
+  );
+
   it("transports only evidence bindings and expands exact canonical citations with hash provenance", async () => {
     const { project, wire } = readyFixture();
     const create = vi.fn().mockResolvedValue(completed(wire));

@@ -62,6 +62,7 @@ export function createOnboardingExample(
     language === "es" ? spanish : english;
   return {
     ...structuredClone(defaultOnboardingDraft),
+    outputLanguage: language === "es" ? "Spanish" : "English",
     name: t("Example / Alta Digital PyME", "Ejemplo / Alta Digital PyME"),
     product: "Alta Digital PyME / Expediente Único",
     businessDomain: t(

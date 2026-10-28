@@ -79,6 +79,83 @@ export function intakeBlockerFingerprint(project: CanonicalProject): string {
   });
 }
 
+export const INTAKE_LANGUAGE_BINDING_KIND = "document-language-change-v1";
+export const INTAKE_LANGUAGE_BINDING_REASON =
+  "Changed the language for the next BRD draft.";
+
+/**
+ * Existing human decisions may cross a server-recorded language-only change.
+ * Recompute both ends against today's content: an audit record can never carry a
+ * decision into changed scope, sources, contributors, answers, or another run.
+ * New resolution submissions still require the exact current fingerprint below.
+ */
+function hasCurrentDecisionFingerprint(
+  project: CanonicalProject,
+  recordedFingerprint: string,
+  recordedAt: string,
+  currentFingerprint = intakeBlockerFingerprint(project),
+): boolean {
+  if (recordedFingerprint === currentFingerprint) return true;
+  const run = project.workflowRuns.at(-1)!;
+  const fingerprints = {
+    English: intakeBlockerFingerprint({
+      ...project,
+      metadata: { ...project.metadata, outputLanguage: "English" },
+    }),
+    Spanish: intakeBlockerFingerprint({
+      ...project,
+      metadata: { ...project.metadata, outputLanguage: "Spanish" },
+    }),
+  };
+  let fingerprint = recordedFingerprint;
+  let timestamp = Date.parse(recordedAt);
+  for (const event of project.auditEvents) {
+    const binding = event.metadata;
+    const previousLanguage = binding.previousLanguage;
+    const outputLanguage = binding.outputLanguage;
+    const eventTimestamp = Date.parse(event.timestamp);
+    if (
+      event.projectId !== project.metadata.projectId ||
+      event.runId !== run.runId ||
+      event.actorType !== "Human" ||
+      event.actorId !== "local-user" ||
+      event.reason !== INTAKE_LANGUAGE_BINDING_REASON ||
+      event.relatedArtifactVersion !== null ||
+      event.modelCallId !== null ||
+      !event.previousState ||
+      event.previousState !== event.newState ||
+      ![
+        "DRAFT_INTAKE",
+        "SOURCES_INGESTED",
+        "READINESS_ANALYZED",
+        "CLARIFICATION_REQUIRED",
+        "READY_TO_GENERATE",
+        "BLOCKED",
+      ].includes(event.previousState) ||
+      eventTimestamp <= timestamp ||
+      binding.kind !== INTAKE_LANGUAGE_BINDING_KIND ||
+      typeof binding.actorDisplayName !== "string" ||
+      !binding.actorDisplayName.trim() ||
+      !["English", "Spanish"].includes(String(previousLanguage)) ||
+      !["English", "Spanish"].includes(String(outputLanguage)) ||
+      previousLanguage === outputLanguage ||
+      binding.previousIntakeBlockerFingerprint !== fingerprint
+    )
+      continue;
+    if (
+      (previousLanguage !== "English" && previousLanguage !== "Spanish") ||
+      (outputLanguage !== "English" && outputLanguage !== "Spanish") ||
+      binding.previousIntakeBlockerFingerprint !==
+        fingerprints[previousLanguage] ||
+      binding.intakeBlockerFingerprint !== fingerprints[outputLanguage]
+    )
+      continue;
+    fingerprint = binding.intakeBlockerFingerprint;
+    timestamp = eventTimestamp;
+  }
+  return fingerprint === currentFingerprint;
+}
+
 function exactReference(
   project: CanonicalProject,
   reference: SourceReference,
@@ -221,9 +298,16 @@ export function refreshIntakeBlockers(project: CanonicalProject): void {
         new Error("The active blocker belongs to a different intake run."),
         { code: "CONFLICT" },
       );
+    const resolution = blocker.resolutions.at(-1);
     if (
       blocker.status === "Resolved" &&
-      blocker.resolutions.at(-1)?.inputFingerprint !== fingerprint
+      (!resolution ||
+        !hasCurrentDecisionFingerprint(
+          project,
+          resolution.inputFingerprint,
+          resolution.resolvedAt,
+          fingerprint,
+        ))
     )
       blocker.status = "Open";
     blocker.inputFingerprint = fingerprint;
@@ -234,7 +318,15 @@ export function refreshIntakeBlockers(project: CanonicalProject): void {
       project.clarificationQuestions.push(questionFor(project, blocker));
     else question.status = blocker.status === "Resolved" ? "Answered" : "Open";
   }
-  if (project.intakeDraftOverride?.inputFingerprint !== fingerprint)
+  if (
+    project.intakeDraftOverride &&
+    !hasCurrentDecisionFingerprint(
+      project,
+      project.intakeDraftOverride.inputFingerprint,
+      project.intakeDraftOverride.createdAt,
+      fingerprint,
+    )
+  )
     project.intakeDraftOverride = null;
   if (project.readiness)
     project.readiness.clarificationQuestions = structuredClone(
@@ -252,7 +344,11 @@ export function hasCurrentIntakeDraftOverride(
   const decision = project.intakeDraftOverride;
   return Boolean(
     decision &&
-      decision.inputFingerprint === intakeBlockerFingerprint(project) &&
+      hasCurrentDecisionFingerprint(
+        project,
+        decision.inputFingerprint,
+        decision.createdAt,
+      ) &&
       openIntakeBlockers(project).every((entry) =>
         decision.blockerIds.includes(entry.blockerId),
       ),

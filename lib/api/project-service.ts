@@ -33,6 +33,7 @@ import {
 } from "@/lib/workflow";
 
 import { startNewVersion } from "@/lib/workflow/start-new-version";
+import { setDocumentLanguage } from "@/lib/workflow/document-language";
 import { nextDraftVersion } from "@/lib/workflow/artifact-versions";
 import { evaluateCanonicalExportApproval } from "@/lib/workflow/export-approval";
 import { ClarificationPayloadSchema } from "@/lib/api/intake-payloads";
@@ -61,7 +62,9 @@ const actionMap: Record<
   | "record-feedback"
   | "start-version"
   | "resolve-intake-blocker"
+  | "set-document-language"
 > = {
+  SET_DOCUMENT_LANGUAGE: "set-document-language",
   RESOLVE_INTAKE_BLOCKER: "resolve-intake-blocker",
   SAVE_STAKEHOLDER: "save-stakeholder",
   RECORD_FEEDBACK: "record-feedback",
@@ -855,7 +858,9 @@ async function executeProjectActionUnlocked(
       );
   }
   let next: CanonicalProject;
-  if (mapped === "start-version")
+  if (mapped === "set-document-language")
+    next = setDocumentLanguage(current, payload, options.correlationId);
+  else if (mapped === "start-version")
     next = startNewVersion(current, payload, options.correlationId);
   else if (mapped === "resolve-intake-blocker")
     next = resolveIntakeBlocker(current, payload, options.correlationId);

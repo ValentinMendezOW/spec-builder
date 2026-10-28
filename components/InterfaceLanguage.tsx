@@ -21,6 +21,11 @@ function currentLanguage(): UiLanguage {
     return "en";
   }
 }
+
+/** Read the synchronously selected preference when an async operation resumes. */
+export function getInterfaceLanguage(): UiLanguage {
+  return currentLanguage();
+}
 function subscribeLanguage(listener: () => void) {
   const storageListener = (event: StorageEvent) => {
     if (event.key === storageKey || event.key === null) {
@@ -83,7 +88,11 @@ export function useInterfaceText() {
   return (text: string) => interfaceText(language, text);
 }
 
-export function InterfaceLanguageSwitch() {
+export function InterfaceLanguageSwitch({
+  disabled = false,
+}: {
+  disabled?: boolean;
+}) {
   const { language, setLanguage } = useInterfaceLanguage();
   return (
     <label className="interface-language-switch">
@@ -95,9 +104,11 @@ export function InterfaceLanguageSwitch() {
           language === "es" ? "Idioma de la interfaz" : "Interface language"
         }
         value={language}
-        onChange={(event) =>
-          setLanguage(event.target.value === "es" ? "es" : "en")
-        }
+        disabled={disabled}
+        onChange={(event) => {
+          const next = event.target.value === "es" ? "es" : "en";
+          setLanguage(next);
+        }}
         data-testid="interface-language"
       >
         <option value="en">EN</option>

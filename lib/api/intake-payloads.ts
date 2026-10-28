@@ -93,3 +93,10 @@ export const StartNewVersionPayloadSchema = z
     actorDisplayName: z.string().trim().min(1).max(200).optional(),
   })
   .strict();
+
+export const SetDocumentLanguagePayloadSchema = z
+  .object({
+    outputLanguage: z.enum(["English", "Spanish"]),
+    actorDisplayName: z.string().trim().min(1).max(200).optional(),
+  })
+  .strict();

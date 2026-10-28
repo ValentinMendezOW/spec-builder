@@ -4,6 +4,7 @@ import {
   createDemoProject,
   createDemoStarterProject,
 } from "@/fixtures/demo-project";
+import { createSpanishDemoBrd } from "@/fixtures/demo-brd-spanish";
 import {
   readWorkspaceAsset,
   loadWorkspacePrompt,
@@ -185,7 +186,7 @@ describe("model provenance and consistency trust boundaries", () => {
         disposition: "Answered",
         response: "The accountable owner confirms the release scope.",
       });
-    const fixture = createDemoProject().prd!;
+    const fixture = createSpanishDemoBrd();
     const { changeLog: _log, ...modelDocument } = fixture;
     void _log;
     const generated = await runLiveModelAction(
@@ -199,6 +200,10 @@ describe("model provenance and consistency trust boundaries", () => {
       })),
     );
     expect(generated.prd!.version).toBe("1.1");
+    expect(generated.prd!.language).toBe("Spanish");
+    expect(generated.prd!.requirements[0]!.requirementStatement).toBe(
+      fixture.requirements[0]!.requirementStatement,
+    );
     expect(generated.prd!.status).toBe("Draft");
     expect(generated.prd!.approval).toBeNull();
     expect(generated.prdVersions.slice(0, oldVersions.length)).toEqual(

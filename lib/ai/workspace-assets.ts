@@ -24,6 +24,11 @@ export async function readWorkspaceAsset(
         path.join(process.cwd(), "prompts/independent-review-v2.md"),
         "utf8",
       );
+    case "prompts/brd-authoring-evidence-v6.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/brd-authoring-evidence-v6.md"),
+        "utf8",
+      );
     case "prompts/brd-authoring-evidence-v5.md":
       return readFile(
         path.join(process.cwd(), "prompts/brd-authoring-evidence-v5.md"),
@@ -32,6 +37,14 @@ export async function readWorkspaceAsset(
     case "prompts/prd-authoring-evidence-v3.md":
       return readFile(
         path.join(process.cwd(), "prompts/prd-authoring-evidence-v3.md"),
+        "utf8",
+      );
+    case "prompts/brd-targeted-revision-evidence-v4.md":
+      return readFile(
+        path.join(
+          process.cwd(),
+          "prompts/brd-targeted-revision-evidence-v4.md",
+        ),
         "utf8",
       );
     case "prompts/brd-targeted-revision-evidence-v3.md":

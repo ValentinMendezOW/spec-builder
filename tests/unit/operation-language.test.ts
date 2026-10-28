@@ -51,6 +51,14 @@ const noticesAndFallbacks = [
     "No safe automated edit is available. Review the open findings and record a human decision.",
     "No hay una corrección automática segura disponible. Revisa los hallazgos abiertos y registra una decisión humana.",
   ],
+  [
+    "The next BRD will be generated in the selected language.",
+    "El siguiente BRD se generará en el idioma seleccionado.",
+  ],
+  [
+    "The BRD language follows the EN/ES selector in the header.",
+    "El idioma del BRD sigue la selección EN/ES de la cabecera.",
+  ],
 ] as const;
 
 const actions = [
@@ -67,6 +75,7 @@ const actions = [
   ["Resolve Intake Blocker", "Resolución del bloqueo"],
   ["Reset Demo", "Restablecimiento"],
   ["Start New Version", "Inicio de nueva versión"],
+  ["Set Document Language", "Configuración del idioma del documento"],
 ] as const;
 
 describe("authored operation messages follow the interface language", () => {
@@ -152,6 +161,30 @@ describe("authored operation messages follow the interface language", () => {
       "Los documentos aprobados no se pueden modificar. Inicia una nueva versión antes de cambiar las decisiones de descubrimiento.",
     ],
     [
+      "Start a new BRD version to change the language of a saved document.",
+      "Inicia una nueva versión del BRD para cambiar el idioma de un documento guardado.",
+    ],
+    [
+      "Wait for the active operation to finish before changing the BRD language.",
+      "Espera a que termine la operación en curso antes de cambiar el idioma del BRD.",
+    ],
+    [
+      "The authored document language does not match the requested output language.",
+      "El idioma del documento redactado no coincide con el idioma solicitado.",
+    ],
+    [
+      "A targeted revision cannot change the document language.",
+      "Una revisión específica no puede cambiar el idioma del documento.",
+    ],
+    [
+      "The model response passed schema validation but could not be applied safely.",
+      "La respuesta del modelo supera la validación del esquema, pero no se pudo aplicar de forma segura.",
+    ],
+    [
+      "The live-model revision proposal failed the safe application checks. The PRD is unchanged and the selected findings were routed to human review.",
+      "La propuesta de revisión del modelo no superó los controles de aplicación segura. El PRD se conserva sin cambios y los hallazgos seleccionados se remitieron a revisión humana.",
+    ],
+    [
       "The intake evidence changed. Refresh and review this blocker before recording a resolution.",
       "La evidencia de descubrimiento ha cambiado. Actualiza y revisa este bloqueo antes de registrar una resolución.",
     ],
@@ -206,6 +239,10 @@ describe("authored operation messages follow the interface language", () => {
       "Unsupported file extension: .custom/source.",
       "SOURCE-042 / v1.7 / María López / Customer policy says approval is required.",
       "User-entered answer: Another operation is already running for this project.",
+      "Source note: The next BRD will be generated in the selected language.",
+      "The authored document language does not match the requested output language. Source DOC-042 reports Spanish.",
+      "Set Document Language failed. SOURCE-042 preserves the original decision.",
+      "Set Document Language Preference failed.",
     ]) {
       expect(interfaceText("es", text)).toBe(text);
       expect(interfaceText("en", text)).toBe(text);

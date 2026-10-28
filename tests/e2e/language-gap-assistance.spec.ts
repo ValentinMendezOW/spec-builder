@@ -80,7 +80,7 @@ test("EN/ES switches authored discovery copy, persists after reload and preserve
     "Descubrimiento y aclaraciones",
   );
   await expect(page.getByTestId("saved-content-language")).toContainText(
-    "Idioma de salida del BRD: EN",
+    "El próximo BRD se generará en español.",
   );
   await expect(page.getByTestId("clarification-chat")).toContainText("Alcance");
   await expect(page.getByTestId("clarification-chat")).toContainText(

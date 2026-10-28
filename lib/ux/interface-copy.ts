@@ -246,6 +246,14 @@ const spanish: Record<string, string> = {
     "Genera el borrador actual antes de iniciar otra versión del documento.",
   "Wait for the active model operation to finish before starting a new version.":
     "Espera a que termine la operación del modelo antes de iniciar una nueva versión.",
+  "Start a new BRD version to change the language of a saved document.":
+    "Inicia una nueva versión del BRD para cambiar el idioma de un documento guardado.",
+  "Wait for the active operation to finish before changing the BRD language.":
+    "Espera a que termine la operación en curso antes de cambiar el idioma del BRD.",
+  "The next BRD will be generated in the selected language.":
+    "El siguiente BRD se generará en el idioma seleccionado.",
+  "The BRD language follows the EN/ES selector in the header.":
+    "El idioma del BRD sigue la selección EN/ES de la cabecera.",
   "Save the current document snapshot before starting another version.":
     "Guarda la versión actual del documento antes de iniciar otra versión.",
   "Update stakeholder input before generating the first draft.":
@@ -300,6 +308,12 @@ const spanish: Record<string, string> = {
     "La respuesta del modelo no cumple el contrato canónico de salida.",
   "The model response passed schema validation but could not be applied safely.":
     "La respuesta del modelo supera la validación del esquema, pero no se pudo aplicar de forma segura.",
+  "The authored document language does not match the requested output language.":
+    "El idioma del documento redactado no coincide con el idioma solicitado.",
+  "A targeted revision cannot change the document language.":
+    "Una revisión específica no puede cambiar el idioma del documento.",
+  "The live-model revision proposal failed the safe application checks. The PRD is unchanged and the selected findings were routed to human review.":
+    "La propuesta de revisión del modelo no superó los controles de aplicación segura. El PRD se conserva sin cambios y los hallazgos seleccionados se remitieron a revisión humana.",
   "The source did not contain extractable text.":
     "La fuente no contiene texto que se pueda extraer.",
   "At least one source file is required.":
@@ -1326,9 +1340,9 @@ export function interfaceText(language: UiLanguage, text: string): string {
         `Correcciones aplicadas. Revisa el ${artifact} actualizado.`,
     ],
     [
-      /^(Run Readiness|Answer Clarification|Generate BRD|Run Review|Apply Revision|Save BRD|Approve BRD|Generate Jira|Jira Dry Run|Override Blocker|Resolve Intake Blocker|Reset Demo|Start New Version) (completed|failed)\.$/,
+      /^(Run Readiness|Answer Clarification|Generate BRD|Run Review|Apply Revision|Save BRD|Approve BRD|Generate Jira|Jira Dry Run|Override Blocker|Resolve Intake Blocker|Reset Demo|Start New Version|Set Document Language) (completed|failed)\.$/,
       (action, outcome) =>
-        `${({ "Run Readiness": "Análisis de fuentes", "Answer Clarification": "Registro de respuesta", "Generate BRD": "Generación del BRD", "Run Review": "Revisión de calidad", "Apply Revision": "Aplicación de cambios", "Save BRD": "Guardado del BRD", "Approve BRD": "Aprobación del BRD", "Generate Jira": "Generación de Jira", "Jira Dry Run": "Simulación de Jira", "Override Blocker": "Autorización de borrador", "Resolve Intake Blocker": "Resolución del bloqueo", "Reset Demo": "Restablecimiento", "Start New Version": "Inicio de nueva versión" } as Record<string, string>)[action]}: ${outcome === "completed" ? "completado" : "no se pudo completar"}.`,
+        `${({ "Run Readiness": "Análisis de fuentes", "Answer Clarification": "Registro de respuesta", "Generate BRD": "Generación del BRD", "Run Review": "Revisión de calidad", "Apply Revision": "Aplicación de cambios", "Save BRD": "Guardado del BRD", "Approve BRD": "Aprobación del BRD", "Generate Jira": "Generación de Jira", "Jira Dry Run": "Simulación de Jira", "Override Blocker": "Autorización de borrador", "Resolve Intake Blocker": "Resolución del bloqueo", "Reset Demo": "Restablecimiento", "Start New Version": "Inicio de nueva versión", "Set Document Language": "Configuración del idioma del documento" } as Record<string, string>)[action]}: ${outcome === "completed" ? "completado" : "no se pudo completar"}.`,
     ],
 
     [

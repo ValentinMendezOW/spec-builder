@@ -11,6 +11,7 @@ export function StartVersionDialog({
   version,
   scopeNotes,
   outputLanguage,
+  initialReason = "",
   busy,
   error,
   onCancel,
@@ -19,6 +20,7 @@ export function StartVersionDialog({
   version: string;
   scopeNotes: string;
   outputLanguage: CanonicalProject["metadata"]["outputLanguage"];
+  initialReason?: string;
   busy: boolean;
   error: string | null;
   onCancel: () => void;
@@ -31,9 +33,8 @@ export function StartVersionDialog({
   const ui = useInterfaceText();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(initialReason);
   const [notes, setNotes] = useState(scopeNotes);
-  const [language, setLanguage] = useState(outputLanguage);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -60,7 +61,7 @@ export function StartVersionDialog({
             void onConfirm({
               reason: reason.trim(),
               scopeNotes: notes.trim(),
-              outputLanguage: language,
+              outputLanguage,
             });
         }}
       >
@@ -113,18 +114,13 @@ export function StartVersionDialog({
         />
         <label className="field">
           {ui(" Output language ")}
-          <select
-            value={language}
-            disabled={busy}
-            onChange={(event) =>
-              setLanguage(
-                event.target.value === "Spanish" ? "Spanish" : "English",
-              )
-            }
-          >
+          <select value={outputLanguage} disabled>
             <option value="English">{ui("English")}</option>
             <option value="Spanish">{ui("Spanish")}</option>
           </select>
+          <small>
+            {ui("The BRD language follows the EN/ES selector in the header.")}
+          </small>
         </label>
         {error ? (
           <p className="start-version-error" role="alert">

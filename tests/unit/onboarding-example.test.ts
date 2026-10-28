@@ -35,7 +35,9 @@ describe("editable onboarding example", () => {
       ])
         expect(value.trim()).not.toBe("");
       expect(draft.targetAudience.some((value) => value.trim())).toBe(true);
-      expect(draft.outputLanguage).toBe("English");
+      expect(draft.outputLanguage).toBe(
+        language === "es" ? "Spanish" : "English",
+      );
       expect(draft.step).toBe("problem");
       // Optional contributors must not create extra questions merely by starting setup.
       expect(draft.stakeholders).toEqual([]);
@@ -52,7 +54,7 @@ describe("editable onboarding example", () => {
     },
   );
 
-  it("localizes example prose independently of document language", () => {
+  it("aligns fresh example prose and document language with the selected interface", () => {
     const english = createOnboardingExample("en");
     const spanish = createOnboardingExample("es");
     expect(english.name).toMatch(/^Example/);
@@ -61,7 +63,8 @@ describe("editable onboarding example", () => {
     expect(spanish.businessProblem).toContain("Quienes");
     expect(spanish.outcomes).not.toBe(english.outcomes);
     expect(spanish.sourcePlan).not.toBe(english.sourcePlan);
-    expect(spanish.outputLanguage).toBe(english.outputLanguage);
+    expect(spanish.outputLanguage).toBe("Spanish");
+    expect(english.outputLanguage).toBe("English");
   });
 
   it("fills only empty context and preserves configured settings, progress and authored values", () => {

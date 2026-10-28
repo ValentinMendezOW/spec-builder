@@ -29,6 +29,7 @@ import {
   InterfaceLanguageSwitch,
   useInterfaceLanguage,
   useInterfaceText,
+  getInterfaceLanguage,
 } from "@/components/InterfaceLanguage";
 import {
   artifactLabel,
@@ -81,7 +82,8 @@ type ActionName =
   | "OVERRIDE_BLOCKER"
   | "RESOLVE_INTAKE_BLOCKER"
   | "RESET_DEMO"
-  | "START_NEW_VERSION";
+  | "START_NEW_VERSION"
+  | "SET_DOCUMENT_LANGUAGE";
 
 type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "teal";
 
@@ -442,7 +444,7 @@ const demoProject: DemoProject = {
         "A verified representative sees the latest saved application state in every supported channel.",
         "Concurrent updates are versioned and do not overwrite a newer dossier state.",
       ],
-      citations: ["SRC-001 · chunk 3", "SRC-002 · chunk 5"],
+      citations: ["SRC-001 / chunk 3", "SRC-002 / chunk 5"],
     },
     {
       id: "REQ-ALTA-002",
@@ -457,9 +459,9 @@ const demoProject: DemoProject = {
         "The product owner resolves whether the 30-day dossier window or 24-hour operations threshold controls reuse.",
       ],
       citations: [
-        "SRC-001 · chunk 6",
-        "SRC-002 · chunk 8",
-        "SRC-003 · chunk 4",
+        "SRC-001 / chunk 6",
+        "SRC-002 / chunk 8",
+        "SRC-003 / chunk 4",
       ],
     },
     {
@@ -474,7 +476,7 @@ const demoProject: DemoProject = {
         "The case includes the dossier, failed check, supporting evidence, priority, and accountable queue.",
         "The digital journey shows a clear pending-review status without exposing internal control details.",
       ],
-      citations: ["SRC-002 · chunk 10", "SRC-003 · chunk 7"],
+      citations: ["SRC-002 / chunk 10", "SRC-003 / chunk 7"],
     },
     {
       id: "REQ-ALTA-004",
@@ -487,7 +489,7 @@ const demoProject: DemoProject = {
       criteria: [
         "Each target has a value, measurement window, monitoring source, and accountable owner before pilot approval.",
       ],
-      citations: ["SRC-002 · chunk 12", "SRC-003 · chunk 9"],
+      citations: ["SRC-002 / chunk 12", "SRC-003 / chunk 9"],
     },
   ],
   qualityScore: 84,
@@ -1652,6 +1654,8 @@ function SpecBuilderWorkspace() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [startVersionOpen, setStartVersionOpen] = useState(false);
+  const [languageVersionRequested, setLanguageVersionRequested] =
+    useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -1689,6 +1693,23 @@ function SpecBuilderWorkspace() {
     action: ActionName,
     payload: Record<string, unknown> = {},
   ) {
+    if (
+      ["RUN_READINESS", "GENERATE_PRD"].includes(action) &&
+      project.outputLanguage !== (language === "es" ? "Spanish" : "English")
+    ) {
+      if (project.hasPrd) {
+        setLanguageVersionRequested(true);
+        setStartVersionOpen(true);
+        return false;
+      }
+      if (
+        !(await runAction("SET_DOCUMENT_LANGUAGE", {
+          outputLanguage: language === "es" ? "Spanish" : "English",
+          actorDisplayName: persona,
+        }))
+      )
+        return false;
+    }
     setOperation(action);
     setError(null);
     setNotice(null);
@@ -1719,11 +1740,16 @@ function SpecBuilderWorkspace() {
       setProject(updatedProject);
       setCorrelationId(body.correlationId ?? null);
       setNotice(
-        action === "APPLY_REVISION" && updatedProject.state === "HUMAN_REVIEW"
-          ? updatedProject.findings.some((finding) => finding.status === "Open")
-            ? "AI pass complete. Review the remaining owner decisions."
-            : `AI fixes applied. Review the updated ${artifactLabel}.`
-          : `${actionLabel(action)} completed.`,
+        action === "SET_DOCUMENT_LANGUAGE"
+          ? "The next BRD will be generated in the selected language."
+          : action === "APPLY_REVISION" &&
+              updatedProject.state === "HUMAN_REVIEW"
+            ? updatedProject.findings.some(
+                (finding) => finding.status === "Open",
+              )
+              ? "AI pass complete. Review the remaining owner decisions."
+              : `AI fixes applied. Review the updated ${artifactLabel}.`
+            : `${actionLabel(action)} completed.`,
       );
       if (
         action === "GENERATE_PRD" &&
@@ -1882,13 +1908,26 @@ function SpecBuilderWorkspace() {
     setError(null);
     setNotice(null);
     try {
+      const requestedLanguage =
+        getInterfaceLanguage() === "es" ? "Spanish" : "English";
       const response = await fetch("/api/projects", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
         },
-        body: JSON.stringify(input),
+        body: JSON.stringify({
+          ...input,
+          outputLanguage: requestedLanguage,
+          ...(input.onboarding
+            ? {
+                onboarding: {
+                  ...asRecord(input.onboarding),
+                  outputLanguage: requestedLanguage,
+                },
+              }
+            : {}),
+        }),
       });
       const body = (await response.json()) as ApiEnvelope;
       if (!response.ok) {
@@ -2085,6 +2124,7 @@ function SpecBuilderWorkspace() {
     onStartNewVersion: () => {
       setError(null);
       setNotice(null);
+      setLanguageVersionRequested(false);
       setStartVersionOpen(true);
     },
   };
@@ -2155,14 +2195,37 @@ function SpecBuilderWorkspace() {
           ) : (
             <>
               {activeView !== "project-setup" &&
-              (language === "es") !== (project.outputLanguage === "Spanish") ? (
+              (project.hasPrd ||
+                (language === "es") !==
+                  (project.outputLanguage === "Spanish")) ? (
                 <p
                   className="saved-content-language"
                   data-testid="saved-content-language"
                 >
-                  {language === "es"
-                    ? `Idioma de salida del BRD: ${project.outputLanguage === "Spanish" ? "ES" : "EN"}. Las preguntas, las decisiones y las citas guardadas conservan su texto original. Las nuevas propuestas de respuesta usan ES; cambia el idioma del documento al iniciar otra versión.`
-                    : `BRD output language: ${project.outputLanguage === "Spanish" ? "ES" : "EN"}. Saved questions, decisions and source excerpts keep their original wording. New answer drafts use EN; change the document language when starting a new version.`}
+                  {project.hasPrd
+                    ? language === "es"
+                      ? "Las versiones guardadas conservan su contenido. Crea una versión en español para generar el BRD completo en ES; las aprobaciones y fuentes guardadas se conservan."
+                      : "Saved versions keep their content. Create an English version to generate the complete BRD in EN; saved approvals and sources are retained."
+                    : language === "es"
+                      ? "El próximo BRD se generará en español. La selección se guardará antes del análisis o la generación; las respuestas y citas existentes conservan su texto."
+                      : "The next BRD will be generated in English. The selection is saved before analysis or generation; existing answers and citations keep their wording."}
+                  {project.hasPrd ? (
+                    <button
+                      className="button button--secondary"
+                      type="button"
+                      disabled={Boolean(operation)}
+                      data-testid="create-language-version"
+                      onClick={() => {
+                        setError(null);
+                        setLanguageVersionRequested(true);
+                        setStartVersionOpen(true);
+                      }}
+                    >
+                      {language === "es"
+                        ? "Crear versión en español"
+                        : "Create English version"}
+                    </button>
+                  ) : null}
                 </p>
               ) : null}
               {project.workspace && activeView !== "project-setup" && (
@@ -2266,7 +2329,14 @@ function SpecBuilderWorkspace() {
         <StartVersionDialog
           version={project.version}
           scopeNotes={project.scopeNotes}
-          outputLanguage={project.outputLanguage}
+          outputLanguage={language === "es" ? "Spanish" : "English"}
+          initialReason={
+            languageVersionRequested
+              ? language === "es"
+                ? "Cambiar el idioma del BRD a español."
+                : "Change the BRD language to English."
+              : undefined
+          }
           busy={operation === "START_NEW_VERSION"}
           error={error}
           onCancel={() => setStartVersionOpen(false)}
@@ -2439,7 +2509,7 @@ function Topbar({
           <strong>Spec Builder</strong>
         </div>
         <div className="topbar-actions">
-          <InterfaceLanguageSwitch />
+          <InterfaceLanguageSwitch disabled={busy || loading} />
           <details
             className="persona-menu"
             onBlur={(event) => {
@@ -2462,7 +2532,7 @@ function Topbar({
               data-testid="persona-selector"
             >
               <Icon name="user" size={16} />
-              <span>simple / {ui(persona)}</span>
+              <span>{ui(persona)}</span>
               <Icon name="chevron-down" size={14} />
             </summary>
             <div

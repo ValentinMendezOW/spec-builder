@@ -445,12 +445,16 @@ function normalizePrd(
   model: string,
   promptVersion: string,
 ) {
+  if (prd.language !== project.metadata.outputLanguage) {
+    throw new Error(
+      "The authored document language does not match the requested output language.",
+    );
+  }
   const now = new Date().toISOString();
   const normalized = { ...structuredClone(prd), changeLog: [] };
   normalized.projectId = project.metadata.projectId;
   normalized.title = `${project.metadata.name} ${artifactLabel}`;
   normalized.templateId = project.metadata.prdTemplateId;
-  normalized.language = project.metadata.outputLanguage;
   normalized.version = "0.1";
   normalized.status = "Draft";
   normalized.approval = null;
@@ -485,6 +489,19 @@ function normalizePrd(
   const linkedRequirementIds = new Set(
     normalized.sections.flatMap((section) => section.requirementIds),
   );
+  // Template IDs are stable across languages; display titles are authored prose.
+  const brdSectionIdByCategory: Record<string, string> = {
+    Functional: "business-requirements",
+    "Non-functional": "service-requirements",
+    Data: "data-requirements",
+    Integration: "systems-and-integrations",
+    Security: "security-privacy-regulatory-controls",
+    Privacy: "security-privacy-regulatory-controls",
+    "Regulatory or control": "security-privacy-regulatory-controls",
+    Operational: "business-requirements",
+    Observability: "service-requirements",
+    Accessibility: "service-requirements",
+  };
   const sectionTitleByCategory: Record<string, string> =
     downstreamDeliveryEnabled
       ? {
@@ -512,6 +529,13 @@ function normalizePrd(
     if (linkedRequirementIds.has(requirement.requirementId)) continue;
     const targetTitle = sectionTitleByCategory[requirement.category];
     const targetSection =
+      (!downstreamDeliveryEnabled
+        ? normalized.sections.find(
+            (section) =>
+              section.sectionId ===
+              brdSectionIdByCategory[requirement.category],
+          )
+        : undefined) ??
       normalized.sections.find(
         (section) =>
           targetTitle &&
@@ -703,6 +727,9 @@ function normalizeRevision(
 ): TargetedRevisionResponse {
   const previous = project.prd;
   if (!previous) throw new Error("A PRD is required for revision.");
+  if (response.revisedPrd.language !== previous.language) {
+    throw new Error("A targeted revision cannot change the document language.");
+  }
 
   const selectedFindingIds = new Set(
     findings.map((finding) => finding.findingId),
@@ -1058,9 +1085,7 @@ export async function runLiveModelAction(
       authoredEvidenceSchema(evidenceCatalogue),
       undefined,
       {
-        promptPath: downstreamDeliveryEnabled
-          ? "prompts/prd-authoring-evidence-v3.md"
-          : "prompts/brd-authoring-evidence-v5.md",
+        promptPath: PROMPT_FILES.authoring,
         input: await authoredInput(project, "authoring", evidenceCatalogue),
       },
     );
@@ -1276,9 +1301,7 @@ export async function runLiveModelAction(
     revisionSchema,
     findings,
     {
-      promptPath: downstreamDeliveryEnabled
-        ? "prompts/targeted-revision-evidence-v3.md"
-        : "prompts/brd-targeted-revision-evidence-v3.md",
+      promptPath: PROMPT_FILES.revision,
       input: await authoredInput(
         project,
         "revision",

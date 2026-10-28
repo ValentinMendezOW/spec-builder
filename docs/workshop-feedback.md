@@ -1,5 +1,17 @@
 # Workshop feedback — 13 October 2026
 
+## Header selection controls BRD generation — 27 October 2026 follow-up
+
+The latest requirement supersedes the earlier independent-language behavior below. The role selector now displays only the selected role. EN/ES sets the output language of new setup context and the next BRD. Header changes do not call a model or rewrite source material. Before intake analysis or generation, the application saves the selected language through the strict, server-enforced `SET_DOCUMENT_LANGUAGE` action; pending setup saves use the latest selected preference when project creation resumes.
+
+An existing BRD is never silently translated or relabelled. Every saved document offers “Create Spanish/English version”, including legacy documents whose language flag may disagree with their prose. The existing new-version dialog has an editable reason prefilled for the requested language and requires explicit confirmation. Prior versions, approvals, evidence and intake archives remain intact; normal intake, generation, human review and exact-version export gates apply to the new document.
+
+A language-only intake change records a narrowly checked audit binding between its prior and next intake fingerprints. Existing human resolutions and draft permission records remain unchanged. The binding applies only within the same run when the complete source, scope, question, answer and stakeholder context still matches; later changes invalidate normally, and new stale resolution requests still require the exact current fingerprint. A language toggle does not make users answer their discovery questions again.
+
+Offline mode includes an authored Spanish corpus for all 22 BRD sections, nine requirements, acceptance criteria, rationale, journeys, risks and decisions, plus Spanish targeted revisions. IDs, canonical enums and literal source quotations retain their original values. Live authoring uses versioned prompt `brd-authoring-evidence-v6`; targeted revision uses `brd-targeted-revision-evidence-v4`. Language mismatches are rejected through existing safe failure/review handling instead of overwriting the returned language flag. These deterministic and mocked-provider checks do not claim live Spanish model accuracy.
+
+Final candidate verification passed `pnpm lint`, `pnpm typecheck`, all 479 unit/integration tests, all 10 evaluation cases, the production build and all 43 browser scenarios. The browser suite verifies actual Spanish section/requirement prose, source and answer preservation, no request from a toggle, legacy mislabelled-document recovery, unchanged saved history, and the delayed setup-save language race. Checks ran on disposable demo databases with live model calls disabled. No timeout or approval assertion was relaxed; a new test's canonical-ID route mock was corrected before the complete passing rerun. This record does not claim hosted deployment.
+
 ## Interface and editable example language — 27 October 2026
 
 Fresh setup examples use the hydrated interface preference rather than the server's initial English fallback. During the same tab session, recorded generated values follow EN/ES changes across the problem, outcomes, scope, source plan and Quality Guide. Editing a field retires its generated-value ownership, even when the user restores the original sample wording. Internal navigation retains ownership only for the same saved draft revision; conflict recovery discards it. This metadata is private tab memory, not a canonical field or a new source/approval record.

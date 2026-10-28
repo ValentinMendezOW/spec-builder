@@ -1,6 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createDemoProject } from "@/fixtures/demo-project";
 import {
+  createSpanishDemoBrd,
+  SPANISH_DEMO_CHANNEL_REVISION,
+} from "@/fixtures/demo-brd-spanish";
+import {
   activeTemplateId,
   artifactLabel,
   downstreamDeliveryEnabled,
@@ -363,7 +367,9 @@ function generatePrd(project: CanonicalProject, input: DemoActionInput): void {
     );
   const seededDemoPrd =
     !input.prd && !project.prd && project.metadata.demoMode
-      ? createDemoProject().prd
+      ? project.metadata.outputLanguage === "Spanish"
+        ? createSpanishDemoBrd()
+        : createDemoProject().prd
       : null;
   if (input.prd) project.prd = structuredClone(input.prd);
   else if (seededDemoPrd) project.prd = structuredClone(seededDemoPrd);
@@ -651,20 +657,29 @@ function revisePrd(project: CanonicalProject, input: DemoActionInput): void {
     );
   if (criterion) {
     const before = criterion.statement;
-    criterion.statement =
-      "Given an authenticated eligible applicant with an existing dossier, when the applicant resumes through the mobile app or Web PyME, then the same dossier_id and current document statuses are returned without requesting an eligible verified document again.";
-    criterion.given =
-      "An authenticated eligible applicant with an existing dossier";
-    criterion.when = "The applicant resumes through the mobile app or Web PyME";
-    criterion.then =
-      "The same dossier_id and document statuses are returned without a duplicate eligible upload";
+    const revision =
+      project.prd.language === "Spanish"
+        ? SPANISH_DEMO_CHANNEL_REVISION
+        : {
+            statement:
+              "Given an authenticated eligible applicant with an existing dossier, when the applicant resumes through the mobile app or Web PyME, then the same dossier_id and current document statuses are returned without requesting an eligible verified document again.",
+            given:
+              "An authenticated eligible applicant with an existing dossier",
+            when: "The applicant resumes through the mobile app or Web PyME",
+            then: "The same dossier_id and document statuses are returned without a duplicate eligible upload",
+            reason:
+              "Make the acceptance criterion observable and testable without expanding channel scope.",
+          };
+    criterion.statement = revision.statement;
+    criterion.given = revision.given;
+    criterion.when = revision.when;
+    criterion.then = revision.then;
     criterion.reviewStatus = "Reviewed";
     project.prd.changeLog.push({
       changeId: "change-weak-ac-001",
       before,
       after: criterion.statement,
-      reason:
-        "Make the acceptance criterion observable and testable without expanding channel scope.",
+      reason: revision.reason,
       findingIdsAddressed: ["finding-weak-ac"],
       requirementIdMapping: { "REQ-FUN-003": ["REQ-FUN-003"] },
     });

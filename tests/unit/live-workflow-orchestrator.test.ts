@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDemoProject } from "@/fixtures/demo-project";
+import {
+  createSpanishDemoBrd,
+  SPANISH_DEMO_CHANNEL_REVISION,
+} from "@/fixtures/demo-brd-spanish";
 import { MockModelProvider, runLiveModelAction } from "@/lib/ai";
 import { CanonicalProjectSchema, type CanonicalProject } from "@/lib/schemas";
 import { isEligibleForTargetedRevision, runDemoAction } from "@/lib/workflow";
@@ -243,9 +247,9 @@ describe("live workflow orchestration", () => {
     project = await runLiveModelAction(project, "generate-prd", provider);
     expect(project.prd?.status).toBe("Draft");
     expect(project.prd?.approval).toBeNull();
-    expect(project.prd?.promptVersion).toBe("brd-authoring-evidence-v5");
+    expect(project.prd?.promptVersion).toBe("brd-authoring-evidence-v6");
     expect(project.modelUsage.at(-1)?.promptVersion).toBe(
-      "brd-authoring-evidence-v5",
+      "brd-authoring-evidence-v6",
     );
     expect(
       project.prd?.requirements.every(
@@ -610,6 +614,115 @@ describe("live workflow orchestration", () => {
     expect(projectAfterRevision.prd?.changeLog.at(-1)?.changeId).toBe(
       "change-mock-revision-001-001",
     );
+  });
+
+  it("rejects revision language drift without translating or relabeling the saved BRD", async () => {
+    const { project, finding } = revisionReadyProject();
+    const previous = structuredClone(project.prd!);
+    const { changeLog: _changeLog, ...revisedPrd } = structuredClone(previous);
+    void _changeLog;
+    revisedPrd.language = "Spanish";
+    let systemPrompt = "";
+    let promptVersion = "";
+    const provider = new MockModelProvider((request) => {
+      systemPrompt = request.systemPrompt;
+      promptVersion = request.promptVersion;
+      return {
+        revisedPrd,
+        changes: [],
+        unresolvedFindingIds: [finding.findingId],
+      };
+    });
+
+    const result = await runLiveModelAction(project, "revise-prd", provider, {
+      findingIds: [finding.findingId],
+    });
+
+    expect(promptVersion).toBe("brd-targeted-revision-evidence-v4");
+    expect(systemPrompt).toContain("`previousPrd.language`");
+    expect(systemPrompt).toContain("Preserve unaffected content verbatim");
+    expect(result.prd).toEqual(previous);
+    expect(project.prd).toEqual(previous);
+    expect(result.modelUsage.at(-1)).toMatchObject({
+      outcome: "Failure",
+      workflowStep: "revision",
+      promptVersion: "brd-targeted-revision-evidence-v4",
+    });
+    expect(
+      result.reviewFindings.find(
+        (candidate) => candidate.findingId === finding.findingId,
+      ),
+    ).toMatchObject({ humanJudgmentRequired: true, status: "Open" });
+    expect(result.workflowRuns.at(-1)?.state).toBe("HUMAN_REVIEW");
+    expect(result.approvals).toEqual(project.approvals);
+  });
+
+  it("applies a Spanish targeted revision while preserving untouched prose and evidence", async () => {
+    const { project, finding } = revisionReadyProject();
+    project.metadata.outputLanguage = "Spanish";
+    project.prd = createSpanishDemoBrd();
+    project.prd.status = "Human review required";
+    project.prd.approval = null;
+    const previous = structuredClone(project.prd);
+    const { changeLog: _changeLog, ...revisedPrd } = structuredClone(previous);
+    void _changeLog;
+    const target = revisedPrd.requirements.find(
+      (requirement) => requirement.requirementId === "REQ-FUN-003",
+    )!;
+    const criterion = target.acceptanceCriteria[0]!;
+    const before = criterion.statement;
+    const { reason, ...criterionCopy } = SPANISH_DEMO_CHANNEL_REVISION;
+    Object.assign(criterion, criterionCopy);
+    let inputLanguage = "";
+    const provider = new MockModelProvider((request) => {
+      const input = JSON.parse(request.input);
+      inputLanguage = input.project.outputLanguage;
+      expect(input.previousPrd.language).toBe("Spanish");
+      return {
+        revisedPrd,
+        changes: [
+          {
+            changeId: "synthetic-spanish-change",
+            before,
+            after: criterion.statement,
+            reason,
+            findingIdsAddressed: [finding.findingId],
+            requirementIdMapping: [],
+          },
+        ],
+        unresolvedFindingIds: [],
+      };
+    });
+    const result = await runLiveModelAction(project, "revise-prd", provider, {
+      findingIds: [finding.findingId],
+    });
+
+    expect(inputLanguage).toBe("Spanish");
+    expect(result.modelUsage.at(-1)).toMatchObject({
+      outcome: "Success",
+      promptVersion: "brd-targeted-revision-evidence-v4",
+    });
+    expect(result.prd!.language).toBe("Spanish");
+    expect(result.prd!.sections).toEqual(previous.sections);
+    expect(
+      result.prd!.requirements.filter(
+        (requirement) => requirement.requirementId !== target.requirementId,
+      ),
+    ).toEqual(
+      previous.requirements.filter(
+        (requirement) => requirement.requirementId !== target.requirementId,
+      ),
+    );
+    expect(
+      result.prd!.requirements.find(
+        (requirement) => requirement.requirementId === target.requirementId,
+      )!.acceptanceCriteria[0]!.statement,
+    ).toBe(SPANISH_DEMO_CHANNEL_REVISION.statement);
+    expect(result.prd!.changeLog.at(-1)?.reason).toBe(
+      SPANISH_DEMO_CHANNEL_REVISION.reason,
+    );
+    expect(result.prd!.approval).toBeNull();
+    expect(project.prd).toEqual(previous);
   });
 
   it("accepts an in-place requirement fix without a redundant ID mapping", async () => {

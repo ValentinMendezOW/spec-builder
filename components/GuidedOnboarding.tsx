@@ -423,6 +423,8 @@ export function GuidedOnboarding({
         exampleOwnership.current,
         language,
       );
+      localized.draft.outputLanguage =
+        language === "es" ? "Spanish" : "English";
       if (JSON.stringify(localized.draft) !== JSON.stringify(draftRef.current))
         update(localized.draft, localized.ownership);
     }, 0);
@@ -914,8 +916,8 @@ export function GuidedOnboarding({
                   </summary>
                   <p>
                     {t(
-                      "The document language is independent of the interface language.",
-                      "El idioma del documento es independiente del idioma de la interfaz.",
+                      "The BRD language follows the EN/ES selector in the header. Existing source excerpts and saved versions retain their wording.",
+                      "El idioma del BRD sigue el selector EN/ES de la cabecera. Los extractos de fuentes y las versiones guardadas conservan su texto.",
                     )}
                   </p>
                   <div className="guided-onboarding__grid">
@@ -931,12 +933,8 @@ export function GuidedOnboarding({
                         id="onboarding-outputLanguage"
                         aria-labelledby="onboarding-outputLanguage-label"
                         value={draft.outputLanguage}
-                        onChange={(event) =>
-                          update({
-                            outputLanguage: event.target
-                              .value as OnboardingDraft["outputLanguage"],
-                          })
-                        }
+                        disabled
+                        aria-describedby="onboarding-language-help"
                       >
                         <option value="English">
                           {t("English", "Inglés")}
@@ -945,6 +943,12 @@ export function GuidedOnboarding({
                           {t("Spanish", "Español")}
                         </option>
                       </select>
+                      <small id="onboarding-language-help">
+                        {t(
+                          "The BRD language follows the EN/ES selector in the header.",
+                          "El idioma del BRD sigue el selector EN/ES de la cabecera.",
+                        )}
+                      </small>
                     </label>
                     <label
                       className="guided-onboarding__field"

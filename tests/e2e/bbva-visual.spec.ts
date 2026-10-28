@@ -53,12 +53,16 @@ for (const width of [1440, 1280]) {
     await expect(logo).toHaveAttribute("src", "/bbva-wordmark.png");
     const asset = await page.request.get("/bbva-wordmark.png");
     expect(asset.ok()).toBe(true);
-    expect(createHash("sha256").update(await asset.body()).digest("hex")).toBe(
-      "1f5c31b72ee12de27c95f4618b9104b30e5f4a405698b34487aba9d93e5b48d8",
-    );
+    expect(
+      createHash("sha256")
+        .update(await asset.body())
+        .digest("hex"),
+    ).toBe("1f5c31b72ee12de27c95f4618b9104b30e5f4a405698b34487aba9d93e5b48d8");
     const logoBounds = await logo.boundingBox();
     expect(logoBounds).not.toBeNull();
-    expect(Math.abs(logoBounds!.width / logoBounds!.height - 3840 / 1151)).toBeLessThan(0.01);
+    expect(
+      Math.abs(logoBounds!.width / logoBounds!.height - 3840 / 1151),
+    ).toBeLessThan(0.01);
     await expect(logo).toHaveCSS("height", "26px");
     await expect(logo).toHaveCSS("filter", "none");
     await expect(logo).toHaveCSS("opacity", "1");
@@ -72,7 +76,8 @@ for (const width of [1440, 1280]) {
     const language = page.getByTestId("interface-language");
     const actor = page.getByTestId("persona-selector");
     const menu = page.getByTestId("demo-access-menu");
-    await expect(actor).toContainText("simple / Business Analyst");
+    await expect(actor).toHaveText("Business Analyst");
+    await expect(actor).not.toContainText("simple");
     const boxes = await Promise.all(
       [language, actor, menu].map((control) => control.boundingBox()),
     );

@@ -191,7 +191,7 @@ describe("opt-in reviewed synthetic workflow resume", () => {
         if (index === 1) {
           expect(archivedRequest.schemaName).toBe("prd_document_evidence_v5");
           expect(archivedRequest.promptVersion).toBe(
-            "brd-authoring-evidence-v5",
+            "brd-authoring-evidence-v6",
           );
           expect(archivedRequest.outputSchema.properties).not.toHaveProperty(
             "evidenceBindings",

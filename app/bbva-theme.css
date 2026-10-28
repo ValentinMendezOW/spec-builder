@@ -682,6 +682,11 @@ tr:hover td {
   border-radius: var(--bbva-radius-control);
 }
 .saved-content-language {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--bbva-space-3);
   background: var(--bbva-page);
   color: var(--bbva-muted);
   border-left-color: var(--bbva-action);
