@@ -3,6 +3,57 @@ import {
   type OnboardingDraft,
 } from "@/lib/api/onboarding-schema";
 
+/** Only generated prose may follow the UI locale; document settings never do. */
+export const localizedOnboardingExampleFields = [
+  "name",
+  "businessDomain",
+  "targetAudience",
+  "targetRelease",
+  "businessProblem",
+  "outcomes",
+  "inScope",
+  "outOfScope",
+  "sourcePlan",
+  "qualityGuide",
+] as const;
+export type OnboardingExampleOwnership = Partial<
+  Pick<OnboardingDraft, (typeof localizedOnboardingExampleFields)[number]>
+>;
+
+/** Record provenance when this tab generates a value, never by inspecting saved prose. */
+export function captureOnboardingExampleOwnership(
+  draft: OnboardingDraft,
+): OnboardingExampleOwnership {
+  return Object.fromEntries(
+    localizedOnboardingExampleFields.map((key) => [
+      key,
+      structuredClone(draft[key]),
+    ]),
+  );
+}
+
+/** Refresh explicitly tracked defaults and leave edited or untracked content literal. */
+export function localizeOwnedOnboardingExample(
+  draft: OnboardingDraft,
+  ownership: OnboardingExampleOwnership,
+  language: "en" | "es",
+): { draft: OnboardingDraft; ownership: OnboardingExampleOwnership } {
+  const next = structuredClone(draft);
+  const example = createOnboardingExample(language);
+  const retained: OnboardingExampleOwnership = {};
+  function localize<K extends keyof OnboardingExampleOwnership>(key: K) {
+    if (
+      key in ownership &&
+      JSON.stringify(draft[key]) === JSON.stringify(ownership[key])
+    ) {
+      next[key] = structuredClone(example[key]);
+      retained[key] = structuredClone(example[key]);
+    }
+  }
+  for (const key of localizedOnboardingExampleFields) localize(key);
+  return { draft: next, ownership: retained };
+}
+
 /** Editable synthetic context for the existing Alta Digital PyME demo corpus. */
 export function createOnboardingExample(
   language: "en" | "es",

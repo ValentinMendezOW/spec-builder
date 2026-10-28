@@ -205,6 +205,109 @@ const spanish: Record<string, string> = {
   "Voice input could not start. You can continue by typing.":
     "No se pudo iniciar el dictado. Puedes continuar escribiendo.",
   "The project could not be loaded.": "No se pudo cargar el proyecto.",
+  "The demo source pack is unavailable.":
+    "El conjunto de fuentes de demostración no está disponible.",
+  "No safe automated edit is available. Review the open findings and record a human decision.":
+    "No hay una corrección automática segura disponible. Revisa los hallazgos abiertos y registra una decisión humana.",
+  "The operation could not be completed.": "No se pudo completar la operación.",
+  "Request failed.": "No se pudo completar la solicitud.",
+  "Request validation failed.": "La solicitud no supera la validación.",
+  "Cross-site mutation requests are blocked.":
+    "Las solicitudes de modificación desde otros sitios están bloqueadas.",
+  "Cross-origin mutation requests are blocked.":
+    "Las solicitudes de modificación desde otros orígenes están bloqueadas.",
+  "This endpoint requires JSON.":
+    "Esta operación requiere datos en formato JSON.",
+  "Generate a document before running its quality review.":
+    "Genera un documento antes de ejecutar su revisión de calidad.",
+  "Approved documents are locked. Start a new version before requesting another quality review.":
+    "Los documentos aprobados están bloqueados. Inicia una nueva versión antes de solicitar otra revisión de calidad.",
+  "Wait for the active operation to finish before requesting a quality review of an unapproved draft.":
+    "Espera a que termine la operación en curso antes de solicitar la revisión de calidad del borrador pendiente de aprobación.",
+  "Choose an existing chunk from an included source.":
+    "Elige un pasaje existente de una fuente incluida.",
+  "That source is already linked to the requirement.":
+    "Esa fuente ya está vinculada al requisito.",
+  "A non-empty requirement statement is required.":
+    "El enunciado del requisito no puede estar vacío.",
+  "A blocker override requires a rationale.":
+    "Debes justificar la autorización para continuar con un bloqueo.",
+  "Only a blocked workflow can be overridden.":
+    "Solo se puede autorizar la continuación de un flujo bloqueado.",
+  "A review finding can be overridden only during revision or human review.":
+    "Solo se puede autorizar un hallazgo durante la corrección o la revisión humana.",
+  "Choose one or more existing review findings to override.":
+    "Elige uno o más hallazgos existentes para registrar la autorización.",
+  "Only open findings assigned to human judgment can be confirmed here.":
+    "Aquí solo se pueden confirmar hallazgos abiertos que requieren una decisión humana.",
+  "Another operation is already running for this project. Wait for it to finish before retrying.":
+    "Ya hay una operación en curso para este proyecto. Espera a que termine antes de volver a intentarlo.",
+  "Generate the current draft before starting another document version.":
+    "Genera el borrador actual antes de iniciar otra versión del documento.",
+  "Wait for the active model operation to finish before starting a new version.":
+    "Espera a que termine la operación del modelo antes de iniciar una nueva versión.",
+  "Save the current document snapshot before starting another version.":
+    "Guarda la versión actual del documento antes de iniciar otra versión.",
+  "Update stakeholder input before generating the first draft.":
+    "Actualiza las aportaciones de los participantes antes de generar el primer borrador.",
+  "The selected stakeholder no longer exists. Refresh the checklist.":
+    "El participante seleccionado ya no existe. Actualiza la lista de participantes.",
+  "Choose an existing draft version before giving feedback.":
+    "Elige una versión existente del borrador antes de añadir comentarios.",
+  "The selected section does not belong to that version.":
+    "La sección seleccionada no pertenece a esa versión.",
+  "The active blocker belongs to a different intake run.":
+    "El bloqueo activo pertenece a otro análisis de descubrimiento.",
+  "Approved documents are immutable. Start a new version before changing intake decisions.":
+    "Los documentos aprobados no se pueden modificar. Inicia una nueva versión antes de cambiar las decisiones de descubrimiento.",
+  "Wait for the active operation to finish before resolving intake decisions.":
+    "Espera a que termine la operación en curso antes de resolver las decisiones de descubrimiento.",
+  "Choose an existing open intake blocker and review its current evidence.":
+    "Elige un bloqueo de descubrimiento abierto y revisa su evidencia actual.",
+  "The intake evidence changed. Refresh and review this blocker before recording a resolution.":
+    "La evidencia de descubrimiento ha cambiado. Actualiza y revisa este bloqueo antes de registrar una resolución.",
+  "Blocker evidence must quote an exact passage from a currently included source.":
+    "La evidencia del bloqueo debe citar un pasaje exacto de una fuente incluida actualmente.",
+  "No matching clarification question was found.":
+    "No se encontró la pregunta de aclaración correspondiente.",
+  "Use the specific blocker resolution to record a post-draft decision and renew document reconciliation and quality review.":
+    "Usa la resolución específica del bloqueo para registrar una decisión posterior al borrador y repetir la conciliación del documento y la revisión de calidad.",
+  "Resolve or explicitly defer the open intake questions before drafting.":
+    "Resuelve o aplaza explícitamente las preguntas abiertas de descubrimiento antes de redactar.",
+  "Resolve each Critical intake blocker or explicitly authorize drafting with those blockers still visible.":
+    "Resuelve cada bloqueo crítico de descubrimiento o autoriza explícitamente la redacción con esos bloqueos visibles.",
+  "The selected evidence exceeds the bounded suggestion catalogue.":
+    "La evidencia seleccionada supera el límite del catálogo de propuestas.",
+  "The selected suggestion context exceeds the configured model input limit.":
+    "El contexto seleccionado para la propuesta supera el límite de entrada configurado para el modelo.",
+  "The selected suggestion context exceeds the configured model input limit. Review a smaller group of questions.":
+    "El contexto seleccionado para la propuesta supera el límite de entrada del modelo. Revisa un grupo más pequeño de preguntas.",
+  "The suggested answer did not match the canonical contract.":
+    "La respuesta propuesta no cumple el contrato canónico.",
+  "The suggested answer selected unknown, repeated or invalid source evidence.":
+    "La respuesta propuesta seleccionó evidencia desconocida, repetida o no válida.",
+  "The suggested answer did not include valid source evidence. Write a human answer or request another suggestion.":
+    "La respuesta propuesta no incluye evidencia válida de las fuentes. Escribe una respuesta humana o solicita otra propuesta.",
+  "Choose only current open or deferred questions.":
+    "Elige solo preguntas actuales que estén abiertas o aplazadas.",
+  "Each selected question requires exactly one suggestion.":
+    "Cada pregunta seleccionada requiere exactamente una propuesta.",
+  "A source-backed response must cite verified evidence.":
+    "Una respuesta respaldada por fuentes debe citar evidencia verificada.",
+  "The batch did not contain one valid, evidence-grounded suggestion per question. No answers were recorded.":
+    "El conjunto no contiene una propuesta válida y respaldada por evidencia para cada pregunta. No se ha registrado ninguna respuesta.",
+  "The model response did not match the canonical output contract.":
+    "La respuesta del modelo no cumple el contrato canónico de salida.",
+  "The model response passed schema validation but could not be applied safely.":
+    "La respuesta del modelo supera la validación del esquema, pero no se pudo aplicar de forma segura.",
+  "The source did not contain extractable text.":
+    "La fuente no contiene texto que se pueda extraer.",
+  "At least one source file is required.":
+    "Debes añadir al menos un archivo de origen.",
+  "Sources can only be changed during intake. Start a new workflow run before changing evidence.":
+    "Solo se pueden cambiar las fuentes durante el descubrimiento. Inicia una nueva ejecución del flujo antes de cambiar la evidencia.",
+  "CSV parsing failed.": "No se pudo leer el archivo CSV.",
+  "Document parsing failed.": "No se pudo leer el documento.",
   "The source could not be added.": "No se pudo añadir la fuente.",
   "Source added and safely extracted.": "Fuente añadida y extraída.",
   "Your input could not be saved.": "No se pudo guardar la información.",
@@ -1051,6 +1154,87 @@ export function interfaceText(language: UiLanguage, text: string): string {
   // Interpolation is limited to authored interface sentences. Captured names,
   // version IDs and entered words are retained verbatim.
   const patterns: Array<[RegExp, (...parts: string[]) => string]> = [
+    [
+      /^Request validation failed\.( .+)$/,
+      (details) => `La solicitud no supera la validación.${details}`,
+    ],
+    [
+      /^(BRD|PRD) project created\. Add source evidence to continue\.$/,
+      (artifact) =>
+        `Proyecto ${artifact} creado. Añade evidencia de las fuentes para continuar.`,
+    ],
+    [
+      /^(BRD|PRD) project created with the Alta Digital PyME source pack\. Add your own source or continue\.$/,
+      (artifact) =>
+        `Proyecto ${artifact} creado con el conjunto de fuentes de Alta Digital PyME. Añade una fuente propia o continúa.`,
+    ],
+    [
+      /^The (BRD|PRD) project could not be created\.( Your form entries are still here; retry once\.)?$/,
+      (artifact, retry) =>
+        `No se pudo crear el proyecto ${artifact}.${retry ? " Los datos del formulario se conservan; vuelve a intentarlo una vez." : ""}`,
+    ],
+    [
+      /^Generate the (BRD|PRD) before approval\. Your source analysis and answers are saved\.$/,
+      (artifact) =>
+        `Genera el ${artifact} antes de aprobarlo. El análisis de fuentes y las respuestas están guardados.`,
+    ],
+    [
+      /^The latest (BRD|PRD) version could not be loaded\.$/,
+      (artifact) => `No se pudo cargar la última versión del ${artifact}.`,
+    ],
+    [
+      /^A generated (BRD|PRD) is required before editing\.$/,
+      (artifact) => `Genera el ${artifact} antes de editarlo.`,
+    ],
+    [
+      /^This (BRD|PRD) version is already approved and locked\. Start a new review cycle before editing\.$/,
+      (artifact) =>
+        `Esta versión del ${artifact} ya está aprobada y bloqueada. Inicia un nuevo ciclo de revisión antes de editarla.`,
+    ],
+    [
+      /^Choose exactly one (BRD|PRD) requirement or section to edit\.$/,
+      (artifact) =>
+        `Elige exactamente un requisito o una sección del ${artifact} para editar.`,
+    ],
+    [
+      /^Non-empty (BRD|PRD) section content is required\.$/,
+      (artifact) =>
+        `El contenido de la sección del ${artifact} no puede estar vacío.`,
+    ],
+    [
+      /^The manual edit must change the (BRD|PRD) content\.$/,
+      (artifact) =>
+        `La edición manual debe cambiar el contenido del ${artifact}.`,
+    ],
+    [
+      /^A (BRD|PRD) is required for (revision|approval|a review override)\.$/,
+      (artifact, purpose) =>
+        `Se necesita un ${artifact} ${purpose === "revision" ? "para corregirlo" : purpose === "approval" ? "para aprobarlo" : "para autorizar un hallazgo de revisión"}.`,
+    ],
+    [
+      /^The reviewed (BRD|PRD) version no longer matches the current draft\. Refresh and review it again before approval\.$/,
+      (artifact) =>
+        `La versión revisada del ${artifact} ya no corresponde al borrador actual. Actualiza y vuelve a revisarlo antes de aprobar.`,
+    ],
+    [
+      /^File exceeds the (\d+) byte limit\.$/,
+      (limit) => `El archivo supera el límite de ${limit} bytes.`,
+    ],
+    [
+      /^Unsupported file extension: (none|\.[a-zA-Z0-9]{1,20})\.$/,
+      (extension) =>
+        `Extensión de archivo no admitida: ${extension === "none" ? "sin extensión" : extension}.`,
+    ],
+    [
+      /^MIME type ([a-zA-Z0-9.+-]+\/[a-zA-Z0-9.+-]+) does not match (\.[a-zA-Z0-9]{1,20})\.$/,
+      (mime, extension) =>
+        `El tipo MIME ${mime} no corresponde a ${extension}.`,
+    ],
+    [
+      /^The selected workflow context exceeds the live-model input limit of ([\d,]+) characters\. Review the complete source, intake and document scope before retrying\.$/,
+      (limit) =>
+        `El contexto seleccionado supera el límite de entrada de ${limit} caracteres del modelo. Revisa el alcance completo de las fuentes, el descubrimiento y el documento antes de volver a intentarlo.`,
+    ],
     [/^(\d+) coordinated steps$/, (count) => `${count} pasos coordinados`],
     [/^(\d+) completed$/, (count) => `${count} completados`],
     [

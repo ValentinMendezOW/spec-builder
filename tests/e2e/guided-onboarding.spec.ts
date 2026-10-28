@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { defaultOnboardingDraft } from "@/lib/api/onboarding-schema";
+import { createOnboardingExample } from "@/lib/ux/onboarding-example";
 
 const onboardingStorageKey = "specbuilder.onboarding-draft.v1";
 
@@ -229,8 +230,12 @@ test("failed autosave retains typed context across internal navigation and can r
     "Setup saved. You can return later.",
   );
   let failSaving = true;
+  let failLoading = false;
   await page.route("**/api/onboarding/*", async (route) => {
-    if (route.request().method() === "PUT" && failSaving) {
+    if (
+      (route.request().method() === "PUT" && failSaving) ||
+      (route.request().method() === "GET" && failLoading)
+    ) {
       await route.fulfill({
         status: 503,
         json: {
@@ -250,6 +255,7 @@ test("failed autosave retains typed context across internal navigation and can r
   await expect(page.getByTestId("onboarding-save-status")).toContainText(
     "could not be saved",
   );
+  failLoading = true;
   await page.getByTestId("nav-dashboard").click();
   await page.getByTestId("nav-project-setup").click();
   await expect(setup.locator('[name="projectName"]')).toHaveValue(
@@ -258,6 +264,14 @@ test("failed autosave retains typed context across internal navigation and can r
   await expect(setup.locator('[name="businessProblem"]')).toHaveValue(
     "My problem statement must survive internal navigation after a failed save.",
   );
+  await page.getByTestId("interface-language").selectOption("es");
+  await expect(setup.locator('[name="businessDomain"]')).toHaveValue(
+    createOnboardingExample("es").businessDomain,
+  );
+  await expect(setup.locator('[name="projectName"]')).toHaveValue(
+    "Keep my typed context during this outage",
+  );
+  await page.getByTestId("interface-language").selectOption("en");
   await expect(page.getByTestId("onboarding-save-status")).toContainText(
     "could not be saved",
   );
@@ -266,6 +280,7 @@ test("failed autosave retains typed context across internal navigation and can r
   );
   expect(stored).not.toContain("Keep my typed context");
   failSaving = false;
+  failLoading = false;
   await setup
     .getByRole("button", { name: "Retry saving", exact: true })
     .click();

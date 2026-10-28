@@ -10,6 +10,10 @@ import { activeTemplateId } from "@/lib/product-scope";
 import {
   createOnboardingExample,
   fillEmptyOnboardingFields,
+  captureOnboardingExampleOwnership,
+  localizedOnboardingExampleFields,
+  localizeOwnedOnboardingExample,
+  type OnboardingExampleOwnership,
 } from "@/lib/ux/onboarding-example";
 import "@/components/guided-onboarding.css";
 
@@ -33,6 +37,12 @@ type UnsavedDraft = {
 // Unsaved text stays in this tab's memory during internal navigation, including
 // a failed request. Only the random draft ID is placed in browser storage.
 const unsavedDrafts = new Map<string, UnsavedDraft>();
+// Ephemeral ownership belongs to this tab and revision. Reloaded/historical drafts
+// have no ownership marker and are never inferred to be translatable examples.
+const generatedExampleFields = new Map<
+  string,
+  { revision: number | null; fields: OnboardingExampleOwnership }
+>();
 export const onboardingSteps = [
   "problem",
   "outcomes",
@@ -131,7 +141,8 @@ export function GuidedOnboarding({
   const [validation, setValidation] = useState(false);
   const [creating, setCreating] = useState(false);
   const [exampleApplied, setExampleApplied] = useState(false);
-  const initialLanguage = useRef(language);
+  const currentLanguage = useRef(language);
+  const exampleOwnership = useRef<OnboardingExampleOwnership>({});
   const draftRef = useRef(draft);
   const draftId = useRef<string | null>(null);
   const revision = useRef<number | null>(null);
@@ -142,14 +153,23 @@ export function GuidedOnboarding({
   const heading = useRef<HTMLHeadingElement>(null);
 
   const rememberUnsaved = useCallback(() => {
-    if (draftId.current)
+    if (draftId.current) {
       unsavedDrafts.set(draftId.current, {
         draft: draftRef.current,
         revision: revision.current,
         savedSnapshot: savedSnapshot.current,
         conflict: conflict.current,
       });
+      generatedExampleFields.set(draftId.current, {
+        revision: revision.current,
+        fields: structuredClone(exampleOwnership.current),
+      });
+    }
   }, []);
+
+  useEffect(() => {
+    currentLanguage.current = language;
+  }, [language]);
 
   const t = (english: string, spanish: string) =>
     message(language, english, spanish);
@@ -215,6 +235,7 @@ export function GuidedOnboarding({
           throw new Error("Invalid draft response");
         revision.current = data.revision;
         savedSnapshot.current = fingerprint;
+        rememberUnsaved();
         if (JSON.stringify(draftRef.current) === fingerprint) {
           if (draftId.current) unsavedDrafts.delete(draftId.current);
         } else rememberUnsaved();
@@ -264,7 +285,8 @@ export function GuidedOnboarding({
             ? body.data
             : undefined;
         if (data === undefined) throw new Error("Invalid draft response");
-        let next = createOnboardingExample(initialLanguage.current);
+        let next = createOnboardingExample(currentLanguage.current);
+        let ownership = captureOnboardingExampleOwnership(next);
         if (data !== null) {
           if (
             typeof data !== "object" ||
@@ -277,6 +299,11 @@ export function GuidedOnboarding({
           next = OnboardingDraftSchema.parse(data.draft);
           revision.current = data.revision;
           savedSnapshot.current = JSON.stringify(next);
+          const recorded = generatedExampleFields.get(stored);
+          ownership =
+            !discardUnsaved && recorded?.revision === data.revision
+              ? structuredClone(recorded.fields)
+              : {};
         } else {
           revision.current = null;
           savedSnapshot.current = null;
@@ -288,10 +315,16 @@ export function GuidedOnboarding({
           savedSnapshot.current = cached.savedSnapshot;
           conflict.current =
             cached.conflict || cached.revision !== remoteRevision;
+          const recorded = generatedExampleFields.get(stored);
+          ownership =
+            recorded?.revision === cached.revision
+              ? structuredClone(recorded.fields)
+              : {};
         } else {
           conflict.current = false;
           unsavedDrafts.delete(stored);
         }
+        exampleOwnership.current = ownership;
         draftRef.current = next;
         setDraft(next);
         setReady(true);
@@ -306,6 +339,13 @@ export function GuidedOnboarding({
           void persist();
       } catch {
         if (cached) {
+          const recorded = draftId.current
+            ? generatedExampleFields.get(draftId.current)
+            : undefined;
+          exampleOwnership.current =
+            recorded?.revision === cached.revision
+              ? structuredClone(recorded.fields)
+              : {};
           draftRef.current = cached.draft;
           revision.current = cached.revision;
           savedSnapshot.current = cached.savedSnapshot;
@@ -352,17 +392,42 @@ export function GuidedOnboarding({
     };
   }, [loadDraft, persist, rememberUnsaved]);
 
-  function update(patch: Partial<OnboardingDraft>) {
-    const next = { ...draftRef.current, ...patch };
-    draftRef.current = next;
-    rememberUnsaved();
-    setDraft(next);
-    setSaveStatus("saving");
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      void persist();
-    }, 300);
-  }
+  const update = useCallback(
+    (
+      patch: Partial<OnboardingDraft>,
+      ownership?: OnboardingExampleOwnership,
+    ) => {
+      const next = { ...draftRef.current, ...patch };
+      const retained = ownership ?? { ...exampleOwnership.current };
+      if (!ownership)
+        for (const key of localizedOnboardingExampleFields)
+          if (key in patch) delete retained[key];
+      exampleOwnership.current = retained;
+      draftRef.current = next;
+      rememberUnsaved();
+      setDraft(next);
+      setSaveStatus("saving");
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(() => {
+        void persist();
+      }, 300);
+    },
+    [persist, rememberUnsaved],
+  );
+
+  useEffect(() => {
+    if (!ready || conflict.current) return;
+    const timer = setTimeout(() => {
+      const localized = localizeOwnedOnboardingExample(
+        draftRef.current,
+        exampleOwnership.current,
+        language,
+      );
+      if (JSON.stringify(localized.draft) !== JSON.stringify(draftRef.current))
+        update(localized.draft, localized.ownership);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [language, ready, update]);
 
   function go(step: Step) {
     setValidation(false);
@@ -407,6 +472,7 @@ export function GuidedOnboarding({
         // Start a distinct intake next time; completed context is retained with the project.
         localStorage.removeItem(onboardingStorageKey);
         if (draftId.current) unsavedDrafts.delete(draftId.current);
+        if (draftId.current) generatedExampleFields.delete(draftId.current);
       }
     } finally {
       setCreating(false);
@@ -536,7 +602,14 @@ export function GuidedOnboarding({
           type="button"
           disabled={disabled}
           onClick={() => {
-            update(fillEmptyOnboardingFields(draftRef.current, language));
+            const before = draftRef.current;
+            const filled = fillEmptyOnboardingFields(before, language);
+            const ownership = { ...exampleOwnership.current };
+            const generated = captureOnboardingExampleOwnership(filled);
+            for (const key of localizedOnboardingExampleFields)
+              if (JSON.stringify(before[key]) !== JSON.stringify(filled[key]))
+                Object.assign(ownership, { [key]: generated[key] });
+            update(filled, ownership);
             setValidation(false);
             setExampleApplied(true);
           }}

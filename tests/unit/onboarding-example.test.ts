@@ -10,6 +10,8 @@ import {
 import {
   createOnboardingExample,
   fillEmptyOnboardingFields,
+  captureOnboardingExampleOwnership,
+  localizeOwnedOnboardingExample,
 } from "@/lib/ux/onboarding-example";
 
 describe("editable onboarding example", () => {
@@ -117,5 +119,46 @@ describe("editable onboarding example", () => {
     filled.targetAudience.push("Only this result");
     expect(empty.targetAudience).toEqual([" "]);
     expect(defaultOnboardingDraft.targetAudience).toEqual([]);
+  });
+
+  it("updates only explicitly owned defaults, preserving edits, settings and the input record", () => {
+    const draft = createOnboardingExample("en");
+    const ownership = captureOnboardingExampleOwnership(draft);
+    draft.businessProblem = "The accountable owner wrote this exact statement.";
+    draft.outputLanguage = "Spanish";
+    draft.step = "quality";
+    const before = structuredClone(draft);
+    const localized = localizeOwnedOnboardingExample(draft, ownership, "es");
+    const spanish = createOnboardingExample("es");
+    expect(localized.draft).toMatchObject({
+      name: spanish.name,
+      outcomes: spanish.outcomes,
+      inScope: spanish.inScope,
+      sourcePlan: spanish.sourcePlan,
+      qualityGuide: spanish.qualityGuide,
+      targetAudience: spanish.targetAudience,
+      businessProblem: before.businessProblem,
+      outputLanguage: "Spanish",
+      step: "quality",
+    });
+    expect(localized.ownership).not.toHaveProperty("businessProblem");
+    expect(draft).toEqual(before);
+    expect(ownership.businessProblem).toBe(
+      createOnboardingExample("en").businessProblem,
+    );
+    localized.draft.targetAudience.push("Only this result");
+    expect(draft).toEqual(before);
+  });
+
+  it("does not infer example ownership from matching historical or intentionally edited words", () => {
+    const historical = createOnboardingExample("en");
+    expect(localizeOwnedOnboardingExample(historical, {}, "es").draft).toEqual(
+      historical,
+    );
+    const owned = captureOnboardingExampleOwnership(historical);
+    delete owned.outcomes;
+    const localized = localizeOwnedOnboardingExample(historical, owned, "es");
+    expect(localized.draft.outcomes).toBe(historical.outcomes);
+    expect(localized.draft.inScope).toBe(createOnboardingExample("es").inScope);
   });
 });

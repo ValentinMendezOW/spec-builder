@@ -1,5 +1,15 @@
 # Workshop feedback — 13 October 2026
 
+## Interface and editable example language — 27 October 2026
+
+Fresh setup examples use the hydrated interface preference rather than the server's initial English fallback. During the same tab session, recorded generated values follow EN/ES changes across the problem, outcomes, scope, source plan and Quality Guide. Editing a field retires its generated-value ownership, even when the user restores the original sample wording. Internal navigation retains ownership only for the same saved draft revision; conflict recovery discards it. This metadata is private tab memory, not a canonical field or a new source/approval record.
+
+Reloaded or previously saved drafts without that ownership remain literal. The interface does not infer ownership from text that happens to resemble an example. Existing authored input, source excerpts, archived history and document output language remain unchanged. The explicit fill-empty action can add new example values while retaining populated fields and configured settings.
+
+Authored operation notices and boundary errors are localized when displayed, including project creation, retries, approval prerequisites and remediation statuses. An already visible notice follows the current selector. Unknown provider/source diagnostics and captured validation details remain literal; translating the authored prefix does not rewrite those details.
+
+Candidate verification passed lint, type checking, all 438 unit/integration tests, all 10 deterministic evaluation cases, the production build and all 40 browser scenarios. Browser coverage includes hydrated Spanish startup for every generated setup section, switching untouched defaults while preserving edits, deliberate edits back to sample text, internal navigation, historical reloads, stale-tab conflicts, failed-save/load recovery and live notice language switching. Checks used disposable demo databases with model calls disabled. Publishing remains a separate reviewed release step.
+
 ## Partner UX review — 19 October 2026 candidate
 
 The partner follow-up adds a six-step guided setup for the problem, outcomes, scope, contributors, source plan and Quality Guide. A private auxiliary `OnboardingDraft` table preserves partial fields and the saved step across navigation/reloads; strict same-origin JSON APIs use revision compare-and-swap to reject stale-tab overwrites. Migration `20261019000000_resumable_onboarding` adds only this table. It does not change the canonical document schema or rewrite saved projects, evidence, versions or approvals. Named contributors begin Pending; planned sources are explicitly not uploaded evidence. Existing contributor questions and discovery remain responsible for closing information gaps through actual human input.
