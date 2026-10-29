@@ -36,45 +36,40 @@ const copy = {
     language: "Interface language",
     eyebrow: "BBVA / Engineering workspace",
     lead: "Requirements and test review workspace.",
-    signIn: "Enter the demonstration",
-    explanation: "Use the sample account to explore this workspace.",
+    signIn: "Sign in",
+    explanation: "Access your workspace.",
     username: "Username",
     password: "Password",
     submit: "Enter workspace",
-    hint: "Demo account",
     sample: "Use simple for both fields.",
     disclaimer:
       "Demonstration only. This screen is not real authentication and does not protect the underlying APIs. Existing review roles and approval rules still apply.",
-    error:
-      "Use simple as both the username and password for this demonstration.",
-    loading: "Preparing the demonstration…",
-    session: "Demo session",
+    error: "Use simple as both the username and password.",
+    loading: "Loading workspace…",
+    session: "Account",
     accountMenu: "Account menu",
-    logout: "Leave demo",
-    logoutHint:
-      "Leave this demonstration screen. Your projects, review role and language preference are kept.",
+    logout: "Sign out",
+    logoutHint: "Your projects, review role and language preference are kept.",
     footer: "AI drafts. Human decisions.",
   },
   es: {
     language: "Idioma de la interfaz",
     eyebrow: "BBVA / Espacio de ingeniería",
     lead: "Espacio de revisión de requisitos y pruebas.",
-    signIn: "Entra a la demostración",
-    explanation: "Usa la cuenta de ejemplo para explorar este espacio.",
+    signIn: "Iniciar sesión",
+    explanation: "Accede a tu espacio de trabajo.",
     username: "Usuario",
     password: "Contraseña",
     submit: "Entrar al espacio",
-    hint: "Cuenta de demostración",
     sample: "Usa simple en ambos campos.",
     disclaimer:
       "Solo demostración. Esta pantalla no es una autenticación real ni protege las API. Los roles de revisión y las reglas de aprobación siguen vigentes.",
-    error: "Usa simple como usuario y contraseña de esta demostración.",
-    loading: "Preparando la demostración…",
-    session: "Sesión de demostración",
+    error: "Usa simple como usuario y contraseña.",
+    loading: "Cargando espacio…",
+    session: "Cuenta",
     accountMenu: "Menú de cuenta",
-    logout: "Salir de la demo",
-    logoutHint:
-      "Sal de esta demostración. Se conservan tus proyectos, rol de revisión e idioma.",
+    logout: "Cerrar sesión",
+    logoutHint: "Se conservan tus proyectos, rol de revisión e idioma.",
     footer: "Borradores de IA. Decisiones humanas.",
   },
 } satisfies Record<Locale, Record<string, string>>;
@@ -193,7 +188,6 @@ export function DemoAccessGate({
           </select>
         </label>
         <div className="bbva-demo-access__form-wrap">
-          <span className="bbva-demo-access__demo-label">{c.hint}</span>
           <h2 id="demo-access-title">{c.signIn}</h2>
           <p>{c.explanation}</p>
           <form

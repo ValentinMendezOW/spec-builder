@@ -139,11 +139,11 @@ test("the demo selector reuses the existing EN/ES preference and keeps Spanish a
   await expect(language).toHaveValue("es");
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
   await expect(
-    page.getByRole("heading", { name: "Entra a la demostración", exact: true }),
+    page.getByRole("heading", { name: "Iniciar sesión", exact: true }),
   ).toBeVisible();
   await language.selectOption("en");
   await expect(
-    page.getByRole("heading", { name: "Enter the demonstration", exact: true }),
+    page.getByRole("heading", { name: "Sign in", exact: true }),
   ).toBeVisible();
   await page
     .getByRole("combobox", { name: "Interface language", exact: true })
@@ -156,7 +156,7 @@ test("the demo selector reuses the existing EN/ES preference and keeps Spanish a
   await page.getByTestId("demo-access-menu").click();
   await page.getByTestId("demo-access-logout").click();
   await expect(
-    page.getByRole("heading", { name: "Entra a la demostración", exact: true }),
+    page.getByRole("heading", { name: "Iniciar sesión", exact: true }),
   ).toBeVisible();
   expect(
     await page.evaluate(() =>

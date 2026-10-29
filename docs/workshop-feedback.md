@@ -1,5 +1,9 @@
 # Workshop feedback — 13 October 2026
 
+## Ready-made BRD preview and account labels — 29 October 2026
+
+View BRD remains visible during intake. It opens the current document when one exists; otherwise it opens a complete read-only example in the selected language, using the existing frozen English and authored Spanish fixtures. The example is separate from the active project: it makes no model calls, writes no project data and grants no approval or export authority. The former conditional visibility hid the action on fresh starter projects; the BRD viewer itself had not been removed. Validation passed lint, typecheck, all 543 unit/integration tests, 10 evaluation cases, production build and three focused browser scenarios covering login and complete bilingual preview without project mutations. Cosmetic demo-account/session labels are replaced with ordinary sign-in/account copy. The existing credentials and the truthful access limitations remain unchanged.
+
 ## Consistent interface and agent languages — 28 October 2026
 
 The audit identified raw export titles/categories, untranslated settings roles and browser confirmations, and model operations using the saved document language for their explanations. Export cards and search now share one localized catalogue, including descriptions and accent-insensitive search. Authored labels, roles, statuses, dialogs and known operation messages use the central interface catalogue. Error state retains its original key: an active error or notice follows EN/ES changes. Unknown diagnostics and captured validation details appear under a localized summary with labelled original details.

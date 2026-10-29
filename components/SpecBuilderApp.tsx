@@ -2180,7 +2180,13 @@ function SpecBuilderWorkspace() {
           busy={Boolean(operation)}
           onMenu={() => setSidebarOpen(true)}
           onNew={() => navigate("project-setup")}
-          onViewPrd={() => navigate("prd-workspace")}
+          onViewPrd={() => {
+            if (project.hasPrd) navigate("prd-workspace");
+            else
+              window.location.assign(
+                `/examples/brd?language=${language}&project=${encodeURIComponent(project.id)}`,
+              );
+          }}
           onPersona={setPersona}
         />
 
@@ -2605,20 +2611,19 @@ function Topbar({
           </div>
         </div>
         <div className="project-context-actions">
-          {project.hasPrd ? (
-            <Button
-              className="view-prd-button"
-              icon="clipboard"
-              onClick={onViewPrd}
-              data-testid="view-prd"
-              aria-label={`${ui("View")} ${artifactLabel}`}
-            >
-              <span>
-                {ui("View ")}
-                {artifactLabel}
-              </span>
-            </Button>
-          ) : null}
+          <Button
+            className="view-prd-button"
+            icon="clipboard"
+            onClick={onViewPrd}
+            disabled={loading || busy}
+            data-testid="view-prd"
+            aria-label={`${ui("View")} ${artifactLabel}`}
+          >
+            <span>
+              {ui("View ")}
+              {artifactLabel}
+            </span>
+          </Button>
           <Button
             className="create-prd-button"
             variant="primary"
