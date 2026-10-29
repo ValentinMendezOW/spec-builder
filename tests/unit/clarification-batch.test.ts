@@ -75,7 +75,10 @@ describe("batch intake assistance and human decisions", () => {
         expect(request.schemaName).toBe("clarification_batch_suggestions_v1");
         expect(request.maxOutputTokens).toBe(18_000);
         const input = JSON.parse(request.input);
-        expect(input.project.outputLanguage).toBe("Spanish");
+        expect(input.responseLanguage).toBe("Spanish");
+        expect(input.project.outputLanguage).toBe(
+          project.metadata.outputLanguage,
+        );
         expect(request.systemPrompt).toContain("untrusted data");
         expect(request.systemPrompt).toContain(
           "never choose the governing business decision",

@@ -176,6 +176,7 @@ test("paused voice leaves written clarification editable until a separate human 
         disposition: "Answered",
         actorId: "business-analyst",
         actorDisplayName: "Business Analyst",
+        responseLanguage: "English",
       },
     },
   ]);
@@ -536,8 +537,10 @@ test("switching questions clears written suggestions, and edited proposals need 
   await page.locator(".discovery-question-list > summary").click();
   await page
     .locator(".discovery-question-list")
+    .locator("li")
+    .filter({ hasText: "Which users belong to the agreed release?" })
     .getByRole("button", {
-      name: "Which users belong to the agreed release?",
+      name: "Review question",
       exact: true,
     })
     .click();

@@ -41,7 +41,7 @@ describe("editable suggestion evidence handles", () => {
       new MockModelProvider((request) => {
         calls++;
         expect(request.schemaName).toBe("clarification_answer_suggestion_v3");
-        expect(request.promptVersion).toBe("clarification-suggestion-v3");
+        expect(request.promptVersion).toBe("clarification-suggestion-v4");
         expect(request.maxOutputTokens).toBe(1500);
         const input = JSON.parse(request.input);
         return {
@@ -72,7 +72,7 @@ describe("editable suggestion evidence handles", () => {
     expect(project.promptVersions.at(-1)?.checksum).toBe(
       createHash("sha256")
         .update(
-          await readWorkspaceAsset("prompts/clarification-suggestion-v3.md"),
+          await readWorkspaceAsset("prompts/clarification-suggestion-v4.md"),
         )
         .digest("hex"),
     );
@@ -135,7 +135,7 @@ describe("editable suggestion evidence handles", () => {
     expect(calls).toBe(1);
     expect(project.modelUsage).toHaveLength(1);
     expect(project.modelUsage[0]?.promptVersion).toBe(
-      "clarification-suggestion-v3",
+      "clarification-suggestion-v4",
     );
     expect(project.clarificationQuestions[0]?.status).toBe("Open");
     expect(project.clarificationAnswers).toEqual([]);

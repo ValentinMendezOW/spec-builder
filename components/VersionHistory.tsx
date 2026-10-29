@@ -221,7 +221,7 @@ export function VersionHistory({
                 {entries.map((entry) => (
                   <li key={entry.feedbackId}>
                     <strong>
-                      {entry.actorDisplayName} / {entry.rating}
+                      {entry.actorDisplayName} / {ui(entry.rating)}
                     </strong>
                     <small>
                       {entry.sectionId
@@ -427,7 +427,7 @@ function VersionArchive({
             {archive.reviewFindings.map((finding) => (
               <article key={finding.findingId}>
                 <strong>
-                  {finding.category} / {ui(finding.severity)} /{" "}
+                  {ui(finding.category)} / {ui(finding.severity)} /{" "}
                   {ui(finding.status)}
                 </strong>
                 <p>{finding.explanation}</p>

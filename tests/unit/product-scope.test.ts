@@ -35,8 +35,8 @@ describe("product scope flag", () => {
     );
     expect(promptRegistry.PROMPT_FILES).toMatchObject({
       authoring: "prompts/brd-authoring-evidence-v6.md",
-      review: "prompts/brd-independent-review-v4.md",
-      revision: "prompts/brd-targeted-revision-evidence-v4.md",
+      review: "prompts/brd-independent-review-v5.md",
+      revision: "prompts/brd-targeted-revision-evidence-v5.md",
     });
     expect(promptRegistry.CONFIG_FILES.brdTemplate).toBe(
       "config/templates/brd-standard-v1.json",

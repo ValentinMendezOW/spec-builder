@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { AgentTranslation } from "@/components/AgentTranslation";
+import { deterministicReviewFindingInLanguage } from "@/lib/workflow/operation-narrative-language";
 
 import type {
   CanonicalProject,
@@ -242,12 +244,14 @@ function EvidenceReference({
 }
 
 function SourceEntry({
+  projectId,
   source,
   context,
   language,
   onNavigate,
   highlightedEvidence,
 }: {
+  projectId: string;
   source: SourceDocument;
   context: TraceabilityContext;
   language: InterfaceLanguage;
@@ -406,7 +410,20 @@ function SourceEntry({
                   ))}
                   {items.questions.map((entry) => (
                     <div key={entry.questionId}>
-                      <p>{entry.question}</p>
+                      {context.sourceSnapshot === "current" ? (
+                        <AgentTranslation
+                          projectId={projectId}
+                          language={language}
+                          locator={{
+                            kind: "question",
+                            id: entry.questionId,
+                            field: "question",
+                          }}
+                          original={entry.question}
+                        />
+                      ) : (
+                        <p>{entry.question}</p>
+                      )}
                       {context.sourceSnapshot === "current" && onNavigate ? (
                         <button
                           type="button"
@@ -665,7 +682,28 @@ export function SourcesTraceability({
             ))}
             {conflicts.slice(0, 3).map((entry) => (
               <div key={entry.findingId}>
-                <p>{entry.explanation}</p>
+                {entry.source === "Model review" &&
+                context.sourceSnapshot === "current" ? (
+                  <AgentTranslation
+                    projectId={canonicalProject.metadata.projectId}
+                    language={language}
+                    locator={{
+                      kind: "finding",
+                      id: entry.findingId,
+                      field: "explanation",
+                    }}
+                    original={entry.explanation}
+                  />
+                ) : (
+                  <p>
+                    {entry.source === "Deterministic"
+                      ? deterministicReviewFindingInLanguage(
+                          entry,
+                          language === "es" ? "Spanish" : "English",
+                        ).explanation
+                      : entry.explanation}
+                  </p>
+                )}
                 {context.sourceSnapshot === "current" && onNavigate ? (
                   <button
                     type="button"
@@ -689,8 +727,21 @@ export function SourcesTraceability({
                       "Decisión pendiente del participante",
                     )}
                   </strong>
-                  : {entry.description}
                 </p>
+                {context.sourceSnapshot === "current" ? (
+                  <AgentTranslation
+                    projectId={canonicalProject.metadata.projectId}
+                    language={language}
+                    locator={{
+                      kind: "blocker",
+                      id: entry.blockerId,
+                      field: "description",
+                    }}
+                    original={entry.description}
+                  />
+                ) : (
+                  <p>{entry.description}</p>
+                )}
                 {entry.sourceReferences.map((reference, index) => (
                   <EvidenceReference
                     key={`${reference.chunkId}-${index}`}
@@ -737,10 +788,44 @@ export function SourcesTraceability({
               </p>
               <ul>
                 {context.contradictions.map((entry, index) => (
-                  <li key={`conflict-${index}`}>{entry}</li>
+                  <li key={`conflict-${index}`}>
+                    {context.sourceSnapshot === "current" &&
+                    canonicalProject.readiness ? (
+                      <AgentTranslation
+                        projectId={canonicalProject.metadata.projectId}
+                        language={language}
+                        locator={{
+                          kind: "readiness",
+                          id: canonicalProject.readiness.analysisId,
+                          field: "contradictions",
+                          index,
+                        }}
+                        original={entry}
+                      />
+                    ) : (
+                      entry
+                    )}
+                  </li>
                 ))}
                 {context.unsupportedAssumptions.map((entry, index) => (
-                  <li key={`assumption-${index}`}>{entry}</li>
+                  <li key={`assumption-${index}`}>
+                    {context.sourceSnapshot === "current" &&
+                    canonicalProject.readiness ? (
+                      <AgentTranslation
+                        projectId={canonicalProject.metadata.projectId}
+                        language={language}
+                        locator={{
+                          kind: "readiness",
+                          id: canonicalProject.readiness.analysisId,
+                          field: "unsupportedAssumptions",
+                          index,
+                        }}
+                        original={entry}
+                      />
+                    ) : (
+                      entry
+                    )}
+                  </li>
                 ))}
               </ul>
             </details>
@@ -765,6 +850,7 @@ export function SourcesTraceability({
               <p>{group.description}</p>
               {sources.map((source) => (
                 <SourceEntry
+                  projectId={canonicalProject.metadata.projectId}
                   key={source.documentId}
                   source={source}
                   context={context}

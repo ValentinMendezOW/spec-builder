@@ -5,10 +5,12 @@ import {
   ModelReviewResponseSchema,
   PRDDocumentSchema,
   ReadinessAnalysisSchema,
+  OutputLanguageSchema,
   TargetedRevisionResponseSchema,
   type CanonicalProject,
   type ModelUsage,
   type PromptVersion,
+  type OutputLanguage,
   type PRDSection,
   type ReviewFinding,
   type SourceReference,
@@ -61,6 +63,7 @@ export type LiveModelAction =
   | "generate-jira";
 
 export type LiveModelActionOptions = {
+  responseLanguage?: OutputLanguage;
   findingIds?: string[];
   correlationId?: string;
 };
@@ -239,8 +242,10 @@ async function modelInput(
   step: ModelWorkflowStep,
   inputLimit: number,
   revisionFindings?: ReviewFinding[],
+  responseLanguage: OutputLanguage = project.metadata.outputLanguage,
 ): Promise<string> {
   const shared = {
+    responseLanguage,
     project: { ...project.metadata, activeArtifact: artifactLabel },
     sourceCatalogue: sourceCatalogue(project, inputLimit),
     clarificationAnswers: project.clarificationAnswers,
@@ -291,6 +296,7 @@ async function request<T>(
   schema: ModelRequest<T>["schema"],
   revisionFindings?: ReviewFinding[],
   override?: { promptPath: string; input: string },
+  responseLanguage?: OutputLanguage,
 ) {
   const selectedPromptPath = override?.promptPath ?? PROMPT_FILES[workflowStep];
   const prompt = await loadWorkspacePrompt(
@@ -301,7 +307,13 @@ async function request<T>(
   const inputLimit = modelInputLimit();
   const input =
     override?.input ??
-    (await modelInput(project, workflowStep, inputLimit, revisionFindings));
+    (await modelInput(
+      project,
+      workflowStep,
+      inputLimit,
+      revisionFindings,
+      responseLanguage,
+    ));
   if (input.length > inputLimit) {
     throw inputLimitError(inputLimit);
   }
@@ -340,9 +352,16 @@ async function authoredInput(
   step: "authoring" | "revision",
   evidenceCatalogue: AuthoredEvidenceCatalogue,
   findings?: ReviewFinding[],
+  responseLanguage?: OutputLanguage,
 ): Promise<string> {
   const context = JSON.parse(
-    await modelInput(project, step, modelInputLimit(), findings),
+    await modelInput(
+      project,
+      step,
+      modelInputLimit(),
+      findings,
+      responseLanguage,
+    ),
   ) as Record<string, unknown>;
   return JSON.stringify({ ...context, evidenceCatalogue });
 }
@@ -925,10 +944,13 @@ export async function runLiveModelAction(
   options: LiveModelActionOptions = {},
 ): Promise<CanonicalProject> {
   const project = structuredClone(current);
+  const responseLanguage = OutputLanguageSchema.parse(
+    options.responseLanguage ?? project.metadata.outputLanguage,
+  );
   project.metadata.demoMode = false;
   assertActionState(project, action);
   if (action === "generate-prd") {
-    refreshIntakeBlockers(project);
+    refreshIntakeBlockers(project, responseLanguage);
     if (!intakeDraftAllowed(project))
       throw workflowConflict(
         "Resolve each intake blocker and open question, or record the applicable human drafting decision, before generating a draft.",
@@ -943,6 +965,9 @@ export async function runLiveModelAction(
       "readiness",
       "readiness_analysis",
       ReadinessAnalysisSchema,
+      undefined,
+      undefined,
+      responseLanguage,
     );
     const issues = readinessSemanticIssues(project, result.data);
     // A metadata-only repair cannot discard material questions to satisfy the bound.
@@ -971,6 +996,7 @@ export async function runLiveModelAction(
           {
             promptPath: READINESS_REPAIR_PROMPT,
             input: JSON.stringify({
+              responseLanguage,
               projectId: project.metadata.projectId,
               questions: result.data.clarificationQuestions.map(
                 (question, questionIndex) => ({
@@ -990,6 +1016,7 @@ export async function runLiveModelAction(
               evidenceCatalogue,
             }),
           },
+          responseLanguage,
         );
         repairAttempt = {
           usage: { ...repair.usage, outcome: "Failure" },
@@ -1069,6 +1096,7 @@ export async function runLiveModelAction(
           modelActorId: result.usage.model,
           modelCallId: result.usage.callId,
           correlationId: options.correlationId,
+          responseLanguage,
         });
       },
       rejectedCalls,
@@ -1086,8 +1114,15 @@ export async function runLiveModelAction(
       undefined,
       {
         promptPath: PROMPT_FILES.authoring,
-        input: await authoredInput(project, "authoring", evidenceCatalogue),
+        input: await authoredInput(
+          project,
+          "authoring",
+          evidenceCatalogue,
+          undefined,
+          responseLanguage,
+        ),
       },
+      responseLanguage,
     );
     project.modelUsage.push(result.usage);
     return applyValidatedOutput(result.usage, result.promptRecord, () => {
@@ -1107,6 +1142,7 @@ export async function runLiveModelAction(
         modelActorId: result.usage.model,
         modelCallId: result.usage.callId,
         correlationId: options.correlationId,
+        responseLanguage,
       });
       recordEvidenceTransformation(
         applied,
@@ -1126,6 +1162,9 @@ export async function runLiveModelAction(
       "review",
       "model_review",
       ModelReviewResponseSchema,
+      undefined,
+      undefined,
+      responseLanguage,
     );
     const requirementIds = new Set(
       project.prd?.requirements.map(
@@ -1172,6 +1211,7 @@ export async function runLiveModelAction(
         modelActorId: result.usage.model,
         modelCallId: result.usage.callId,
         correlationId: options.correlationId,
+        responseLanguage,
       });
     });
   }
@@ -1285,6 +1325,7 @@ export async function runLiveModelAction(
   if ((project.workflowRuns.at(-1)?.revisionCount ?? 0) >= 2) {
     return runDemoAction(project, "revise-prd", {
       correlationId: options.correlationId,
+      responseLanguage,
     });
   }
   const findings = selectedRevisionFindings(project, options.findingIds);
@@ -1307,8 +1348,10 @@ export async function runLiveModelAction(
         "revision",
         evidenceCatalogue,
         findings,
+        responseLanguage,
       ),
     },
+    responseLanguage,
   );
   try {
     project.modelUsage.push(result.usage);
@@ -1331,6 +1374,7 @@ export async function runLiveModelAction(
       modelActorId: result.usage.model,
       modelCallId: result.usage.callId,
       correlationId: options.correlationId,
+      responseLanguage,
     });
     recordEvidenceTransformation(
       applied,
@@ -1369,6 +1413,7 @@ export async function runLiveModelAction(
     project.metadata.updatedAt = timestamp;
     return runDemoAction(project, "request-human-review", {
       correlationId: options.correlationId,
+      responseLanguage,
     });
   }
 }

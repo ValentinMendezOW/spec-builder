@@ -33,7 +33,10 @@ export async function suggestClarificationBatch(
 ) {
   const request = ClarificationBatchRequestSchema.parse(payload);
   assertClarificationIntakeEditable(project);
-  refreshIntakeBlockers(project);
+  refreshIntakeBlockers(
+    project,
+    request.responseLanguage ?? request.outputLanguage,
+  );
   const questions = request.questionIds.map((id) => {
     const question = project.clarificationQuestions.find(
       (entry) => entry.questionId === id,
@@ -47,7 +50,9 @@ export async function suggestClarificationBatch(
   });
   const inputFingerprint = clarificationBatchFingerprint(project);
   const outputLanguage =
-    request.outputLanguage ?? project.metadata.outputLanguage;
+    request.responseLanguage ??
+    request.outputLanguage ??
+    project.metadata.outputLanguage;
   const needsResolution = (questionId: string) =>
     project.intakeBlockers.some((blocker) => blocker.questionId === questionId);
   if (project.metadata.demoMode) {
@@ -104,11 +109,12 @@ export async function suggestClarificationBatch(
     .strict();
   const prompt = await loadWorkspacePrompt(
     project,
-    "prompts/clarification-batch-v1.md",
+    "prompts/clarification-batch-v2.md",
     "readiness",
   );
   const input = JSON.stringify({
-    project: { ...project.metadata, outputLanguage },
+    project: project.metadata,
+    responseLanguage: outputLanguage,
     questions: questions.map((question, questionIndex) => ({
       questionIndex,
       ...question,

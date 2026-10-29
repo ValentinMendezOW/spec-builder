@@ -78,7 +78,7 @@ describe("bounded private consistency evidence selection", () => {
     expect(reviewed.approvals).toEqual([]);
     expect(reviewed.modelUsage).toHaveLength(1);
     expect(reviewed.intakeConsistency!.promptVersion).toBe(
-      "intake-consistency-v3",
+      "intake-consistency-v4",
     );
     expect(JSON.stringify(reviewed.clarificationQuestions)).not.toContain(
       "referenceHandles",
@@ -193,7 +193,7 @@ describe("bounded private consistency evidence selection", () => {
       expect(failure).toMatchObject({
         providerCode: "MALFORMED_OUTPUT",
         usage: { outcome: "Failure" },
-        promptRecord: { version: "intake-consistency-v3" },
+        promptRecord: { version: "intake-consistency-v4" },
       });
       expect(calls).toBe(1);
       recordModelFailure(project, failure!, "corr-rejected-consistency");

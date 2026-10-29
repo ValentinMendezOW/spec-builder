@@ -1,4 +1,5 @@
 "use client";
+import { OperationMessage } from "@/components/OperationMessage";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useInterfaceText } from "@/components/InterfaceLanguage";
@@ -146,7 +147,11 @@ function BrowserVoiceInput({ disabled = false, onConfirm }: VoiceInputProps) {
             </button>
           </div>
           {listening ? <p role="status">{ui("Listening…")}</p> : null}
-          {error ? <p role="alert">{ui(error)}</p> : null}
+          {error ? (
+            <p role="alert">
+              <OperationMessage message={error} />
+            </p>
+          ) : null}
           {transcript ? (
             <div className="voice-input__review">
               <label>

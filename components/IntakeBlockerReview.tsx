@@ -1,6 +1,11 @@
 "use client";
+import { OperationMessage } from "@/components/OperationMessage";
 
-import { useInterfaceText } from "@/components/InterfaceLanguage";
+import {
+  useInterfaceLanguage,
+  useInterfaceText,
+} from "@/components/InterfaceLanguage";
+import { AgentTranslation } from "@/components/AgentTranslation";
 
 import { useState } from "react";
 import type { ClarificationSuggestionView } from "@/components/ClarificationComposer";
@@ -63,6 +68,7 @@ function evidenceChoices(blocker: IntakeBlocker, sources: SourceDocument[]) {
 }
 
 function BlockerEntry({
+  projectId,
   blocker,
   question,
   answer,
@@ -74,6 +80,7 @@ function BlockerEntry({
   onSave,
   onSuggest,
 }: {
+  projectId: string;
   blocker: IntakeBlocker;
   question: Question | undefined;
   answer: Answer | undefined;
@@ -86,6 +93,7 @@ function BlockerEntry({
   onSuggest?: () => Promise<ClarificationSuggestionView>;
 }) {
   const ui = useInterfaceText();
+  const { language } = useInterfaceLanguage();
   const [response, setResponse] = useState("");
   const [evidence, setEvidence] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -138,7 +146,18 @@ function BlockerEntry({
       tabIndex={-1}
     >
       <div className="intake-blocker__heading">
-        <h3>{blocker.description}</h3>
+        <h3>
+          <AgentTranslation
+            projectId={projectId}
+            language={language}
+            locator={{
+              kind: "blocker",
+              id: blocker.blockerId,
+              field: "description",
+            }}
+            original={blocker.description}
+          />
+        </h3>
         <strong
           className={`intake-blocker__status intake-blocker__status--${blocker.status.toLowerCase()}`}
         >
@@ -157,8 +176,14 @@ function BlockerEntry({
             disabled={disabled}
             onClick={() => onQuestion(question.id)}
           >
-            {question.title}
+            {ui("Review question")}
           </button>
+          <AgentTranslation
+            projectId={projectId}
+            language={language}
+            locator={{ kind: "question", id: question.id, field: "question" }}
+            original={question.title}
+          />
           <p>
             {ui(" Question: ")}
             {ui(question.status)} {ui(" / Current human disposition:")}{" "}
@@ -257,7 +282,11 @@ function BlockerEntry({
                 </p>
               </>
             ) : null}
-            {suggestionError ? <p role="alert">{ui(suggestionError)}</p> : null}
+            {suggestionError ? (
+              <p role="alert">
+                <OperationMessage message={suggestionError} />
+              </p>
+            ) : null}
             <label>
               {ui(" Resolution explanation ")}
               <textarea
@@ -337,7 +366,7 @@ function BlockerEntry({
             </label>
             <p>
               {ui(" Recorded as ")}
-              {persona}
+              {ui(persona)}
               {ui(
                 ". The linked question and this blocker will receive the human decision. ",
               )}
@@ -357,6 +386,8 @@ function BlockerEntry({
 }
 
 export function IntakeBlockerReview({
+  projectId,
+  readinessId,
   blockers,
   descriptions,
   questions,
@@ -378,6 +409,8 @@ export function IntakeBlockerReview({
   exportDecision,
   draftVersion,
 }: {
+  projectId: string;
+  readinessId?: string;
   blockers: IntakeBlocker[];
   descriptions: string[];
   questions: Question[];
@@ -405,6 +438,7 @@ export function IntakeBlockerReview({
   draftVersion: string | null;
 }) {
   const ui = useInterfaceText();
+  const { language } = useInterfaceLanguage();
   const untracked = descriptions.filter(
     (description) =>
       !blockers.some((blocker) => blocker.description === description),
@@ -506,9 +540,9 @@ export function IntakeBlockerReview({
           <h3>{ui("Draft reconciliation required")}</h3>
           {reconciliationFindings.map((finding) => (
             <article key={finding.id}>
-              <strong>{finding.title}</strong>
-              <p>{finding.description}</p>
-              {finding.remediation ? <p>{finding.remediation}</p> : null}
+              <strong>{ui(finding.title)}</strong>
+              <p>{ui(finding.description)}</p>
+              {finding.remediation ? <p>{ui(finding.remediation)}</p> : null}
             </article>
           ))}
         </div>
@@ -521,6 +555,7 @@ export function IntakeBlockerReview({
       ) : null}
       {blockers.map((blocker) => (
         <BlockerEntry
+          projectId={projectId}
           key={`${blocker.blockerId}-${blocker.inputFingerprint}-${blocker.status}-${blocker.resolutions.at(-1)?.resolutionId ?? "open"}`}
           blocker={blocker}
           question={questions.find(
@@ -542,7 +577,23 @@ export function IntakeBlockerReview({
       ))}
       {untracked.map((description, index) => (
         <article className="intake-blocker" key={`${description}-${index}`}>
-          <h3>{description}</h3>
+          <h3>
+            {readinessId ? (
+              <AgentTranslation
+                projectId={projectId}
+                language={language}
+                locator={{
+                  kind: "readiness",
+                  id: readinessId,
+                  field: "criticalBlockers",
+                  index: descriptions.indexOf(description),
+                }}
+                original={description}
+              />
+            ) : (
+              description
+            )}
+          </h3>
           <p>
             {ui(
               " Open / A linked blocker record is required to save a specific human resolution. Review source readiness to establish the accountable clarification. ",

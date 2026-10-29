@@ -2,6 +2,24 @@ import type { UiLanguage } from "@/lib/ux/language";
 
 /** Only explicitly authored interface strings are translated; evidence is never translated. */
 const spanish: Record<string, string> = {
+  Download: "Descargar",
+  "The operation could not be completed. Review the original details below.":
+    "No se pudo completar la operación. Revisa los detalles originales a continuación.",
+  "Original diagnostic details": "Detalles originales del diagnóstico",
+  "Discard unsaved edits and open another requirement?":
+    "¿Descartar los cambios sin guardar y abrir otro requisito?",
+  "Reset the demo workspace to its seeded state?":
+    "¿Restablecer el espacio de demostración a su estado inicial?",
+  "Configured OpenAI model": "Modelo de OpenAI configurado",
+  "Deterministic fixture model": "Modelo de demostración determinista",
+  "Data requirements": "Requisitos de datos",
+  "Missing NFR": "Requisito no funcional pendiente",
+  "Business service and non-functional requirements":
+    "Requisitos del servicio de negocio y no funcionales",
+  "Acceptance-criteria quality": "Calidad de los criterios de aceptación",
+  "Business and functional requirements": "Requisitos de negocio y funcionales",
+  "Unsupported inference": "Inferencia sin respaldo",
+  "Jira readiness": "Preparación para Jira",
   "Requirements workspace": "Espacio de requisitos",
   "Review source material, resolve decisions and prepare the BRD.":
     "Revisa las fuentes, resuelve las decisiones y prepara el BRD.",

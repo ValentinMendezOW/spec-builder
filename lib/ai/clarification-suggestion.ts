@@ -1,6 +1,7 @@
 import {
   ClarificationSuggestionSchema,
   ClarificationEvidenceSuggestionSchema,
+  OutputLanguageSchema,
   type CanonicalProject,
   type ClarificationQuestion,
 } from "@/lib/schemas";
@@ -17,6 +18,7 @@ import {
 import { loadWorkspacePrompt } from "@/lib/ai/workspace-assets";
 import type { ModelProvider } from "@/lib/ai/provider";
 import { interfaceText } from "@/lib/ux/interface-copy";
+import { operationQuotedDetail } from "@/lib/workflow/operation-narrative-language";
 
 export async function suggestClarificationAnswer(
   project: CanonicalProject,
@@ -24,15 +26,16 @@ export async function suggestClarificationAnswer(
   provider?: ModelProvider,
   outputLanguage = project.metadata.outputLanguage,
 ) {
+  const responseLanguage = OutputLanguageSchema.parse(outputLanguage);
   if (project.metadata.demoMode) {
     return {
       suggestion:
-        outputLanguage === "Spanish"
-          ? `Respuesta propuesta para ${interfaceText("es", question.targetRole)}: Confirma la decisión para "${question.question}" con las fuentes seleccionadas, identifica al responsable y declara cualquier falta de evidencia o alcance antes de redactar.`
-          : `Proposed response for ${question.targetRole}: Confirm the decision for "${question.question}" against the selected sources, identify the accountable owner, and state any unresolved evidence or scope gaps before drafting.`,
+        responseLanguage === "Spanish"
+          ? `Respuesta propuesta para ${interfaceText("es", question.targetRole)}: Confirma la decisión para "${operationQuotedDetail(question.question, responseLanguage)}" con las fuentes seleccionadas, identifica al responsable y declara cualquier falta de evidencia o alcance antes de redactar.`
+          : `Proposed response for ${question.targetRole}: Confirm the decision for "${operationQuotedDetail(question.question, responseLanguage)}" against the selected sources, identify the accountable owner, and state any unresolved evidence or scope gaps before drafting.`,
       basis: "Proposed assumption" as const,
       rationale:
-        outputLanguage === "Spanish"
+        responseLanguage === "Spanish"
           ? "Es un borrador para que el responsable lo complete y confirme; no es una respuesta registrada."
           : "This is a starting point for the named contributor to complete and confirm; it is not a recorded stakeholder answer.",
       sourceReferences: [],
@@ -73,11 +76,12 @@ export async function suggestClarificationAnswer(
     .slice(0, 30);
   const prompt = await loadWorkspacePrompt(
     project,
-    "prompts/clarification-suggestion-v3.md",
+    "prompts/clarification-suggestion-v4.md",
     "readiness",
   );
   const input = JSON.stringify({
-    project: { ...project.metadata, outputLanguage },
+    project: project.metadata,
+    responseLanguage,
     question,
     previousAnswers: project.clarificationAnswers,
     stakeholders: project.stakeholderInputs,

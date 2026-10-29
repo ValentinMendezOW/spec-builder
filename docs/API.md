@@ -78,6 +78,12 @@ The current dispatcher action names are `RUN_READINESS`, `ANSWER_CLARIFICATION`,
 
 ## Side-effect rules
 
+### Operation language and display translations (28 October 2026)
+
+Model-action payloads accept optional `responseLanguage: "English" | "Spanish"` through the same strict schemas on action and explicit resource routes. Readiness, review, consistency and suggestion explanations follow it; canonical document prose continues to use its saved language. Answer/blocker-resolution requests may carry this validated option for newly created follow-up questions. The language option never supplies a human answer, approval or source change. Single and batch suggestions retain the earlier `outputLanguage` alias and reject conflicting aliases.
+
+`POST /api/projects/{projectId}/display-translation` takes a strict allowlisted `locator`, `targetLanguage: "en" | "es"` and `expectedHash` of the current original text. It resolves text on the server; arbitrary client prose and protected content are rejected. The response contains original text/hash, separately labelled translated text, mode/model and generation time. A stale original is rejected. This display feature uses a separate private archive and never changes canonical source, document, answer, approval or audit records. Demo mode serves only exact curated bilingual fixture mappings and explicitly reports unavailable translations.
+
 Writes use the request correlation ID in run/transition/audit records. Model calls have an explicit timeout, bounded retries, one malformed-output repair attempt, and structured failure. Approval binds a named human to one immutable artifact. Jira publication binds the approval, dry run, target, payload hash, confirmation actor, and idempotency key; a retry with a different payload under the same key is a conflict.
 
 API schemas in `lib/schemas` are canonical; examples in this document are explanatory and must not be redefined independently in UI code.

@@ -13,27 +13,38 @@ import {
 } from "@/lib/api/project-service";
 import { getProject, persistProjectSnapshot } from "@/lib/db/projects";
 import { refreshIntakeBlockers } from "@/lib/workflow/intake-blockers";
+import { OutputLanguageSchema } from "@/lib/schemas";
 
 const RequestSchema = z
   .object({
     questionId: z.string().trim().min(1).max(160),
     outputLanguage: z.enum(["English", "Spanish"]).optional(),
+    responseLanguage: OutputLanguageSchema.optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (input) =>
+      !input.outputLanguage ||
+      !input.responseLanguage ||
+      input.outputLanguage === input.responseLanguage,
+    {
+      path: ["responseLanguage"],
+      message: "Choose one consistent response language.",
+    },
+  );
 type Context = { params: Promise<{ projectId: string }> };
 export async function POST(request: Request, context: Context) {
   const id = correlationId(request);
   try {
     assertTrustedJsonMutation(request);
     const { projectId } = await context.params;
-    const { questionId, outputLanguage } = RequestSchema.parse(
-      await request.json(),
-    );
+    const { questionId, outputLanguage, responseLanguage } =
+      RequestSchema.parse(await request.json());
     const suggestion = await withProjectMutationLock(
       projectId,
       async (canonicalId) => {
         const project = await getProject(canonicalId);
-        refreshIntakeBlockers(project);
+        refreshIntakeBlockers(project, responseLanguage ?? outputLanguage);
         const question = project.clarificationQuestions.find(
           (candidate) => candidate.questionId === questionId,
         );
@@ -54,7 +65,7 @@ export async function POST(request: Request, context: Context) {
             project.metadata.demoMode
               ? undefined
               : OpenAIModelProvider.fromEnv(),
-            outputLanguage,
+            responseLanguage ?? outputLanguage,
           );
           if (usage) {
             project.modelUsage.push(usage);

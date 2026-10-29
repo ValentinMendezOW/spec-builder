@@ -3,6 +3,11 @@ import type {
   ClarificationQuestion,
   StakeholderInput,
 } from "@/lib/schemas";
+import {
+  operationNarrative,
+  operationQuotedDetail,
+  type OperationResponseLanguage,
+} from "@/lib/workflow/operation-narrative-language";
 
 export const DEFAULT_STAKEHOLDER_ROLES = [
   "Business Analyst",
@@ -64,18 +69,23 @@ export function stakeholderQuestion(
     projectId,
     question: `${stakeholder.name}: ${(language === "Spanish" ? roleQuestionsSpanish : roleQuestions)[stakeholder.targetRole]}`,
     priority: "High",
-    affectedSection:
+    affectedSection: operationNarrative(
       stakeholder.targetRole === "Architect"
         ? "Business service and non-functional requirements"
         : stakeholder.targetRole === "Risk or Control Reviewer"
           ? "Risks and controls"
           : "Business context and scope",
+      language,
+    ),
     affectedRequirementId: null,
     targetRole: stakeholder.targetRole,
     purpose: "Stakeholder input",
     stakeholderId: stakeholder.stakeholderId,
     sourceReferences: [],
-    rationale: `Capture ${stakeholder.targetRole} input before treating the requested feature as a settled business requirement.`,
+    rationale:
+      language === "Spanish"
+        ? `Recoge la aportación de ${operationNarrative(stakeholder.targetRole, language)} antes de tratar la funcionalidad solicitada como un requisito de negocio definitivo.`
+        : `Capture ${stakeholder.targetRole} input before treating the requested feature as a settled business requirement.`,
     status:
       stakeholder.inputStatus === "Contributed"
         ? "Answered"
@@ -88,18 +98,19 @@ export function stakeholderQuestion(
 /** Deterministic questions complement source synthesis and cannot invent answers. */
 export function discoveryQuestions(
   project: CanonicalProject,
+  language: OperationResponseLanguage = project.metadata.outputLanguage,
 ): ClarificationQuestion[] {
   const common = {
     projectId: project.metadata.projectId,
     priority: "High" as const,
-    affectedSection: "Business context and scope",
+    affectedSection: operationNarrative("Business context and scope", language),
     affectedRequirementId: null,
     targetRole: "Product Owner" as const,
     stakeholderId: null,
     sourceReferences: [],
     status: "Open" as const,
   };
-  const spanish = project.metadata.outputLanguage === "Spanish";
+  const spanish = language === "Spanish";
   return [
     {
       ...common,
@@ -126,33 +137,34 @@ export function discoveryQuestions(
   ];
 }
 
-export function enrichReadinessIntake(project: CanonicalProject): void {
+export function enrichReadinessIntake(
+  project: CanonicalProject,
+  language: OperationResponseLanguage = project.metadata.outputLanguage,
+): void {
   if (!project.readiness || project.prd) return;
   project.stakeholderInputs = stakeholderChecklist(project);
   const additional = [
-    ...discoveryQuestions(project),
+    ...discoveryQuestions(project, language),
     ...project.stakeholderInputs.map((stakeholder) =>
-      stakeholderQuestion(
-        project.metadata.projectId,
-        stakeholder,
-        project.metadata.outputLanguage,
-      ),
+      stakeholderQuestion(project.metadata.projectId, stakeholder, language),
     ),
   ];
   for (const [index, contradiction] of project.readiness.contradictions
     .slice(0, 6)
     .entries()) {
     additional.push({
-      ...discoveryQuestions(project)[0]!,
+      ...discoveryQuestions(project, language)[0]!,
       questionId: `cq-source-conflict-${index + 1}`,
       purpose: "Contradiction",
       question:
-        `${project.metadata.outputLanguage === "Spanish" ? "¿Qué interpretación debe prevalecer en este conflicto de fuentes y quién confirma la decisión?" : "Which interpretation should govern this source conflict, and who confirms the decision?"} ${contradiction}`.slice(
+        `${language === "Spanish" ? "¿Qué interpretación debe prevalecer en este conflicto de fuentes y quién confirma la decisión?" : "Which interpretation should govern this source conflict, and who confirms the decision?"} ${operationQuotedDetail(contradiction, language)}`.slice(
           0,
           1_000,
         ),
       rationale:
-        "The source statements disagree. Record an accountable human resolution before drafting; an AI suggestion cannot settle it.",
+        language === "Spanish"
+          ? "Las fuentes discrepan. Registra una resolución humana responsable antes de redactar; una sugerencia de IA no puede resolver el conflicto."
+          : "The source statements disagree. Record an accountable human resolution before drafting; an AI suggestion cannot settle it.",
     });
   }
   for (const question of additional) {

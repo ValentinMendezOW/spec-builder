@@ -144,7 +144,7 @@ describe("live workflow orchestration", () => {
         ].includes(question.targetRole),
       ),
     ).toBe(true);
-    expect(promptVersion).toBe("readiness-v4");
+    expect(promptVersion).toBe("readiness-v5");
     expect(systemPrompt).toContain(
       "Return up to twelve focused clarification questions",
     );
@@ -638,7 +638,7 @@ describe("live workflow orchestration", () => {
       findingIds: [finding.findingId],
     });
 
-    expect(promptVersion).toBe("brd-targeted-revision-evidence-v4");
+    expect(promptVersion).toBe("brd-targeted-revision-evidence-v5");
     expect(systemPrompt).toContain("`previousPrd.language`");
     expect(systemPrompt).toContain("Preserve unaffected content verbatim");
     expect(result.prd).toEqual(previous);
@@ -646,7 +646,7 @@ describe("live workflow orchestration", () => {
     expect(result.modelUsage.at(-1)).toMatchObject({
       outcome: "Failure",
       workflowStep: "revision",
-      promptVersion: "brd-targeted-revision-evidence-v4",
+      promptVersion: "brd-targeted-revision-evidence-v5",
     });
     expect(
       result.reviewFindings.find(
@@ -700,7 +700,7 @@ describe("live workflow orchestration", () => {
     expect(inputLanguage).toBe("Spanish");
     expect(result.modelUsage.at(-1)).toMatchObject({
       outcome: "Success",
-      promptVersion: "brd-targeted-revision-evidence-v4",
+      promptVersion: "brd-targeted-revision-evidence-v5",
     });
     expect(result.prd!.language).toBe("Spanish");
     expect(result.prd!.sections).toEqual(previous.sections);

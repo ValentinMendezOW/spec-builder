@@ -10,6 +10,8 @@ import type {
   TraceabilityTarget,
 } from "@/lib/ux/traceability";
 import { qualityCriterionLabel } from "@/components/SourcesTraceability";
+import { AgentTranslation } from "@/components/AgentTranslation";
+import { deterministicReviewFindingInLanguage } from "@/lib/workflow/operation-narrative-language";
 import "@/components/workspace-panels.css";
 
 const local = (language: InterfaceLanguage, en: string, es: string) =>
@@ -331,18 +333,56 @@ export function QualityActions({
             {actions.map((action) => {
               const copy = actionCopy[action.code];
               const affected = affectedContent(canonicalProject, action);
-              const remediation =
+              const finding =
                 action.target.kind === "finding"
                   ? canonicalProject.reviewFindings.find(
                       (finding) => finding.findingId === action.target.id,
-                    )?.proposedRemediation
+                    )
+                  : null;
+              const remediation = finding?.proposedRemediation;
+              const deterministic =
+                finding?.source === "Deterministic"
+                  ? deterministicReviewFindingInLanguage(
+                      finding,
+                      language === "es" ? "Spanish" : "English",
+                    )
                   : null;
               return (
                 <li key={action.id} data-testid="workspace-quality-action">
                   <h3>{copy.title[index]}</h3>
-                  {affected ? <p>{affected}</p> : null}
+                  {affected ? (
+                    action.target.kind === "question" &&
+                    action.target.id &&
+                    canonicalProject.clarificationQuestions.some(
+                      (entry) => entry.questionId === action.target.id,
+                    ) ? (
+                      <AgentTranslation
+                        projectId={canonicalProject.metadata.projectId}
+                        language={language}
+                        locator={{
+                          kind: "question",
+                          id: action.target.id,
+                          field: "question",
+                        }}
+                        original={affected}
+                      />
+                    ) : finding?.source === "Model review" ? (
+                      <AgentTranslation
+                        projectId={canonicalProject.metadata.projectId}
+                        language={language}
+                        locator={{
+                          kind: "finding",
+                          id: finding.findingId,
+                          field: "explanation",
+                        }}
+                        original={finding.explanation}
+                      />
+                    ) : (
+                      <p>{deterministic?.explanation ?? affected}</p>
+                    )
+                  ) : null}
                   {remediation ? (
-                    <p>
+                    <div>
                       <strong>
                         {local(
                           language,
@@ -351,8 +391,21 @@ export function QualityActions({
                         )}
                         :{" "}
                       </strong>
-                      {remediation}
-                    </p>
+                      {finding?.source === "Model review" ? (
+                        <AgentTranslation
+                          projectId={canonicalProject.metadata.projectId}
+                          language={language}
+                          locator={{
+                            kind: "finding",
+                            id: finding.findingId,
+                            field: "proposedRemediation",
+                          }}
+                          original={remediation}
+                        />
+                      ) : (
+                        (deterministic?.proposedRemediation ?? remediation)
+                      )}
+                    </div>
                   ) : null}
                   <p>{copy.relevance[index]}</p>
                   {onNavigate ? (

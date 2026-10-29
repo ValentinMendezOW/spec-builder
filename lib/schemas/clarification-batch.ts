@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { ClarificationSuggestionSchema } from "@/lib/schemas/canonical";
+import {
+  ClarificationSuggestionSchema,
+  OutputLanguageSchema,
+} from "@/lib/schemas/canonical";
 
 /** A bound on one model request, never a limit on the intake question list. */
 export const MAX_CLARIFICATION_BATCH = 40;
@@ -10,8 +13,19 @@ export const ClarificationBatchRequestSchema = z
   .object({
     questionIds: z.array(questionId).min(1).max(MAX_CLARIFICATION_BATCH),
     outputLanguage: z.enum(["English", "Spanish"]).optional(),
+    responseLanguage: OutputLanguageSchema.optional(),
   })
   .strict()
+  .refine(
+    (input) =>
+      !input.outputLanguage ||
+      !input.responseLanguage ||
+      input.outputLanguage === input.responseLanguage,
+    {
+      path: ["responseLanguage"],
+      message: "Choose one consistent response language.",
+    },
+  )
   .refine(
     (input) => new Set(input.questionIds).size === input.questionIds.length,
     {

@@ -3,7 +3,17 @@ import {
   ClarificationTargetRoleSchema,
   DraftFeedbackSchema,
   IntakeBlockerResolutionSchema,
+  OutputLanguageSchema,
 } from "@/lib/schemas";
+
+/** Operation narrative language is independent of the saved document language. */
+export const OperationLanguagePayloadSchema = z
+  .object({ responseLanguage: OutputLanguageSchema.optional() })
+  .strict();
+
+export const RevisionPayloadSchema = OperationLanguagePayloadSchema.extend({
+  findingIds: z.array(z.string().min(1).max(160)).max(100).default([]),
+});
 
 export const StakeholderPayloadSchema = z
   .object({
@@ -41,6 +51,7 @@ export const FeedbackPayloadSchema = DraftFeedbackSchema.pick({
 
 export const ClarificationPayloadSchema = z
   .object({
+    responseLanguage: OutputLanguageSchema.optional(),
     questionId: z.string().trim().min(1).max(160),
     answer: z.string().trim().min(1).max(4_000).optional(),
     response: z.string().trim().min(1).max(4_000).optional(),
@@ -68,6 +79,7 @@ export const ResolveIntakeBlockerPayloadSchema =
     evidence: true,
   })
     .extend({
+      responseLanguage: OutputLanguageSchema.optional(),
       blockerId: z.string().trim().min(1).max(160),
       inputFingerprint: IntakeBlockerResolutionSchema.shape.inputFingerprint,
       sourceReferences:

@@ -204,6 +204,7 @@ async function originalReviewContext(project: CanonicalProject) {
     ? CONFIG_FILES.apiMicroserviceProfile
     : CONFIG_FILES.bankingWebProfile;
   return {
+    responseLanguage: project.metadata.outputLanguage,
     project: { ...project.metadata, activeArtifact: artifactLabel },
     sourceCatalogue: project.sources
       .filter(
@@ -276,7 +277,7 @@ describe("actual workflow review input projection", () => {
     expect(request).toMatchObject({
       workflowStep: "review",
       schemaName: "model_review",
-      promptVersion: "brd-independent-review-v4",
+      promptVersion: "brd-independent-review-v5",
       maxOutputTokens: 10_000,
     });
     expect(request.systemPrompt).toBe(

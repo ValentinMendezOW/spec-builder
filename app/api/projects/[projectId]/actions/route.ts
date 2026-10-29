@@ -10,6 +10,8 @@ import {
   ClarificationPayloadSchema,
   ResolveIntakeBlockerPayloadSchema,
   SetDocumentLanguagePayloadSchema,
+  OperationLanguagePayloadSchema,
+  RevisionPayloadSchema,
 } from "@/lib/api/intake-payloads";
 import { PrdEditPayloadSchema } from "@/lib/api/prd-edit-schema";
 import { executeProjectAction, publicProject } from "@/lib/api/project-service";
@@ -35,8 +37,13 @@ const ActionRequestSchema = z.discriminatedUnion("action", [
         "GENERATE_PRD",
         "RUN_REVIEW",
         "GENERATE_JIRA",
-        "RESET_DEMO",
       ]),
+      payload: OperationLanguagePayloadSchema.default({}),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("RESET_DEMO"),
       payload: EmptyPayloadSchema.default({}),
     })
     .strict(),
@@ -55,12 +62,7 @@ const ActionRequestSchema = z.discriminatedUnion("action", [
   z
     .object({
       action: z.literal("APPLY_REVISION"),
-      payload: z
-        .object({
-          findingIds: z.array(z.string().min(1).max(160)).max(100).default([]),
-        })
-        .strict()
-        .default({ findingIds: [] }),
+      payload: RevisionPayloadSchema.default({ findingIds: [] }),
     })
     .strict(),
   z

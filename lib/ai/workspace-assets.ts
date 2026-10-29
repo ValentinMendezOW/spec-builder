@@ -14,6 +14,11 @@ export async function readWorkspaceAsset(
   relativePath: string,
 ): Promise<string> {
   switch (relativePath) {
+    case "prompts/brd-independent-review-v5.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/brd-independent-review-v5.md"),
+        "utf8",
+      );
     case "prompts/brd-independent-review-v4.md":
       return readFile(
         path.join(process.cwd(), "prompts/brd-independent-review-v4.md"),
@@ -37,6 +42,14 @@ export async function readWorkspaceAsset(
     case "prompts/prd-authoring-evidence-v3.md":
       return readFile(
         path.join(process.cwd(), "prompts/prd-authoring-evidence-v3.md"),
+        "utf8",
+      );
+    case "prompts/brd-targeted-revision-evidence-v5.md":
+      return readFile(
+        path.join(
+          process.cwd(),
+          "prompts/brd-targeted-revision-evidence-v5.md",
+        ),
         "utf8",
       );
     case "prompts/brd-targeted-revision-evidence-v4.md":
@@ -81,6 +94,11 @@ export async function readWorkspaceAsset(
     case "prompts/targeted-revision-evidence-v2.md":
       return readFile(
         path.join(process.cwd(), "prompts/targeted-revision-evidence-v2.md"),
+        "utf8",
+      );
+    case "prompts/readiness-v5.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/readiness-v5.md"),
         "utf8",
       );
     case "prompts/readiness-v4.md":
@@ -138,9 +156,19 @@ export async function readWorkspaceAsset(
         path.join(process.cwd(), "prompts/clarification-suggestion-v2.md"),
         "utf8",
       );
+    case "prompts/clarification-suggestion-v4.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/clarification-suggestion-v4.md"),
+        "utf8",
+      );
     case "prompts/clarification-suggestion-v3.md":
       return readFile(
         path.join(process.cwd(), "prompts/clarification-suggestion-v3.md"),
+        "utf8",
+      );
+    case "prompts/clarification-batch-v2.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/clarification-batch-v2.md"),
         "utf8",
       );
     case "prompts/clarification-batch-v1.md":
@@ -156,6 +184,11 @@ export async function readWorkspaceAsset(
     case "prompts/intake-consistency-v2.md":
       return readFile(
         path.join(process.cwd(), "prompts/intake-consistency-v2.md"),
+        "utf8",
+      );
+    case "prompts/intake-consistency-v4.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/intake-consistency-v4.md"),
         "utf8",
       );
     case "prompts/intake-consistency-v3.md":

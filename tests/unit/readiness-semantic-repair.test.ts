@@ -117,7 +117,7 @@ describe("one bounded readiness evidence-handle repair", () => {
       "Success",
     ]);
     expect(result.modelUsage.map((usage) => usage.promptVersion)).toEqual([
-      "readiness-v4",
+      "readiness-v5",
       "readiness-semantic-repair-v2",
     ]);
     expect(result.promptVersions).toHaveLength(2);

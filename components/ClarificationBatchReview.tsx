@@ -1,7 +1,9 @@
 "use client";
+import { OperationMessage } from "@/components/OperationMessage";
 
 import { useState } from "react";
 import { Icon } from "@/components/icons";
+import { AgentTranslation } from "@/components/AgentTranslation";
 import {
   useInterfaceLanguage,
   useInterfaceText,
@@ -23,12 +25,14 @@ type Draft = Omit<Answer, "confirmed"> & { confirmed: boolean };
 
 /** A proposal is never an answer: each ordinary row needs an explicit human check. */
 export function ClarificationBatchReview({
+  projectId,
   questions,
   disabled,
   onSuggest,
   onSave,
   onSpecificResolution,
 }: {
+  projectId: string;
   questions: Question[];
   disabled: boolean;
   onSuggest: (
@@ -206,7 +210,7 @@ export function ClarificationBatchReview({
       ) : null}
       {error ? (
         <p className="start-version-error" role="alert">
-          {ui(error)}
+          <OperationMessage message={error} />
         </p>
       ) : null}
       {preview ? (
@@ -233,7 +237,22 @@ export function ClarificationBatchReview({
                   className="clarification-batch__row"
                   data-testid={`batch-question-${row.questionId}`}
                 >
-                  <h3>{question?.title ?? row.questionId}</h3>
+                  <h3>
+                    {question ? (
+                      <AgentTranslation
+                        projectId={projectId}
+                        language={language}
+                        locator={{
+                          kind: "question",
+                          id: question.id,
+                          field: "question",
+                        }}
+                        original={question.title}
+                      />
+                    ) : (
+                      row.questionId
+                    )}
+                  </h3>
                   <span className="status-chip status-chip--info">
                     <Icon name="info" size={13} />
                     {ui(row.basis)}

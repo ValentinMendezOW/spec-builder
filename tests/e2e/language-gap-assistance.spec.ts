@@ -249,6 +249,7 @@ test("blocker AI assistance fills a draft without recording evidence, confirmati
     expect(route.request().postDataJSON()).toEqual({
       questionId: specificBlocker.questionId,
       outputLanguage: "Spanish",
+      responseLanguage: "Spanish",
     });
     return route.fulfill({
       json: {

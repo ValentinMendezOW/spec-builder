@@ -1,4 +1,5 @@
 "use client";
+import { OperationMessage } from "@/components/OperationMessage";
 
 import { useInterfaceText } from "@/components/InterfaceLanguage";
 
@@ -124,7 +125,7 @@ export function StartVersionDialog({
         </label>
         {error ? (
           <p className="start-version-error" role="alert">
-            {ui(error)}
+            <OperationMessage message={error} />
           </p>
         ) : null}
         <div className="modal-actions">

@@ -546,7 +546,7 @@ describe("opt-in reviewed synthetic workflow resume", () => {
         ),
       );
       expect(proof.rejectedCalls[0].promptRecord).toMatchObject({
-        version: "intake-consistency-v3",
+        version: "intake-consistency-v4",
         checksum: expect.stringMatching(/^[a-f0-9]{64}$/),
       });
       expect(await readdir(directory)).not.toContain("2-request.json");

@@ -3,6 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/components/icons";
+import { matchingExports } from "@/lib/ux/export-catalogue";
+import { deterministicReviewFindingInLanguage } from "@/lib/workflow/operation-narrative-language";
+import { AgentTranslation } from "@/components/AgentTranslation";
+import { OperationMessage } from "@/components/OperationMessage";
 import { BbvaLogo } from "@/components/BbvaLogo";
 import { DemoSessionMenu } from "@/components/demo-access";
 import { displayMetadata } from "@/lib/ux/display-metadata";
@@ -1694,7 +1698,7 @@ function SpecBuilderWorkspace() {
     payload: Record<string, unknown> = {},
   ) {
     if (
-      ["RUN_READINESS", "GENERATE_PRD"].includes(action) &&
+      action === "GENERATE_PRD" &&
       project.outputLanguage !== (language === "es" ? "Spanish" : "English")
     ) {
       if (project.hasPrd) {
@@ -1730,7 +1734,24 @@ function SpecBuilderWorkspace() {
             "Content-Type": "application/json",
             Accept: "application/json",
           },
-          body: JSON.stringify({ action, payload: actionPayload }),
+          body: JSON.stringify({
+            action,
+            payload: [
+              "RUN_READINESS",
+              "GENERATE_PRD",
+              "RUN_REVIEW",
+              "APPLY_REVISION",
+              "GENERATE_JIRA",
+              "ANSWER_CLARIFICATION",
+              "RESOLVE_INTAKE_BLOCKER",
+            ].includes(action)
+              ? {
+                  ...actionPayload,
+                  responseLanguage:
+                    getInterfaceLanguage() === "es" ? "Spanish" : "English",
+                }
+              : actionPayload,
+          }),
         },
       );
       const body = (await response.json()) as ApiEnvelope;
@@ -1806,7 +1827,10 @@ function SpecBuilderWorkspace() {
           },
           body: JSON.stringify({
             questionIds,
-            outputLanguage: language === "es" ? "Spanish" : "English",
+            outputLanguage:
+              getInterfaceLanguage() === "es" ? "Spanish" : "English",
+            responseLanguage:
+              getInterfaceLanguage() === "es" ? "Spanish" : "English",
           }),
         },
       );
@@ -2174,7 +2198,9 @@ function SpecBuilderWorkspace() {
             data-testid={error ? "workflow-error" : "workflow-notice"}
           >
             <Icon name={error ? "warning" : "check"} size={17} />
-            <span>{ui(error || notice || "")}</span>
+            <span>
+              {error ? <OperationMessage message={error} /> : ui(notice || "")}
+            </span>
             <button
               className="icon-button icon-button--compact"
               aria-label={ui("Dismiss message")}
@@ -3178,6 +3204,73 @@ function AgentTeamPanel({ project }: { project: DemoProject }) {
   );
 }
 
+/** Resolve exact current originals for display-only translations, never editing state. */
+function AgentQuestion({
+  project,
+  question,
+  field,
+}: {
+  project: DemoProject;
+  question: ClarificationItem;
+  field: "question" | "rationale";
+}) {
+  const { language } = useInterfaceLanguage();
+  const original = project.canonical?.clarificationQuestions.find(
+    (entry) => entry.questionId === question.id,
+  )?.[field];
+  return original ? (
+    <AgentTranslation
+      projectId={project.id}
+      language={language}
+      locator={{ kind: "question", id: question.id, field }}
+      original={original}
+    />
+  ) : (
+    <span>{field === "question" ? question.title : question.detail}</span>
+  );
+}
+function FindingNarrative({
+  project,
+  finding,
+  field,
+}: {
+  project: DemoProject;
+  finding: FindingItem;
+  field: "explanation" | "proposedRemediation";
+}) {
+  const { language } = useInterfaceLanguage();
+  const ui = useInterfaceText();
+  const canonical = project.canonical?.reviewFindings.find(
+    (entry) => entry.findingId === finding.id,
+  );
+  const original = canonical?.[field];
+  if (canonical?.source === "Deterministic") {
+    const presentation = deterministicReviewFindingInLanguage(
+      canonical,
+      language === "es" ? "Spanish" : "English",
+    );
+    return <p>{presentation[field]}</p>;
+  }
+  if (canonical?.source === "Human review") return <p>{original}</p>;
+  return canonical?.source === "Model review" && original ? (
+    <AgentTranslation
+      projectId={project.id}
+      language={language}
+      locator={{ kind: "finding", id: finding.id, field }}
+      original={original}
+    />
+  ) : (
+    <p>
+      {ui(
+        field === "explanation"
+          ? finding.description
+          : (finding.remediation ??
+              `Edit the affected ${artifactLabel} content, then review the updated quality result.`),
+      )}
+    </p>
+  );
+}
+
 function DashboardScreen({
   project,
   onNavigate,
@@ -3520,10 +3613,14 @@ function DashboardScreen({
                           </p>
                         ) : null}
                         {findings.map((finding) => (
-                          <p key={finding.id}>
-                            <strong>{finding.title}:</strong>{" "}
-                            {finding.description}
-                          </p>
+                          <div key={finding.id}>
+                            <strong>{ui(finding.title)}:</strong>{" "}
+                            <FindingNarrative
+                              project={project}
+                              finding={finding}
+                              field="explanation"
+                            />
+                          </div>
                         ))}
                         <Button
                           onClick={() =>
@@ -3575,7 +3672,24 @@ function DashboardScreen({
                 return (
                   <li key={contradiction}>
                     <h3>{ui("Source contradiction")}</h3>
-                    <p>{contradiction}</p>
+                    {project.canonical?.readiness ? (
+                      <AgentTranslation
+                        projectId={project.id}
+                        language={language}
+                        locator={{
+                          kind: "readiness",
+                          id: project.canonical.readiness.analysisId,
+                          field: "contradictions",
+                          index:
+                            project.canonical.readiness.contradictions.indexOf(
+                              contradiction,
+                            ),
+                        }}
+                        original={contradiction}
+                      />
+                    ) : (
+                      <p>{contradiction}</p>
+                    )}
                     {question ? (
                       <p>
                         {ui("Decision owner: ")}
@@ -3594,8 +3708,12 @@ function DashboardScreen({
               })}
               {openFindings.map((finding) => (
                 <li key={finding.id}>
-                  <h3>{finding.title}</h3>
-                  <p>{finding.description}</p>
+                  <h3>{ui(finding.title)}</h3>
+                  <FindingNarrative
+                    project={project}
+                    finding={finding}
+                    field="explanation"
+                  />
                   {finding.evidence?.length ? (
                     <details>
                       <summary>{ui("Inspect conflicting evidence")}</summary>
@@ -3811,7 +3929,7 @@ function SourcesScreen({
           <Icon name="warning" size={17} />
           <div>
             <strong>{ui("Source pack could not be loaded")}</strong>
-            <p>{demoPackError}</p>
+            <OperationMessage message={demoPackError} />
           </div>
         </div>
       ) : null}
@@ -4250,7 +4368,6 @@ function ReadinessScreen({
   onStartNewVersion,
 }: ScreenProps) {
   const ui = useInterfaceText();
-  const { language } = useInterfaceLanguage();
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(
     reviewTarget.questionId ?? null,
   );
@@ -4367,7 +4484,10 @@ function ReadinessScreen({
         },
         body: JSON.stringify({
           questionId: question.id,
-          outputLanguage: language === "es" ? "Spanish" : "English",
+          outputLanguage:
+            getInterfaceLanguage() === "es" ? "Spanish" : "English",
+          responseLanguage:
+            getInterfaceLanguage() === "es" ? "Spanish" : "English",
         }),
       },
     );
@@ -4497,6 +4617,7 @@ function ReadinessScreen({
 
       {!project.hasPrd ? (
         <ClarificationBatchReview
+          projectId={project.id}
           questions={project.questions}
           disabled={Boolean(busy) || !readinessAnalyzed}
           onSuggest={onSuggestClarificationBatch}
@@ -4585,7 +4706,11 @@ function ReadinessScreen({
                         {artifactLabel} {ui(" intake agent / For")}{" "}
                         {ui(answeredQuestion.owner)}
                       </small>
-                      <p>{answeredQuestion.title}</p>
+                      <AgentQuestion
+                        project={project}
+                        question={answeredQuestion}
+                        field="question"
+                      />
                     </div>
                   </div>
                 ) : null}
@@ -4642,8 +4767,18 @@ function ReadinessScreen({
                   ) : null}
                 </div>
                 <small>{ui(currentQuestion.purpose ?? "Source gap")}</small>
-                <h3>{currentQuestion.title}</h3>
-                <p>{currentQuestion.detail}</p>
+                <h3>
+                  <AgentQuestion
+                    project={project}
+                    question={currentQuestion}
+                    field="question"
+                  />
+                </h3>
+                <AgentQuestion
+                  project={project}
+                  question={currentQuestion}
+                  field="rationale"
+                />
                 {currentQuestion.sourceReferences?.length ? (
                   <details className="question-evidence">
                     <summary>{ui("Inspect source evidence")}</summary>
@@ -4841,6 +4976,8 @@ function ReadinessScreen({
       </Card>
 
       <IntakeBlockerReview
+        projectId={project.id}
+        readinessId={project.canonical?.readiness?.analysisId}
         blockers={project.intakeBlockers}
         descriptions={project.criticalBlockers}
         questions={project.questions}
@@ -4918,8 +5055,13 @@ function ReadinessScreen({
                       ?.scrollIntoView({ behavior: "smooth" });
                   }}
                 >
-                  {question.title}
+                  {ui("Review question")}
                 </button>
+                <AgentQuestion
+                  project={project}
+                  question={question}
+                  field="question"
+                />
                 <span>
                   {ui(question.owner)} / {ui(question.purpose ?? "Source gap")}{" "}
                   / {ui(question.status)}
@@ -5265,7 +5407,7 @@ function PrdWorkspaceScreen({
   function selectRequirement(requirement: RequirementItem) {
     if (
       dirty &&
-      !window.confirm("Discard unsaved edits and open another requirement?")
+      !window.confirm(ui("Discard unsaved edits and open another requirement?"))
     )
       return;
     setSelectedId(requirement.id);
@@ -6219,10 +6361,18 @@ function PrdWorkspaceScreen({
                             <StatusChip label={finding.severity} />
                             <StatusChip label={finding.status} tone="neutral" />
                           </div>
-                          <strong>{finding.title}</strong>
-                          <p>{finding.description}</p>
+                          <strong>{ui(finding.title)}</strong>
+                          <FindingNarrative
+                            project={project}
+                            finding={finding}
+                            field="explanation"
+                          />
                           {finding.remediation ? (
-                            <small>{finding.remediation}</small>
+                            <FindingNarrative
+                              project={project}
+                              finding={finding}
+                              field="proposedRemediation"
+                            />
                           ) : null}
                           <div>
                             {canFix.length ? (
@@ -6881,14 +7031,19 @@ function QualityReviewScreen({
                       />
                     ) : null}
                   </div>
-                  <h3>{finding.title}</h3>
-                  <p>{finding.description}</p>
+                  <h3>{ui(finding.title)}</h3>
+                  <FindingNarrative
+                    project={project}
+                    finding={finding}
+                    field="explanation"
+                  />
                   <div className="finding-recommendation">
                     <strong>{ui("Recommended resolution")}</strong>
-                    <span>
-                      {finding.remediation ??
-                        `Edit the affected ${artifactLabel} content, then review the updated quality result.`}
-                    </span>
+                    <FindingNarrative
+                      project={project}
+                      finding={finding}
+                      field="proposedRemediation"
+                    />
                   </div>
                   {editing && target ? (
                     <div
@@ -7475,106 +7630,11 @@ function JiraBacklogScreen({
   );
 }
 
-const exportItems = [
-  {
-    kind: "prd-markdown",
-    title: `${artifactLabel} in Markdown`,
-    description: "Portable, readable source document",
-    format: "MD",
-    group: artifactLabel,
-  },
-  {
-    kind: "prd-docx",
-    title: `${artifactLabel} in DOCX`,
-    description: "Review-ready document with source appendix",
-    format: "DOCX",
-    group: artifactLabel,
-  },
-  {
-    kind: "prd-html",
-    title: `Print-friendly ${artifactLabel}`,
-    description: "Accessible HTML for browser or PDF print",
-    format: "HTML",
-    group: artifactLabel,
-  },
-  {
-    kind: "canonical-json",
-    title: `Structured ${artifactLabel} JSON`,
-    description: `Structured ${artifactLabel} data file`,
-    format: "JSON",
-    group: "DATA",
-  },
-  {
-    kind: "traceability-csv",
-    title: "Requirement traceability",
-    description: "Requirement-to-source mapping",
-    format: "CSV",
-    group: "DATA",
-  },
-  {
-    kind: "technical-annex-markdown",
-    title: "Technical requirements annex",
-    description:
-      "BRD-derived systems, integrations, controls, acceptance criteria, and exact source links",
-    format: "MD",
-    group: "TECHNICAL",
-  },
-  {
-    kind: "jira-csv",
-    title: "Jira import CSV",
-    description: "Jira import ordered by epic and story",
-    format: "CSV",
-    group: "JIRA",
-  },
-  {
-    kind: "jira-api-json",
-    title: "Jira API payload",
-    description: "ADF-formatted issue payload preview",
-    format: "JSON",
-    group: "JIRA",
-  },
-  {
-    kind: "quality-json",
-    title: "Quality report data",
-    description: "Metrics, calculations, and findings",
-    format: "JSON",
-    group: "ASSURANCE",
-  },
-  {
-    kind: "quality-html",
-    title: "Readable quality report",
-    description: "Human-readable review package",
-    format: "HTML",
-    group: "ASSURANCE",
-  },
-  {
-    kind: "audit-json",
-    title: "Audit history",
-    description: "Workflow events and correlation IDs",
-    format: "JSON",
-    group: "ASSURANCE",
-  },
-  {
-    kind: "run-metrics-csv",
-    title: "Run metrics",
-    description: "Token, cost, latency, and outcome data",
-    format: "CSV",
-    group: "ASSURANCE",
-  },
-];
-
 function ExportsScreen({ project, onNavigate }: ScreenProps) {
   const ui = useInterfaceText();
   const [query, setQuery] = useState("");
-  const visible = exportItems.filter(
-    (item) =>
-      (downstreamDeliveryEnabled || item.group !== "JIRA") &&
-      (downstreamDeliveryEnabled ||
-        !["canonical-json", "quality-json"].includes(item.kind)) &&
-      `${ui(item.title)} ${item.description} ${ui(item.group)}`
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-  );
+  const { language } = useInterfaceLanguage();
+  const visible = matchingExports(language, query);
   return (
     <div className="screen" data-testid="exports-screen">
       <ScreenHeader
@@ -7677,7 +7737,7 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
             <div className="export-row__body">
               <span className="eyebrow">{item.group}</span>
               <h3>{item.title}</h3>
-              <p>{ui(item.description)}</p>
+              <p>{item.description}</p>
             </div>
             <div className="export-row__meta">
               <span>
@@ -7689,7 +7749,7 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
             {project.currentExportApproval.allowed ? (
               <a
                 className="icon-button"
-                aria-label={ui(`Download ${item.title}`)}
+                aria-label={`${ui("Download")} ${item.title}`}
                 href={`/api/projects/${encodeURIComponent(project.id)}/exports/${item.kind}`}
                 download
               >
@@ -7700,7 +7760,7 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
                 className="icon-button"
                 type="button"
                 disabled
-                aria-label={ui(`Download ${item.title}`)}
+                aria-label={`${ui("Download")} ${item.title}`}
                 title={ui(project.currentExportApproval.reason)}
               >
                 <Icon name="lock" size={18} />
@@ -8100,7 +8160,7 @@ function SettingsScreen({
               </label>
               <label className="field">
                 <span>{ui("Model")}</span>
-                <input value={currentModel} readOnly />
+                <input value={ui(currentModel)} readOnly />
               </label>
             </div>
           </Card>
@@ -8193,7 +8253,7 @@ function SettingsScreen({
                       .slice(0, 2)}
                   </span>
                   <span>
-                    <strong>{item}</strong>
+                    <strong>{ui(item)}</strong>
                     <small>
                       {item === "Business Analyst"
                         ? ui("Generate and edit")
@@ -8242,7 +8302,7 @@ function SettingsScreen({
               onClick={() => {
                 if (
                   window.confirm(
-                    "Reset the demo workspace to its seeded state?",
+                    ui("Reset the demo workspace to its seeded state?"),
                   )
                 )
                   void onAction("RESET_DEMO");

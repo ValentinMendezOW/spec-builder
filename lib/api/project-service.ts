@@ -36,7 +36,10 @@ import { startNewVersion } from "@/lib/workflow/start-new-version";
 import { setDocumentLanguage } from "@/lib/workflow/document-language";
 import { nextDraftVersion } from "@/lib/workflow/artifact-versions";
 import { evaluateCanonicalExportApproval } from "@/lib/workflow/export-approval";
-import { ClarificationPayloadSchema } from "@/lib/api/intake-payloads";
+import {
+  ClarificationPayloadSchema,
+  OperationLanguagePayloadSchema,
+} from "@/lib/api/intake-payloads";
 import { PrdEditPayloadSchema } from "@/lib/api/prd-edit-schema";
 import { checkIntakeConsistency } from "@/lib/ai/intake-consistency";
 import { calculateSectionQuality } from "@/lib/validation/section-quality";
@@ -822,8 +825,12 @@ async function executeProjectActionUnlocked(
     return persistProjectSnapshot(resetProject(demoMode), "demo");
   }
   let current = await getProject(identifier);
+  const responseLanguage =
+    OperationLanguagePayloadSchema.shape.responseLanguage.parse(
+      payload.responseLanguage,
+    );
   current.metadata.demoMode = demoMode;
-  refreshIntakeBlockers(current);
+  refreshIntakeBlockers(current, responseLanguage);
   if (
     mapped === "generate-prd" &&
     current.stakeholderInputs.length &&
@@ -836,6 +843,7 @@ async function executeProjectActionUnlocked(
           ? undefined
           : (options.modelProvider ?? OpenAIModelProvider.fromEnv()),
         options.correlationId,
+        responseLanguage,
       );
     } catch (error) {
       if (error instanceof LiveModelCallError) {
@@ -939,6 +947,7 @@ async function executeProjectActionUnlocked(
           ? payload.approvalRationale
           : "Human approval recorded with visible open questions retained for owner confirmation.",
       correlationId: options.correlationId,
+      responseLanguage,
     };
     if (!demoMode && liveModelActions.has(mapped as LiveModelAction)) {
       try {
@@ -954,6 +963,7 @@ async function executeProjectActionUnlocked(
                 )
               : undefined,
             correlationId: options.correlationId,
+            responseLanguage,
           },
         );
       } catch (error) {

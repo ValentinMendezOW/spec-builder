@@ -1,4 +1,5 @@
 "use client";
+import { OperationMessage } from "@/components/OperationMessage";
 
 import { useInterfaceText } from "@/components/InterfaceLanguage";
 
@@ -136,7 +137,7 @@ export function ClarificationComposer({
       ) : null}
       {suggestionError ? (
         <div className="ai-draft-note ai-draft-note--error" role="alert">
-          {ui(suggestionError)}
+          <OperationMessage message={suggestionError} />
         </div>
       ) : null}
       {suggesting ? (

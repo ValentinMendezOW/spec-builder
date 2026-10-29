@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import {
   CanonicalProjectSchema,
+  OutputLanguageSchema,
   type CanonicalProject,
   type ClarificationQuestion,
   type ReadinessAnalysis,
+  type OutputLanguage,
 } from "@/lib/schemas";
 import { loadWorkspacePrompt } from "@/lib/ai/workspace-assets";
 import type { ModelProvider } from "@/lib/ai/provider";
@@ -22,6 +24,7 @@ import {
   openIntakeBlockers,
   refreshIntakeBlockers,
 } from "@/lib/workflow/intake-blockers";
+import { interfaceText } from "@/lib/ux/interface-copy";
 
 function digest(value: unknown) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -58,9 +61,13 @@ function evidenceFingerprint(project: CanonicalProject): string {
     ]),
   });
 }
-export function intakeFingerprint(project: CanonicalProject): string {
+export function intakeFingerprint(
+  project: CanonicalProject,
+  responseLanguage: OutputLanguage = project.metadata.outputLanguage,
+): string {
   return digest([
     "intake-consistency-check-v4",
+    responseLanguage,
     evidenceFingerprint(project),
     project.clarificationQuestions,
     project.clarificationAnswers.map((answer) => [
@@ -75,7 +82,10 @@ export function intakeFingerprint(project: CanonicalProject): string {
   ]);
 }
 
-function demoContradictions(project: CanonicalProject): string[] {
+function demoContradictions(
+  project: CanonicalProject,
+  responseLanguage: OutputLanguage,
+): string[] {
   const entries = project.stakeholderInputs.filter(
     (entry) => entry.inputStatus === "Contributed",
   );
@@ -146,7 +156,9 @@ function demoContradictions(project: CanonicalProject): string[] {
           conflictingQuantity)
       )
         conflicts.push(
-          `${a.name} (${a.targetRole}) and ${b.name} (${b.targetRole}) gave conflicting positions: "${a.response.slice(0, 500)}" / "${b.response.slice(0, 500)}".`,
+          responseLanguage === "Spanish"
+            ? `${a.name} (${interfaceText("es", a.targetRole)}) y ${b.name} (${interfaceText("es", b.targetRole)}) expresaron posturas contradictorias (citas originales): "${a.response.slice(0, 500)}" / "${b.response.slice(0, 500)}".`
+            : `${a.name} (${a.targetRole}) and ${b.name} (${b.targetRole}) gave conflicting positions: "${a.response.slice(0, 500)}" / "${b.response.slice(0, 500)}".`,
         );
     }
   return conflicts;
@@ -157,10 +169,14 @@ export async function checkIntakeConsistency(
   raw: CanonicalProject,
   provider?: ModelProvider,
   correlationId = "intake-consistency",
+  requestedResponseLanguage?: OutputLanguage,
 ): Promise<CanonicalProject> {
   const project = CanonicalProjectSchema.parse(structuredClone(raw));
-  refreshIntakeBlockers(project);
-  const fingerprint = intakeFingerprint(project);
+  const responseLanguage = OutputLanguageSchema.parse(
+    requestedResponseLanguage ?? project.metadata.outputLanguage,
+  );
+  refreshIntakeBlockers(project, responseLanguage);
+  const fingerprint = intakeFingerprint(project, responseLanguage);
   if (
     project.workflowRuns.at(-1)?.state !== "READY_TO_GENERATE" ||
     !intakeDraftAllowed(project)
@@ -176,7 +192,7 @@ export async function checkIntakeConsistency(
     ? null
     : await loadWorkspacePrompt(
         project,
-        "prompts/intake-consistency-v3.md",
+        "prompts/intake-consistency-v4.md",
         "readiness",
       );
   if (
@@ -186,7 +202,7 @@ export async function checkIntakeConsistency(
       (prompt?.record.checksum ?? null)
   )
     return project;
-  let contradictions = demoContradictions(project);
+  let contradictions = demoContradictions(project, responseLanguage);
   let critical: string[] = [];
   let modelQuestions: ClarificationQuestion[] = [];
   let activeConflictQuestions = new Map<string, ClarificationQuestion>();
@@ -215,6 +231,7 @@ export async function checkIntakeConsistency(
         })),
       }));
     const input = JSON.stringify({
+      responseLanguage,
       metadata: project.metadata,
       stakeholders: project.stakeholderInputs,
       humanAnswers: project.clarificationAnswers,
@@ -322,20 +339,25 @@ export async function checkIntakeConsistency(
         questionId,
         projectId: project.metadata.projectId,
         question:
-          `${project.metadata.outputLanguage === "Spanish" ? "Resuelve este conflicto con los participantes identificados:" : "Resolve this intake conflict with the named contributors:"} ${contradiction}`.slice(
+          `${responseLanguage === "Spanish" ? "Resuelve este conflicto con los participantes identificados:" : "Resolve this intake conflict with the named contributors:"} ${contradiction}`.slice(
             0,
             1_000,
           ),
         priority: critical.includes(contradiction) ? "Critical" : "High",
         affectedSection:
-          proposed?.affectedSection ?? "Business context and scope",
+          proposed?.affectedSection ??
+          (responseLanguage === "Spanish"
+            ? "Contexto y alcance de negocio"
+            : "Business context and scope"),
         affectedRequirementId: null,
         targetRole: proposed?.targetRole ?? "Product Owner",
         purpose: "Contradiction",
         stakeholderId: null,
         sourceReferences: proposed?.sourceReferences ?? [],
         rationale:
-          "Contributor or source input changed. Record an accountable human resolution; a suggestion or assumption cannot settle this conflict.",
+          responseLanguage === "Spanish"
+            ? "Las aportaciones de los participantes o las fuentes han cambiado. Registra una resolución del responsable; una propuesta o un supuesto no resuelven este conflicto."
+            : "Contributor or source input changed. Record an accountable human resolution; a suggestion or assumption cannot settle this conflict.",
         status: "Open",
       });
   }
@@ -346,7 +368,7 @@ export async function checkIntakeConsistency(
     modelQuestions,
     criticalQuestions,
   );
-  refreshIntakeBlockers(project);
+  refreshIntakeBlockers(project, responseLanguage);
   questionIds.push(
     ...openIntakeBlockers(project)
       .filter(

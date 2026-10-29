@@ -15,6 +15,12 @@ import {
 } from "@/lib/validation/deterministic-validator";
 import { nextDraftVersion } from "@/lib/workflow/artifact-versions";
 import { transitionWorkflow } from "@/lib/workflow/state-machine";
+import {
+  deterministicReviewFindingInLanguage,
+  operationNarrative,
+  operationQuotedDetail,
+  type OperationResponseLanguage,
+} from "@/lib/workflow/operation-narrative-language";
 
 function digest(value: unknown): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -181,18 +187,19 @@ function exactReference(
 function questionFor(
   project: CanonicalProject,
   blocker: IntakeBlocker,
+  language: OperationResponseLanguage = project.metadata.outputLanguage,
 ): ClarificationQuestion {
-  const spanish = project.metadata.outputLanguage === "Spanish";
+  const spanish = language === "Spanish";
   return {
     questionId: blocker.questionId,
     projectId: blocker.projectId,
     question:
-      `${spanish ? "¿Qué decisión y evidencia del responsable resuelven este bloqueo?" : "Which accountable human decision and evidence resolve this blocker?"} ${blocker.description}`.slice(
+      `${spanish ? "¿Qué decisión y evidencia del responsable resuelven este bloqueo?" : "Which accountable human decision and evidence resolve this blocker?"} ${operationQuotedDetail(blocker.description, language)}`.slice(
         0,
         1_000,
       ),
     priority: "Critical",
-    affectedSection: "Business context and scope",
+    affectedSection: operationNarrative("Business context and scope", language),
     affectedRequirementId: null,
     targetRole: blocker.targetRole,
     purpose: blocker.origin === "Consistency" ? "Contradiction" : "Source gap",
@@ -276,7 +283,10 @@ export function addIntakeBlockers(
 }
 
 /** Hydrate active legacy blockers conservatively, leaving saved archives untouched. */
-export function refreshIntakeBlockers(project: CanonicalProject): void {
+export function refreshIntakeBlockers(
+  project: CanonicalProject,
+  language: OperationResponseLanguage = project.metadata.outputLanguage,
+): void {
   if (project.prd) return;
   if (project.readiness) {
     addIntakeBlockers(project, project.readiness.criticalBlockers, "Readiness");
@@ -315,7 +325,9 @@ export function refreshIntakeBlockers(project: CanonicalProject): void {
       (entry) => entry.questionId === blocker.questionId,
     );
     if (!question)
-      project.clarificationQuestions.push(questionFor(project, blocker));
+      project.clarificationQuestions.push(
+        questionFor(project, blocker, language),
+      );
     else question.status = blocker.status === "Resolved" ? "Answered" : "Open";
   }
   if (
@@ -395,8 +407,9 @@ export function updateIntakeBlockerState(
   project: CanonicalProject,
   actorId: string,
   correlationId: string,
+  language: OperationResponseLanguage = project.metadata.outputLanguage,
 ): void {
-  refreshIntakeBlockers(project);
+  refreshIntakeBlockers(project, language);
   if (project.prd) return;
   const run = project.workflowRuns.at(-1)!;
   if (
@@ -441,6 +454,8 @@ export function resolveIntakeBlocker(
 ): CanonicalProject {
   const input = ResolveIntakeBlockerPayloadSchema.parse(payload);
   const project = CanonicalProjectSchema.parse(structuredClone(raw));
+  const responseLanguage =
+    input.responseLanguage ?? project.metadata.outputLanguage;
   const state = project.workflowRuns.at(-1)!.state;
   if (project.prd?.status === "Approved" || project.prd?.approval)
     throw Object.assign(
@@ -469,7 +484,7 @@ export function resolveIntakeBlocker(
       ),
       { code: "CONFLICT" },
     );
-  refreshIntakeBlockers(project);
+  refreshIntakeBlockers(project, responseLanguage);
   const blocker = project.intakeBlockers.find(
     (entry) => entry.blockerId === input.blockerId,
   );
@@ -569,10 +584,18 @@ export function resolveIntakeBlocker(
     }
     prd.changeLog.push({
       changeId: `change-intake-${randomUUID()}`,
-      before: `Intake blocker ${blocker.blockerId} remained open in draft ${oldVersion}.`,
-      after: `Human decision recorded by ${actorDisplayName}: ${input.response}\nHuman evidence: ${input.evidence}\nDocument prose still requires reconciliation.`,
+      before:
+        responseLanguage === "Spanish"
+          ? `El bloqueo de descubrimiento ${blocker.blockerId} seguía abierto en el borrador ${oldVersion}.`
+          : `Intake blocker ${blocker.blockerId} remained open in draft ${oldVersion}.`,
+      after:
+        responseLanguage === "Spanish"
+          ? `Decisión humana registrada por ${actorDisplayName}: ${input.response}\nEvidencia humana: ${input.evidence}\nEl texto del documento aún requiere conciliación.`
+          : `Human decision recorded by ${actorDisplayName}: ${input.response}\nHuman evidence: ${input.evidence}\nDocument prose still requires reconciliation.`,
       reason:
-        "Recorded a human intake decision during first-draft review; renewed document reconciliation and quality review are required.",
+        responseLanguage === "Spanish"
+          ? "Se registró una decisión humana de descubrimiento durante la revisión del primer borrador; es necesario conciliar el documento y repetir la revisión de calidad."
+          : "Recorded a human intake decision during first-draft review; renewed document reconciliation and quality review are required.",
       findingIdsAddressed: [],
       requirementIdMapping: {},
     });
@@ -583,7 +606,9 @@ export function resolveIntakeBlocker(
       timestamp,
       actor: actorDisplayName,
       changeReason:
-        "Human intake decision recorded; draft prose requires reconciliation and renewed review.",
+        responseLanguage === "Spanish"
+          ? "Decisión humana de descubrimiento registrada; el texto del borrador requiere conciliación y una nueva revisión."
+          : "Human intake decision recorded; draft prose requires reconciliation and renewed review.",
       promptVersion: null,
       model: null,
       relatedRunId: project.workflowRuns.at(-1)!.runId,
@@ -596,7 +621,9 @@ export function resolveIntakeBlocker(
       ...project.reviewFindings.filter(
         (finding) => finding.source !== "Deterministic",
       ),
-      ...validateCanonicalProject(project),
+      ...validateCanonicalProject(project).map((finding) =>
+        deterministicReviewFindingInLanguage(finding, responseLanguage),
+      ),
     ];
     if (state !== "GENERATED") {
       const transition = transitionWorkflow(project.workflowRuns.at(-1)!, {
@@ -613,7 +640,7 @@ export function resolveIntakeBlocker(
       project.auditEvents.push(transition.auditEvent);
     }
   }
-  updateIntakeBlockerState(project, actorId, correlationId);
+  updateIntakeBlockerState(project, actorId, correlationId, responseLanguage);
   return CanonicalProjectSchema.parse(project);
 }
 

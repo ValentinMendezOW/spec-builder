@@ -268,7 +268,7 @@ describe("typed current conflicts and recorded human decisions", () => {
       contradictions: [],
       questionIds: [],
       reviewedBlockerIds: recorded.map((entry) => entry.blockerId),
-      promptVersion: "intake-consistency-v3",
+      promptVersion: "intake-consistency-v4",
     });
     expect(reviewed.modelUsage).toHaveLength(1);
     expect(reviewed.approvals).toEqual([]);
@@ -554,7 +554,7 @@ describe("typed current conflicts and recorded human decisions", () => {
       expect(error).toMatchObject({
         providerCode: "MALFORMED_OUTPUT",
         usage: { outcome: "Failure" },
-        promptRecord: { version: "intake-consistency-v3" },
+        promptRecord: { version: "intake-consistency-v4" },
       });
       expect(String(error)).not.toContain("rd-unrelated-human");
     }
@@ -587,7 +587,7 @@ describe("typed current conflicts and recorded human decisions", () => {
     );
     expect(calls).toBe(1);
     expect(reviewed.intakeConsistency!.promptVersion).toBe(
-      "intake-consistency-v3",
+      "intake-consistency-v4",
     );
   });
 

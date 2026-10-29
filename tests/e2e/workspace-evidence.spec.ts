@@ -348,7 +348,10 @@ test("quality recommendations and persisted language retain evidence, human gate
   await page
     .getByTestId("workspace-quality-action")
     .nth(targetActionIndex)
-    .getByRole("button")
+    .getByRole("button", {
+      name: "Open affected item and resolution flow",
+      exact: true,
+    })
     .click();
   await expect(
     page.getByRole("combobox", { name: "Filter findings by severity" }),

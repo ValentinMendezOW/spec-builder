@@ -135,7 +135,7 @@ for (const withDraft of [false, true]) {
     );
     await expect(entry.locator(".intake-blocker__status")).toHaveText("Open");
     await entry
-      .getByRole("button", { name: question.question, exact: true })
+      .getByRole("button", { name: "Review question", exact: true })
       .click();
     await expect(
       page.locator(`[id="current-clarification-${first.questionId}"]`),
@@ -228,7 +228,7 @@ for (const withDraft of [false, true]) {
     await expect(entry).toContainText("Business Analyst");
     await expect(entry).toContainText("Current human disposition: Answered");
     await entry
-      .getByRole("button", { name: question.question, exact: true })
+      .getByRole("button", { name: "Review question", exact: true })
       .click();
     const recordedAnswer = project.clarificationAnswers.find(
       (answer) => answer.questionId === first.questionId,

@@ -39,6 +39,13 @@ import {
   refreshIntakeBlockers,
   updateIntakeBlockerState,
 } from "@/lib/workflow/intake-blockers";
+import {
+  demoReadinessInLanguage,
+  demoReviewFindingInLanguage,
+  deterministicReviewFindingInLanguage,
+  operationNarrative,
+  type OperationResponseLanguage,
+} from "@/lib/workflow/operation-narrative-language";
 
 export const DEMO_ACTIONS = [
   "analyze-readiness",
@@ -56,6 +63,7 @@ export const DEMO_ACTIONS = [
 export type DemoAction = (typeof DEMO_ACTIONS)[number];
 
 export type DemoActionInput = {
+  responseLanguage?: OperationResponseLanguage;
   questionId?: string;
   response?: string;
   disposition?:
@@ -119,10 +127,15 @@ function analyzeReadiness(
   project: CanonicalProject,
   input: DemoActionInput,
 ): void {
+  const responseLanguage =
+    input.responseLanguage ?? project.metadata.outputLanguage;
   const readiness =
     input.readiness ??
     (project.metadata.demoMode && !project.readiness
-      ? createDemoProject().readiness
+      ? demoReadinessInLanguage(
+          createDemoProject().readiness!,
+          responseLanguage,
+        )
       : null);
   if (readiness) {
     project.readiness = structuredClone(readiness);
@@ -154,8 +167,8 @@ function analyzeReadiness(
       project.readiness.clarificationQuestions,
     );
   }
-  enrichReadinessIntake(project);
-  refreshIntakeBlockers(project);
+  enrichReadinessIntake(project, responseLanguage);
+  refreshIntakeBlockers(project, responseLanguage);
   setState(
     project,
     "READINESS_ANALYZED",
@@ -208,7 +221,7 @@ function answerClarification(
   project: CanonicalProject,
   input: DemoActionInput,
 ): void {
-  refreshIntakeBlockers(project);
+  refreshIntakeBlockers(project, input.responseLanguage);
   const question = input.questionId
     ? project.clarificationQuestions.find(
         (candidate) => candidate.questionId === input.questionId,
@@ -236,7 +249,9 @@ function answerClarification(
   const timestamp = nextTimestamp(project);
   const response =
     input.response ??
-    "Proceed with the documented human response and keep any remaining gap visible.";
+    ((input.responseLanguage ?? project.metadata.outputLanguage) === "Spanish"
+      ? "Continúa con la respuesta humana documentada y mantén visible cualquier información pendiente."
+      : "Proceed with the documented human response and keep any remaining gap visible.");
   const existingAnswer = project.clarificationAnswers.find(
     (answer) => answer.questionId === question.questionId,
   );
@@ -314,6 +329,7 @@ function answerClarification(
     project,
     input.actorId ?? "local-product-owner",
     input.correlationId ?? `corr-${randomUUID()}`,
+    input.responseLanguage,
   );
 }
 
@@ -356,7 +372,7 @@ function rebaseDemoPrdSources(
 }
 
 function generatePrd(project: CanonicalProject, input: DemoActionInput): void {
-  refreshIntakeBlockers(project);
+  refreshIntakeBlockers(project, input.responseLanguage);
   if (!project.prd && hasOpenQuestionsBlockingDraft(project))
     throw new Error(
       "Resolve or explicitly defer the open intake questions before drafting.",
@@ -424,9 +440,12 @@ function generatePrd(project: CanonicalProject, input: DemoActionInput): void {
       actor: input.prd
         ? (input.modelActorId ?? "OpenAIModelProvider")
         : "MockModelProvider",
-      changeReason: input.prd
-        ? "Initial structured live-model PRD draft"
-        : "Initial deterministic demo generation",
+      changeReason: operationNarrative(
+        input.prd
+          ? "Initial structured live-model PRD draft"
+          : "Initial deterministic demo generation",
+        input.responseLanguage ?? project.metadata.outputLanguage,
+      ),
       promptVersion: project.prd.promptVersion,
       model: input.prd ? (input.modelActorId ?? null) : "mock-specbuilder-v1",
       relatedRunId: project.workflowRuns.at(-1)?.runId ?? "run-live",
@@ -449,7 +468,12 @@ function runValidation(
     null,
     input.correlationId,
   );
-  const findings = validateCanonicalProject(project);
+  const findings = validateCanonicalProject(project).map((finding) =>
+    deterministicReviewFindingInLanguage(
+      finding,
+      input.responseLanguage ?? project.metadata.outputLanguage,
+    ),
+  );
   const existing = new Set(
     project.reviewFindings.map((finding) => finding.findingId),
   );
@@ -483,7 +507,14 @@ function runReview(project: CanonicalProject, input: DemoActionInput): void {
         finding.findingId === "finding-weak-ac" ||
         finding.findingId === "finding-retention-conflict",
     );
-    project.reviewFindings.push(...structuredClone(seededFindings));
+    project.reviewFindings.push(
+      ...seededFindings.map((finding) =>
+        demoReviewFindingInLanguage(
+          finding,
+          input.responseLanguage ?? project.metadata.outputLanguage,
+        ),
+      ),
+    );
     project.qualityReport = calculateQualityReport(
       project,
       project.reviewFindings,
@@ -585,7 +616,13 @@ function revisePrd(project: CanonicalProject, input: DemoActionInput): void {
         finding.status = "Resolved";
       }
     }
-    const deterministicFindings = validateCanonicalProject(project);
+    const deterministicFindings = validateCanonicalProject(project).map(
+      (finding) =>
+        deterministicReviewFindingInLanguage(
+          finding,
+          input.responseLanguage ?? project.metadata.outputLanguage,
+        ),
+    );
     project.reviewFindings = [
       ...project.reviewFindings.filter(
         (finding) => finding.source !== "Deterministic",
@@ -607,7 +644,10 @@ function revisePrd(project: CanonicalProject, input: DemoActionInput): void {
       version: project.prd.version,
       timestamp: project.prd.updatedAt,
       actor: input.modelActorId ?? "OpenAIModelProvider",
-      changeReason: "Targeted structured live-model revision",
+      changeReason: operationNarrative(
+        "Targeted structured live-model revision",
+        input.responseLanguage ?? project.metadata.outputLanguage,
+      ),
       promptVersion: project.prd.promptVersion,
       model: input.modelActorId ?? null,
       relatedRunId: revisedRun.runId,
@@ -679,7 +719,10 @@ function revisePrd(project: CanonicalProject, input: DemoActionInput): void {
       changeId: "change-weak-ac-001",
       before,
       after: criterion.statement,
-      reason: revision.reason,
+      reason: operationNarrative(
+        revision.reason,
+        input.responseLanguage ?? project.metadata.outputLanguage,
+      ),
       findingIdsAddressed: ["finding-weak-ac"],
       requirementIdMapping: { "REQ-FUN-003": ["REQ-FUN-003"] },
     });
@@ -700,7 +743,10 @@ function revisePrd(project: CanonicalProject, input: DemoActionInput): void {
     version: project.prd.version,
     timestamp: project.prd.updatedAt,
     actor: "MockModelProvider",
-    changeReason: "Targeted acceptance-criteria revision",
+    changeReason: operationNarrative(
+      "Targeted acceptance-criteria revision",
+      input.responseLanguage ?? project.metadata.outputLanguage,
+    ),
     promptVersion: "targeted-revision-v1",
     model: "mock-specbuilder-v1",
     relatedRunId: revisedRun.runId,
