@@ -2,55 +2,6 @@
 html {
   background: var(--bbva-page);
 }
-.brd-example-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--bbva-space-6);
-  padding: var(--bbva-space-5) var(--bbva-space-8);
-  background: var(--bbva-surface);
-  border-bottom: 1px solid var(--bbva-border);
-}
-.brd-example-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--bbva-space-3);
-}
-.brd-example {
-  max-width: 1100px;
-  margin: var(--bbva-space-8) auto;
-  padding: 0 var(--bbva-space-6);
-}
-.brd-example-title,
-.brd-example-section {
-  padding: var(--bbva-space-6);
-  margin-bottom: var(--bbva-space-5);
-  background: var(--bbva-surface);
-  border: 1px solid var(--bbva-border);
-  scroll-margin-top: var(--bbva-space-6);
-}
-.brd-example-index {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--bbva-space-3) var(--bbva-space-5);
-  padding: var(--bbva-space-5) 0;
-  margin-bottom: var(--bbva-space-5);
-}
-.brd-example-prose { white-space: pre-wrap; }
-.brd-example-requirement {
-  border-top: 1px solid var(--bbva-border);
-  padding-top: var(--bbva-space-5);
-  margin-top: var(--bbva-space-5);
-}
-.brd-example-requirement blockquote {
-  border-left: 3px solid var(--bbva-sky);
-  margin: var(--bbva-space-4) 0;
-  padding-left: var(--bbva-space-4);
-}
-@media (max-width: 760px) {
-  .brd-example-header { align-items: flex-start; flex-direction: column; }
-  .brd-example { padding: 0 var(--bbva-space-3); }
-}
 body {
   font-family: var(--bbva-font-body);
   color: var(--bbva-navy);

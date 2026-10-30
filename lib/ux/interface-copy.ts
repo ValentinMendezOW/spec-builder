@@ -2,6 +2,7 @@ import type { UiLanguage } from "@/lib/ux/language";
 
 /** Only explicitly authored interface strings are translated; evidence is never translated. */
 const spanish: Record<string, string> = {
+  "The example BRD could not be opened.": "No se pudo abrir el BRD de ejemplo.",
   Download: "Descargar",
   "The operation could not be completed. Review the original details below.":
     "No se pudo completar la operación. Revisa los detalles originales a continuación.",

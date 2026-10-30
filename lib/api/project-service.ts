@@ -34,6 +34,10 @@ import {
 
 import { startNewVersion } from "@/lib/workflow/start-new-version";
 import { setDocumentLanguage } from "@/lib/workflow/document-language";
+import {
+  createPreparedBrdExample,
+  isPreparedBrdExample,
+} from "@/lib/workflow/prepared-brd-example";
 import { nextDraftVersion } from "@/lib/workflow/artifact-versions";
 import { evaluateCanonicalExportApproval } from "@/lib/workflow/export-approval";
 import {
@@ -784,7 +788,7 @@ export function publicProject(
   project = CanonicalProjectSchema.parse(structuredClone(project));
   refreshIntakeBlockers(project);
   const state = project.workflowRuns.at(-1)?.state ?? "DRAFT_INTAKE";
-  const demoMode = runtimeDemoMode();
+  const demoMode = isPreparedBrdExample(project) || runtimeDemoMode();
   const draftSectionScores = SectionQualityScoreSchema.array().parse(
     calculateSectionQuality(project),
   );
@@ -815,16 +819,30 @@ async function executeProjectActionUnlocked(
   payload: Record<string, unknown> = {},
   options: ProjectActionOptions = {},
 ): Promise<CanonicalProject> {
-  const demoMode = options.demoMode ?? runtimeDemoMode();
+  const configuredDemoMode = options.demoMode ?? runtimeDemoMode();
   const mapped = actionMap[action] ?? (action as DemoAction);
   if (mapped === "generate-jira" || mapped === "jira-dry-run") {
     assertDownstreamDeliveryEnabled();
   }
   if (mapped === "reset") {
+    const existing = await getProject(identifier);
+    if (isPreparedBrdExample(existing)) {
+      await deleteProject(identifier);
+      return persistProjectSnapshot(
+        createPreparedBrdExample(
+          existing.metadata.outputLanguage === "Spanish" ? "es" : "en",
+          {
+            projectId: existing.metadata.projectId,
+            correlationId: options.correlationId,
+          },
+        ),
+      );
+    }
     await deleteProject(identifier);
-    return persistProjectSnapshot(resetProject(demoMode), "demo");
+    return persistProjectSnapshot(resetProject(configuredDemoMode), "demo");
   }
   let current = await getProject(identifier);
+  const demoMode = isPreparedBrdExample(current) || configuredDemoMode;
   const responseLanguage =
     OperationLanguagePayloadSchema.shape.responseLanguage.parse(
       payload.responseLanguage,

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-test("View BRD opens a complete bilingual example from an empty project without changing it", async ({
+// An example opens in the actual authoring workspace, never a simplified renderer.
+test("View BRD opens an independent editable example with the section index and quality scores", async ({
   page,
 }) => {
   const response = await page.request.post("/api/projects", {
@@ -14,47 +15,59 @@ test("View BRD opens a complete bilingual example from an empty project without 
     },
   });
   expect(response.ok()).toBe(true);
-  const created = (await response.json()).data;
-  const id = created.metadata.projectId;
-  const before = (await (await page.request.get(`/api/projects/${id}`)).json())
-    .data;
+  const original = (await response.json()).data;
+  const originalId = original.metadata.projectId;
+  const before = (
+    await (await page.request.get(`/api/projects/${originalId}`)).json()
+  ).data;
   expect(before.prd).toBeNull();
   await page.addInitScript(() =>
     localStorage.setItem("specbuilder-interface-language", "es"),
   );
-  await page.goto(`/?project=${id}&view=project-setup`);
-  let writes = 0;
-  page.on("request", (request) => {
-    if (
-      ["POST", "PATCH", "PUT", "DELETE"].includes(request.method()) &&
-      new URL(request.url()).pathname.startsWith("/api/projects")
-    )
-      writes++;
-  });
-  await expect(page.getByTestId("view-prd")).toBeEnabled();
-  await page.getByTestId("view-prd").click();
-  await expect(page).toHaveURL(/\/examples\/brd\?language=es/);
-  await expect(page.getByTestId("brd-example")).toContainText(
-    "BRD de ejemplo / Solo lectura",
+  await page.goto(`/?project=${originalId}&view=project-setup`);
+  const opened = page.waitForResponse(
+    (value) =>
+      value.url().endsWith("/api/projects/examples/brd") &&
+      value.request().method() === "POST",
   );
-  await expect(
-    page.getByRole("heading", { name: "Resumen ejecutivo", exact: true }),
-  ).toBeVisible();
-  await expect(page.locator(".brd-example-section")).toHaveCount(22);
-  await expect(page.locator(".brd-example-requirement")).toHaveCount(9);
-  await page
-    .getByRole("combobox", { name: "Idioma", exact: true })
-    .selectOption("en");
-  await expect(
-    page.getByRole("heading", { name: "Executive summary", exact: true }),
-  ).toBeVisible();
-  await expect(page.getByTestId("brd-example")).toHaveAttribute("lang", "en");
-  await page
-    .getByRole("link", { name: "Back to project", exact: true })
+  await page.getByTestId("view-prd").click();
+  const createdResponse = await opened;
+  expect(createdResponse.ok()).toBe(true);
+  const example = (await createdResponse.json()).data;
+  const exampleId = example.metadata.projectId;
+  expect(exampleId).not.toBe(originalId);
+  expect(example.prd.status).toBe("Draft");
+  expect(example.approvals).toEqual([]);
+  await expect(page).toHaveURL(
+    new RegExp(`project=${exampleId}.*view=prd-workspace`),
+  );
+  await expect(page.getByTestId("actual-prd-document")).toBeVisible();
+  await expect(page.locator(".prd-sections nav button")).toHaveCount(22);
+  await expect(page.locator(".section-quality")).toHaveCount(22);
+  const section = example.prd.sections[0];
+  await page.getByTestId(`edit-section-${section.sectionId}`).click();
+  const editor = page.locator(".prd-section-editor");
+  const edited = `${section.content}\nAclaración revisada por el equipo de producto.`;
+  await editor.getByRole("textbox").fill(edited);
+  await editor
+    .getByRole("button", { name: "Guardar sección", exact: true })
     .click();
-  await expect(page).toHaveURL(new RegExp(`project=${id}.*view=dashboard`));
-  expect(writes).toBe(0);
-  const after = (await (await page.request.get(`/api/projects/${id}`)).json())
-    .data;
-  expect(after).toEqual(before);
+  await expect(editor).toHaveCount(0);
+  const saved = (
+    await (await page.request.get(`/api/projects/${exampleId}`)).json()
+  ).data;
+  expect(
+    saved.prd.sections.find(
+      (entry: { sectionId: string }) => entry.sectionId === section.sectionId,
+    ).content,
+  ).toBe(edited);
+  expect(saved.modelUsage).toEqual(example.modelUsage);
+  expect(
+    (await (await page.request.get(`/api/projects/${originalId}`)).json()).data,
+  ).toEqual(before);
+  await page.reload();
+  await expect(page.getByTestId("actual-prd-document")).toContainText(
+    "Aclaración revisada por el equipo de producto.",
+  );
+  await expect(page.locator(".section-quality")).toHaveCount(22);
 });

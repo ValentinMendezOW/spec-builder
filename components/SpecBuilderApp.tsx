@@ -1987,6 +1987,43 @@ function SpecBuilderWorkspace() {
     }
   }
 
+  async function openBrd() {
+    if (project.hasPrd) {
+      navigate("prd-workspace");
+      return;
+    }
+    if (loading || operation) return;
+    setOperation("PROJECT_CREATE");
+    setError(null);
+    try {
+      const response = await fetch("/api/projects/examples/brd", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ language: getInterfaceLanguage() }),
+      });
+      const body = (await response.json()) as ApiEnvelope;
+      if (!response.ok)
+        throw new Error(
+          apiMessage(body, "The example BRD could not be opened."),
+        );
+      const example = normalizeProject(body);
+      window.location.assign(
+        `/?project=${encodeURIComponent(example.id)}&view=prd-workspace`,
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "The example BRD could not be opened.",
+      );
+    } finally {
+      setOperation(null);
+    }
+  }
+
   async function openApproval() {
     setError(null);
     setNotice(null);
@@ -2180,13 +2217,7 @@ function SpecBuilderWorkspace() {
           busy={Boolean(operation)}
           onMenu={() => setSidebarOpen(true)}
           onNew={() => navigate("project-setup")}
-          onViewPrd={() => {
-            if (project.hasPrd) navigate("prd-workspace");
-            else
-              window.location.assign(
-                `/examples/brd?language=${language}&project=${encodeURIComponent(project.id)}`,
-              );
-          }}
+          onViewPrd={() => void openBrd()}
           onPersona={setPersona}
         />
 
