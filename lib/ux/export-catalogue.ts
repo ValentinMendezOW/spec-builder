@@ -7,7 +7,7 @@ export const exportItems = [
     kind: "analysis-docx",
     title: "Analysis Document",
     description:
-      "Functional handover from current requirements, decisions and evidence",
+      "Enhanced functional analysis with requirements, decisions, open questions, evidence and approval record",
     format: "DOCX",
     group: "ANALYSIS",
   },
@@ -15,7 +15,7 @@ export const exportItems = [
     kind: "analysis-pdf",
     title: "Analysis Document",
     description:
-      "Functional handover from current requirements, decisions and evidence",
+      "Enhanced functional analysis with requirements, decisions, open questions, evidence and approval record",
     format: "PDF",
     group: "ANALYSIS",
   },

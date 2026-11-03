@@ -130,7 +130,7 @@ test("complete demo journey produces a signed-off BRD package", async ({
   );
   await expect(
     page.getByRole("button", {
-      name: /alta-digital-pyme-quality-guide\.md/i,
+      name: /sme-digital-onboarding-quality-guide\.md/i,
     }),
   ).toBeVisible();
   const pythonSource = page.getByRole("button", {

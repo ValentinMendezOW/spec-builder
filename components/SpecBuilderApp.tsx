@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/components/icons";
 import { matchingExports } from "@/lib/ux/export-catalogue";
+import { currentDemoSourceFilename } from "@/lib/ux/demo-source-files";
 import { deterministicReviewFindingInLanguage } from "@/lib/workflow/operation-narrative-language";
 import { AgentTranslation } from "@/components/AgentTranslation";
 import { OperationMessage } from "@/components/OperationMessage";
@@ -699,10 +700,10 @@ const demoSourcePackFiles = [
   "alta-digital-pyme-product-brief.docx",
   "alta-digital-pyme-architecture-controls-memo.docx",
   "alta-digital-pyme-pilot-operations-plan.docx",
-  "alta-digital-pyme-reference-brd.md",
-  "alta-digital-pyme-quality-guide.md",
-  "alta-digital-pyme-domain-glossary.md",
-  "alta-digital-pyme-control-references.md",
+  "sme-digital-onboarding-reference-brd.md",
+  "sme-digital-onboarding-quality-guide.md",
+  "sme-digital-onboarding-domain-glossary.md",
+  "sme-digital-onboarding-control-references.md",
   "alta-digital-pyme-expediente-service.py",
 ] as const;
 
@@ -3954,7 +3955,9 @@ function SourcesScreen({
     project.state,
   );
   const demoPackLoaded = demoSourcePackFiles.every((filename) =>
-    project.sources.some((source) => source.name === filename),
+    project.sources.some(
+      (source) => currentDemoSourceFilename(source.name) === filename,
+    ),
   );
 
   async function uploadFiles() {
@@ -3987,7 +3990,11 @@ function SourcesScreen({
     try {
       const form = new FormData();
       for (const filename of demoSourcePackFiles) {
-        if (project.sources.some((source) => source.name === filename))
+        if (
+          project.sources.some(
+            (source) => currentDemoSourceFilename(source.name) === filename,
+          )
+        )
           continue;
         const response = await fetch(`/demo-sources/${filename}`);
         if (!response.ok)

@@ -268,6 +268,21 @@ describe("truthful gap ownership and visible export names", () => {
       expect(exact.map((item) => item.title)).toEqual([title, title]);
       expect(exact.map((item) => item.format)).toEqual(["DOCX", "PDF"]);
       expect(
+        exact.every((item) =>
+          item.description.includes(
+            language === "es"
+              ? "Análisis funcional enriquecido"
+              : "Enhanced functional analysis",
+          ),
+        ),
+      ).toBe(true);
+      expect(
+        matchingExports(
+          language,
+          language === "es" ? "preguntas pendientes" : "open questions",
+        ).map((item) => item.kind),
+      ).toEqual(["analysis-docx", "analysis-pdf"]);
+      expect(
         matchingExports(
           language,
           language === "es" ? "Analysis Document" : "Documento de Análisis",

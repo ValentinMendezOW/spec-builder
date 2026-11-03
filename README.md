@@ -67,6 +67,8 @@ The guided setup now saves six short steps on the server so users can return aft
 
 The [ideation and functional analysis update](docs/IDEATION_AND_ANALYSIS.md) groups existing work into **Ideation & definition** and **Requirements generation & review**, adds explicit pending-context notes, and keeps the full section editor. Interface language and document output language are independently selected. Approved versions can be downloaded as an **Analysis Document** in DOCX or a real, paginated PDF, both derived from the same current-cycle data without model calls. No additional database migration is needed for this update.
 
+This is an additional **enhanced functional Analysis Document**, bringing together requirements, source evidence, human decisions, open questions, quality findings and the version's approval record. It complements the existing outputs; it does not assert conformity with an officially validated bank template or claim measured quality gains.
+
 ## Environment variables
 
 Copy `.env.example` to `.env`. Never commit `.env` or place secrets in a `NEXT_PUBLIC_*` variable.

@@ -30,7 +30,11 @@ Before a document exists, changing its output preference uses the existing valid
 
 One deterministic block model in `lib/exports/analysis-document.ts` supplies both renderers. It consolidates current project/version identity, objectives, scope, actors/journeys, requirements, evidence, questions, human contributions/decisions, assumptions, dependencies, risks and quality findings. Missing information is explicit. Archived intake cycles are never merged into the current document. Stored passages and citations keep their literal language; template labels use the canonical document language.
 
+For a client presentation, this can be described as an **enhanced Analysis Document**: the enhancement is the consolidation of functional requirements with exact evidence, human decisions, unresolved questions, quality findings and the source version's approval record. It is an additional output alongside the existing BRD/PRD, traceability, quality and audit exports. It is not a claim of measured quality improvement, complete impact analysis or compliance with an officially validated bank template.
+
 Both route kinds pass through `generateCanonicalExports` and the existing exact-version export approval check. They do not mutate the project, write audit events or invoke a provider. Invalidated approval cannot authorize a download. Normal format-specific downloads avoid creating unrelated PDF files.
+
+The four Markdown files in the downloadable synthetic source pack now use the English `sme-digital-onboarding-` prefix. Historical download URLs redirect to the renamed files, and loading the source pack recognizes old filenames already stored in a project instead of importing duplicates. Stored source records, document names, literal citations and uploaded customer filenames are not rewritten.
 
 ### PDF deployment decision
 

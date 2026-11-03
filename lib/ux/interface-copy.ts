@@ -21,8 +21,8 @@ const spanish: Record<string, string> = {
     "No se pudo descargar el documento de análisis.",
   "Preparing analysis document download…":
     "Preparando la descarga del documento de análisis…",
-  "Functional handover from current requirements, decisions and evidence":
-    "Traspaso funcional de los requerimientos, decisiones y evidencias del ciclo actual",
+  "Enhanced functional analysis with requirements, decisions, open questions, evidence and approval record":
+    "Análisis funcional enriquecido con requerimientos, decisiones, preguntas pendientes, evidencia y registro de aprobación",
   ANALYSIS: "ANÁLISIS",
   "Start a new PRD version": "Iniciar una nueva versión del PRD",
   "The example BRD could not be opened.": "No se pudo abrir el BRD de ejemplo.",

@@ -60,4 +60,6 @@ Changing the approved document requires a new version and its own review/approva
 
 Open **Exports** and download an approved BRD or inspect the disabled controls and their server reason. DOCX, readable BRD, traceability, quality, audit and metrics all use the canonical version and matching approval gate.
 
+Also show **Analysis Document** in DOCX and PDF. Describe it as an enhanced functional analysis document: it consolidates requirements, exact source evidence, human decisions, open questions, quality findings and the version's approval record. It is an additional handover output, not a replacement for the BRD and not a claim of conformance with an officially validated bank template. In Spanish the same output appears as **Documento de Análisis**; its document language remains independent of the interface language.
+
 Open **Run history & metrics** to compare saved versions, source context and actual recorded changes. Demo metrics remain labelled simulated. Direct downloads do not claim a saved completed export event unless that workflow event was recorded. Acting-role labels remain demonstration attribution, not authenticated production identity.

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { demoMarkdownSourceRenames } from "./lib/ux/demo-source-files";
 
 const devEval = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
 
@@ -10,6 +11,12 @@ const nextConfig: NextConfig = {
     "/api/projects/*/exports": ["./lib/exports/fonts/*.ttf"],
   },
   experimental: { serverActions: { bodySizeLimit: "10mb" } },
+  redirects: async () =>
+    Object.entries(demoMarkdownSourceRenames).map(([previous, current]) => ({
+      source: `/demo-sources/${previous}`,
+      destination: `/demo-sources/${current}`,
+      permanent: true,
+    })),
   headers: async () => [
     {
       source: "/(.*)",
