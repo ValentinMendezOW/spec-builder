@@ -1,0 +1,107 @@
+.presentation-guide {
+  margin: 18px 24px 0;
+  border: 1px solid var(--bbva-border-strong);
+  border-left: 3px solid var(--bbva-action);
+  background: var(--bbva-surface);
+}
+.presentation-guide summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  cursor: pointer;
+  color: var(--bbva-navy);
+  font-size: 13px;
+}
+.presentation-guide summary > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.presentation-guide summary::after {
+  content: "+";
+  color: var(--bbva-action);
+}
+.presentation-guide details[open] > summary::after {
+  content: "−";
+}
+.presentation-guide__body {
+  padding: 0 16px 12px;
+}
+.presentation-guide__body > p {
+  color: var(--bbva-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0 0 12px;
+}
+.presentation-guide nav {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.presentation-guide nav button {
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--bbva-border);
+  border-radius: var(--bbva-radius-control);
+  background: var(--bbva-surface);
+  color: var(--bbva-muted);
+  font-size: 11px;
+}
+.presentation-guide nav button[aria-current="step"] {
+  color: var(--bbva-action);
+  border-color: var(--bbva-action);
+  background: var(--bbva-info-bg);
+}
+.presentation-guide nav button > span {
+  font-weight: var(--bbva-weight-medium);
+}
+.presentation-guide__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.presentation-guide__actions .button {
+  min-height: 34px;
+  font-size: 12px;
+}
+.presentation-guide__actions .button--primary {
+  margin-left: auto;
+}
+.presentation-guide .presentation-guide__hint {
+  margin: 10px 0 0;
+  font-size: 11px;
+}
+.presentation-guide :focus-visible {
+  outline: 3px solid var(--bbva-focus);
+  outline-offset: 2px;
+}
+@media (max-width: 850px) {
+  .presentation-guide nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .presentation-guide {
+    margin: 12px 16px 0;
+  }
+  .presentation-guide summary {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .presentation-guide nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .presentation-toggle > span {
+    display: none;
+  }
+  .presentation-guide__actions .button--primary {
+    margin-left: 0;
+  }
+}

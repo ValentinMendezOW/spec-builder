@@ -59,7 +59,7 @@ The seed creates the **Alta Digital PyME: Expediente Unico** project. The full d
 6. Resolve or explicitly record any human-owned decision before the named BA/SME signs off the exact version.
 7. Download the BRD, traceability, quality, metrics, and audit package.
 
-Use [the timed demo script](docs/DEMO_SCRIPT.md) for a client presentation.
+Use [the timed demo script](docs/DEMO_SCRIPT.md) for a client presentation. **Presentation mode** opens a compact six-stop guide; **Open prepared example** creates an isolated editable draft with fixed results, and **Full workspace** returns to the complete interface without losing edits.
 
 The [13 October workshop changes](docs/workshop-feedback.md) add full-draft and section feedback, quality ratings, actionable findings, and BRD version comparisons in Run history. Changed contributor context is checked for consistency before the first draft. Approval and export remain separate human decisions.
 

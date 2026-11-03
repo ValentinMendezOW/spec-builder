@@ -1,5 +1,19 @@
 # Seven-minute guided BRD demo
 
+## Presentation mode: the reliable walkthrough
+
+For a concise client presentation, choose **Presentation mode / Modo presentación** beside View BRD. Choose **Open prepared example / Abrir ejemplo preparado** to create a separate, editable Alta Digital PyME example with fixed results and no live-model wait. This action preserves the current project. The prepared example is a draft, not an approval or a claim of live generation.
+
+Use the six numbered stops: business need, evidence, outstanding decisions, editable BRD, quality, and the functional handover. Stops only navigate; they never answer questions, run a model, change quality scores or grant approvals. The compact guide replaces repetitive progress panels while it is open and can be collapsed. **Full workspace / Espacio completo** restores the normal interface on the same project, including all edits and the original section index, scores and evidence controls. The guide position survives reload in the same browser tab.
+
+To demonstrate early ideation, choose **Show prefilled setup / Mostrar configuración prellenada**. The existing six-step form starts with the editable synthetic example when no saved setup exists. Existing saved inputs are preserved; use the form's fill-empty action if needed. This is the full setup flow, not a second questionnaire. It requires no typing to show the prepared fields, and does not silently confirm the example's business facts.
+
+For tomorrow's short walkthrough, use the prepared example and show the approval gate honestly. If you need to demonstrate actual downloads, complete a named human review and approval during rehearsal in that isolated example and keep it available in a second tab; use the same version for the presentation. Never replace that gate with a simulated completed state. Live generation is optional and variable, and should not be the critical path of the timed demonstration.
+
+For a Spanish presentation, the new example contains the authored Spanish BRD. Historical agent questions can retain their original English wording: select **Traducir al español** on the question you show, then **Ver original** or **Ver traducción** to compare. In English the controls are **Translate to English**, **Show original** and **Show translation**. These are labelled reading translations; sources and human responses remain original. Rehearse the selected question because offline translation supports the curated fixture, not arbitrary new text.
+
+The guide can also be opened with `?presentation=1` on an existing project URL. Interface and document-language preferences remain independent; creating a new prepared example uses the chosen interface language to select its authored English or Spanish fixture. It does not translate an existing document.
+
 ## Prepare and verify
 
 Use an isolated demo database and `DEMO_MODE=true`, `NEXT_PUBLIC_ENABLE_DOWNSTREAM_DELIVERY=false`, `JIRA_WRITE_ENABLED=false`, with the provider key unset. Demo discovery, drafting and review use deterministic fixtures; they make no external model or connector calls. Keep voice input disabled at its existing feature boundary.

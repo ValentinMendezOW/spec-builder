@@ -2,6 +2,8 @@ import type { UiLanguage } from "@/lib/ux/language";
 
 /** Only explicitly authored interface strings are translated; evidence is never translated. */
 const spanish: Record<string, string> = {
+  "Presentation mode": "Modo presentación",
+  "Full workspace": "Espacio completo",
   "Ideation & definition": "Ideación y definición",
   "Requirements generation & review": "Generación y revisión de requerimientos",
   "Document language": "Idioma del documento",
@@ -1307,6 +1309,11 @@ export function interfaceText(language: UiLanguage, text: string): string {
         `Revisa los bloqueos antes de autorizar un borrador del ${artifact}`,
     ],
     [/^Review \/ (BRD|PRD)$/, (artifact) => `Revisión / ${artifact}`],
+    [
+      /^Review (\d+) unresolved conflicts?$/,
+      (count) =>
+        `Revisar ${count} ${count === "1" ? "conflicto pendiente" : "conflictos pendientes"}`,
+    ],
     [/^(BRD|PRD) workspace$/, (artifact) => `Espacio del ${artifact}`],
     [
       /^The (BRD|PRD) will appear here after source review and clarification\.$/,

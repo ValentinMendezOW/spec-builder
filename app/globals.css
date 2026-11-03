@@ -4902,6 +4902,10 @@ p {
     flex-direction: column;
     padding: 10px 14px;
   }
+  .prd-toolbar .version-control {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
   .prd-layout {
     display: block;
     height: auto;

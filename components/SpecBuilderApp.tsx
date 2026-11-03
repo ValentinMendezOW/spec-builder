@@ -23,6 +23,11 @@ import { SourcesTraceability } from "@/components/SourcesTraceability";
 import { QualityActions } from "@/components/QualityActions";
 import { WorkflowProgress } from "@/components/WorkflowProgress";
 import { ExperiencePhases } from "@/components/ExperiencePhases";
+import {
+  PresentationGuide,
+  usePresentationGuide,
+} from "@/components/PresentationGuide";
+import { presentationStepForView } from "@/lib/ux/presentation-guide";
 import { experiencePhase, phaseLabel } from "@/lib/ux/experience-phases";
 import { useModalFocus } from "@/components/use-modal-focus";
 import {
@@ -1645,6 +1650,7 @@ export function SpecBuilderApp() {
 function SpecBuilderWorkspace() {
   const ui = useInterfaceText();
   const { language } = useInterfaceLanguage();
+  const presentation = usePresentationGuide();
   const [activeView, setActiveView] = useState<View>("dashboard");
   const [selectedWorkflowStep, setSelectedWorkflowStep] = useState<
     number | null
@@ -1959,8 +1965,8 @@ function SpecBuilderWorkspace() {
     }
   }
 
-  async function openBrd() {
-    if (project.hasPrd) {
+  async function openBrd(preparedExample = false) {
+    if (project.hasPrd && !preparedExample) {
       navigate("prd-workspace");
       return;
     }
@@ -1983,7 +1989,7 @@ function SpecBuilderWorkspace() {
         );
       const example = normalizeProject(body);
       window.location.assign(
-        `/?project=${encodeURIComponent(example.id)}&view=prd-workspace`,
+        `/?project=${encodeURIComponent(example.id)}&view=${preparedExample ? "dashboard" : "prd-workspace"}${presentation.enabled ? "&presentation=1" : ""}`,
       );
     } catch (cause) {
       setError(
@@ -2191,14 +2197,23 @@ function SpecBuilderWorkspace() {
           onNew={() => navigate("project-setup")}
           onViewPrd={() => void openBrd()}
           onPersona={setPersona}
+          presentationEnabled={presentation.enabled}
+          onPresentation={() =>
+            presentation.update({
+              ...presentation,
+              enabled: !presentation.enabled,
+            })
+          }
         />
 
-        <WorkflowJourney
-          activeView={activeView}
-          selectedStep={selectedWorkflowStep}
-          project={project}
-          onNavigate={(view, step) => navigate(view, {}, step)}
-        />
+        {!presentation.enabled ? (
+          <WorkflowJourney
+            activeView={activeView}
+            selectedStep={selectedWorkflowStep}
+            project={project}
+            onNavigate={(view, step) => navigate(view, {}, step)}
+          />
+        ) : null}
 
         {(error || notice) && (
           <div
@@ -2229,24 +2244,44 @@ function SpecBuilderWorkspace() {
             <WorkspaceSkeleton />
           ) : (
             <>
-              <ExperiencePhases
-                state={project.state}
-                hasDocument={project.hasPrd}
-                selectedView={activeView}
-                workspace={project.workspace}
-                operation={operation}
-                language={language}
-                onNavigate={(phase) =>
-                  navigate(
-                    phase === "definition"
-                      ? "readiness"
-                      : project.hasPrd
-                        ? "prd-workspace"
-                        : "readiness",
-                  )
-                }
-              />
-              {activeView !== "project-setup" ? (
+              {presentation.enabled ? (
+                <PresentationGuide
+                  language={language}
+                  step={presentationStepForView(activeView, presentation.step)}
+                  busy={loading || Boolean(operation)}
+                  hasDocument={project.hasPrd}
+                  onStep={(step) =>
+                    presentation.update({ enabled: true, step })
+                  }
+                  onNavigate={navigate}
+                  onExample={() => {
+                    presentation.update({ enabled: true, step: 0 });
+                    void openBrd(true);
+                  }}
+                  onExit={() =>
+                    presentation.update({ ...presentation, enabled: false })
+                  }
+                />
+              ) : (
+                <ExperiencePhases
+                  state={project.state}
+                  hasDocument={project.hasPrd}
+                  selectedView={activeView}
+                  workspace={project.workspace}
+                  operation={operation}
+                  language={language}
+                  onNavigate={(phase) =>
+                    navigate(
+                      phase === "definition"
+                        ? "readiness"
+                        : project.hasPrd
+                          ? "prd-workspace"
+                          : "readiness",
+                    )
+                  }
+                />
+              )}
+              {activeView !== "project-setup" && !presentation.enabled ? (
                 <div
                   className="saved-content-language"
                   data-testid="saved-content-language"
@@ -2309,28 +2344,30 @@ function SpecBuilderWorkspace() {
                   ) : null}
                 </div>
               ) : null}
-              {project.workspace && activeView !== "project-setup" && (
-                <WorkflowProgress
-                  workspace={project.workspace}
-                  project={project.canonical ?? undefined}
-                  language={language}
-                  onNavigate={navigateEvidence}
-                  onStage={(stage) =>
-                    navigate(
-                      stage === "discovery"
-                        ? "readiness"
-                        : stage === "drafting"
-                          ? project.hasPrd
-                            ? "prd-workspace"
-                            : "readiness"
-                          : stage === "export"
-                            ? "exports"
-                            : "quality-review",
-                    )
-                  }
-                  onExport={() => navigate("exports")}
-                />
-              )}
+              {project.workspace &&
+                activeView !== "project-setup" &&
+                !presentation.enabled && (
+                  <WorkflowProgress
+                    workspace={project.workspace}
+                    project={project.canonical ?? undefined}
+                    language={language}
+                    onNavigate={navigateEvidence}
+                    onStage={(stage) =>
+                      navigate(
+                        stage === "discovery"
+                          ? "readiness"
+                          : stage === "drafting"
+                            ? project.hasPrd
+                              ? "prd-workspace"
+                              : "readiness"
+                            : stage === "export"
+                              ? "exports"
+                              : "quality-review",
+                      )
+                    }
+                    onExport={() => navigate("exports")}
+                  />
+                )}
               {activeView === "dashboard" && (
                 <DashboardScreen {...screenProps} />
               )}
@@ -2560,6 +2597,8 @@ function Topbar({
   onNew,
   onViewPrd,
   onPersona,
+  presentationEnabled,
+  onPresentation,
 }: {
   project: DemoProject;
   persona: string;
@@ -2569,6 +2608,8 @@ function Topbar({
   onNew: () => void;
   onViewPrd: () => void;
   onPersona: (value: string) => void;
+  presentationEnabled: boolean;
+  onPresentation: () => void;
 }) {
   const ui = useInterfaceText();
   const { language } = useInterfaceLanguage();
@@ -2667,6 +2708,20 @@ function Topbar({
           </div>
         </div>
         <div className="project-context-actions">
+          <Button
+            className="presentation-toggle"
+            icon="layers"
+            onClick={onPresentation}
+            data-testid="presentation-toggle"
+            aria-pressed={presentationEnabled}
+            aria-label={ui(
+              presentationEnabled ? "Full workspace" : "Presentation mode",
+            )}
+          >
+            <span>
+              {ui(presentationEnabled ? "Full workspace" : "Presentation mode")}
+            </span>
+          </Button>
           <Button
             className="view-prd-button"
             icon="clipboard"
@@ -5684,9 +5739,9 @@ function PrdWorkspaceScreen({
                   })
             }
           >
-            {ui(" Review ")}
-            {conflictCount} {ui(" unresolved conflict ")}
-            {conflictCount === 1 ? "" : ui("s")}
+            {ui(
+              `Review ${conflictCount} unresolved conflict${conflictCount === 1 ? "" : "s"}`,
+            )}
           </Button>
         ) : null}
       </div>
@@ -5781,7 +5836,7 @@ function PrdWorkspaceScreen({
               <h2>{project.prdTitle}</h2>
               <p>
                 {ui(" Version ")}
-                {project.version} / {project.approval} /{" "}
+                {project.version} / {ui(project.approval)} /{" "}
                 {project.prdSections.length} {ui(" sections ")}
               </p>
             </div>
