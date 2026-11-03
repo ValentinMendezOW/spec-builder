@@ -46,6 +46,8 @@ test("a fresh editable example completes every setup step without typing or gran
     .click();
   await expect(setup.locator('[name="outputLanguage"]')).toHaveValue("English");
   await page.getByTestId("interface-language").selectOption("es");
+  await expect(setup.locator('[name="outputLanguage"]')).toHaveValue("English");
+  await setup.locator('[name="outputLanguage"]').selectOption("Spanish");
   await expect(setup.locator('[name="outputLanguage"]')).toHaveValue("Spanish");
   await expect(setup.locator('[name="inScope"]')).toHaveValue(
     createOnboardingExample("es").inScope,
@@ -247,7 +249,7 @@ test("existing saved context remains literal until fill-empty is requested and s
   const before = (
     await (await request.get(`/api/onboarding/${draftId}`)).json()
   ).data.draft;
-  expect(before).toEqual({ ...savedDraft, outputLanguage: "English" });
+  expect(before).toEqual(savedDraft);
   await setup
     .getByRole("button", {
       name: "Fill empty fields with example",

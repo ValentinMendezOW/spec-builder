@@ -38,12 +38,14 @@
     "verify": "corepack pnpm lint && corepack pnpm typecheck && corepack pnpm test && corepack pnpm eval && corepack pnpm build"
   },
   "dependencies": {
+    "@pdf-lib/fontkit": "1.1.1",
     "@prisma/client": "6.19.1",
     "docx": "9.5.1",
     "mammoth": "1.11.0",
     "next": "16.2.10",
     "openai": "6.48.0",
     "papaparse": "5.5.3",
+    "pdf-lib": "1.17.1",
     "pdf-parse": "1.1.1",
     "pino": "9.9.5",
     "react": "19.2.7",

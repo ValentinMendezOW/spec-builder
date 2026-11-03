@@ -13,6 +13,9 @@ import {
   toJiraApiPayload,
 } from "@/lib/jira";
 import { prdToDocx } from "./docx";
+import { composeAnalysisDocument } from "./analysis-document";
+import { analysisToDocx } from "./analysis-docx";
+import { analysisToPdf } from "./analysis-pdf";
 import {
   prdToHtml,
   prdToMarkdown,
@@ -47,6 +50,7 @@ export function safeExportBasename(value: string): string {
 export async function generateCanonicalExports(
   project: CanonicalProject,
   exportedAt: string,
+  requestedKind?: string,
 ): Promise<GeneratedExport[]> {
   assertCanonicalExportApproval(project);
   const prd = project.prd;
@@ -65,6 +69,28 @@ export async function generateCanonicalExports(
     })),
   };
   const base = safeExportBasename(project.metadata.name);
+  const analysisExports: GeneratedExport[] = [];
+  if (
+    !requestedKind ||
+    requestedKind === "analysis-docx" ||
+    requestedKind === "analysis-pdf"
+  ) {
+    const analysis = composeAnalysisDocument(project);
+    if (!requestedKind || requestedKind === "analysis-docx")
+      analysisExports.push({
+        filename: `${base}-analysis-document.docx`,
+        mimeType:
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        content: await analysisToDocx(analysis),
+      });
+    if (!requestedKind || requestedKind === "analysis-pdf")
+      analysisExports.push({
+        filename: `${base}-analysis-document.pdf`,
+        mimeType: "application/pdf",
+        content: await analysisToPdf(analysis),
+      });
+    if (requestedKind) return analysisExports;
+  }
   const jira = createJiraCsvExport(project.jiraWorkItems, {
     exportedAt,
     filenameBase: `${base}-jira-import`,
@@ -81,6 +107,7 @@ export async function generateCanonicalExports(
   const quality = project.qualityReport;
   const exportedQuality = quality ? qualityReportForExport(quality) : null;
   return [
+    ...analysisExports,
     {
       filename: `${base}-${artifactSlug}.md`,
       mimeType: "text/markdown; charset=utf-8",

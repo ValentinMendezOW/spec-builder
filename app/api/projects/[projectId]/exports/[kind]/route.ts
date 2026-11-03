@@ -11,6 +11,8 @@ import { artifactSlug } from "@/lib/product-scope";
 type Context = { params: Promise<{ projectId: string; kind: string }> };
 
 const suffixes: Record<string, string> = {
+  "analysis-docx": "-analysis-document.docx",
+  "analysis-pdf": "-analysis-document.pdf",
   "prd-markdown": `-${artifactSlug}.md`,
   "prd-docx": `-${artifactSlug}.docx`,
   "prd-html": `-${artifactSlug}.html`,
@@ -47,6 +49,7 @@ export async function GET(request: Request, context: Context) {
     const exports = await generateCanonicalExports(
       project,
       new Date().toISOString(),
+      kind,
     );
     const selected =
       kind === "quality-html"

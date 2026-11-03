@@ -2,6 +2,27 @@ import type { UiLanguage } from "@/lib/ux/language";
 
 /** Only explicitly authored interface strings are translated; evidence is never translated. */
 const spanish: Record<string, string> = {
+  "Ideation & definition": "Ideación y definición",
+  "Requirements generation & review": "Generación y revisión de requerimientos",
+  "Document language": "Idioma del documento",
+  "Document language is independent of the interface. Saved versions keep their original content.":
+    "El idioma del documento es independiente de la interfaz. Las versiones guardadas conservan su contenido original.",
+  "Exports use the language of the saved document, even when the next version preference differs.":
+    "Las exportaciones usan el idioma del documento guardado, aunque la preferencia para la próxima versión sea diferente.",
+  "Change language in a new version": "Cambiar idioma en una nueva versión",
+  "Ready to draft does not mean approved":
+    "Preparado para redactar no significa aprobado",
+  "Resolve the definition questions before drafting. Drafting permission does not clear approval or export blockers.":
+    "Resuelve las preguntas de definición antes de redactar. La autorización para redactar no elimina los bloqueos de aprobación o exportación.",
+  "Analysis Document": "Documento de Análisis",
+  "The analysis document could not be downloaded.":
+    "No se pudo descargar el documento de análisis.",
+  "Preparing analysis document download…":
+    "Preparando la descarga del documento de análisis…",
+  "Functional handover from current requirements, decisions and evidence":
+    "Traspaso funcional de los requerimientos, decisiones y evidencias del ciclo actual",
+  ANALYSIS: "ANÁLISIS",
+  "Start a new PRD version": "Iniciar una nueva versión del PRD",
   "The example BRD could not be opened.": "No se pudo abrir el BRD de ejemplo.",
   Download: "Descargar",
   "The operation could not be completed. Review the original details below.":
@@ -271,8 +292,6 @@ const spanish: Record<string, string> = {
     "Espera a que termine la operación en curso antes de cambiar el idioma del BRD.",
   "The next BRD will be generated in the selected language.":
     "El siguiente BRD se generará en el idioma seleccionado.",
-  "The BRD language follows the EN/ES selector in the header.":
-    "El idioma del BRD sigue la selección EN/ES de la cabecera.",
   "Save the current document snapshot before starting another version.":
     "Guarda la versión actual del documento antes de iniciar otra versión.",
   "Update stakeholder input before generating the first draft.":

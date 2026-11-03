@@ -33,8 +33,13 @@ test("View BRD opens an independent editable example with the section index and 
   await page.getByTestId("view-prd").click();
   const createdResponse = await opened;
   expect(createdResponse.ok()).toBe(true);
-  const example = (await createdResponse.json()).data;
-  const exampleId = example.metadata.projectId;
+  // The action navigates to the new project immediately; obtain the saved
+  // resource after navigation rather than reading an evicted response body.
+  await expect(page).toHaveURL(/project=[^&]+.*view=prd-workspace/);
+  const exampleId = new URL(page.url()).searchParams.get("project")!;
+  const example = (
+    await (await page.request.get(`/api/projects/${exampleId}`)).json()
+  ).data;
   expect(exampleId).not.toBe(originalId);
   expect(example.prd.status).toBe("Draft");
   expect(example.approvals).toEqual([]);

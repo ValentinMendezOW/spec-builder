@@ -205,6 +205,130 @@
   color: var(--bbva-muted);
   font-size: 12px;
 }
+.saved-content-language {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.saved-content-language label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: var(--bbva-weight-medium);
+}
+.saved-content-language select {
+  padding: 7px 10px;
+  border: 1px solid var(--bbva-border-strong);
+  border-radius: var(--bbva-radius-control);
+  background: var(--bbva-surface);
+}
+.experience-phases {
+  margin-bottom: 18px;
+}
+.experience-phases__choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--bbva-border);
+  background: var(--bbva-surface);
+}
+.experience-phases__choices > button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: transparent;
+  color: var(--bbva-muted);
+  text-align: left;
+  min-width: 0;
+}
+.experience-phases__choices > button + button {
+  border-inline-start: 1px solid var(--bbva-border);
+}
+.experience-phases__choices > button[data-current="true"] {
+  background: var(--bbva-info-bg);
+  color: var(--bbva-navy);
+}
+.experience-phases__choices > button[aria-current="location"] {
+  box-shadow: inset 3px 0 var(--bbva-action);
+}
+.experience-phases__choices small {
+  display: block;
+  font-size: 11px;
+  margin-top: 4px;
+}
+.experience-phases__number {
+  font-size: 18px;
+  font-weight: var(--bbva-weight-medium);
+}
+.experience-phases__selected {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--bbva-action);
+}
+.experience-phases > p {
+  margin: 7px 0 0;
+  font-size: 11px;
+  color: var(--bbva-muted);
+}
+.workflow-journey.workflow-journey--phases {
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.workflow-journey__phase {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.workflow-journey__phase > span {
+  display: block;
+  color: var(--bbva-muted);
+  font-size: 10px;
+  padding: 0 6px 4px;
+}
+.workflow-journey__phase > div {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.experience-phases :focus-visible,
+.saved-content-language :focus-visible {
+  outline: 3px solid var(--bbva-focus);
+  outline-offset: 2px;
+}
+.generation-boundary {
+  margin: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--bbva-border-strong);
+  background: var(--bbva-info-bg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.generation-boundary p {
+  margin-bottom: 0;
+  font-size: 12px;
+  color: var(--bbva-muted);
+}
+.generation-boundary h2 {
+  font-size: 16px;
+}
+@media (max-width: 700px) {
+  .experience-phases__choices {
+    grid-template-columns: 1fr;
+  }
+  .experience-phases__choices > button + button {
+    border-inline-start: 0;
+    border-top: 1px solid var(--bbva-border);
+  }
+  .generation-boundary {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
 .clarification-batch {
   padding: 24px;
 }

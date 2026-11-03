@@ -80,7 +80,10 @@ test("EN/ES switches authored discovery copy, persists after reload and preserve
     "Descubrimiento y aclaraciones",
   );
   await expect(page.getByTestId("saved-content-language")).toContainText(
-    "El próximo BRD se generará en español.",
+    "El idioma del documento es independiente de la interfaz.",
+  );
+  await expect(page.getByTestId("project-output-language")).toHaveValue(
+    "English",
   );
   await expect(page.getByTestId("clarification-chat")).toContainText("Alcance");
   await expect(page.getByTestId("clarification-chat")).toContainText(
@@ -103,11 +106,19 @@ test("EN/ES switches authored discovery copy, persists after reload and preserve
   await expect(page.getByTestId("page-title")).toHaveText(
     "Readiness & clarifications",
   );
-  await expect(page.getByTestId("saved-content-language")).toHaveCount(0);
+  await expect(page.getByTestId("saved-content-language")).toContainText(
+    "Document language is independent of the interface.",
+  );
+  await expect(page.getByTestId("project-output-language")).toHaveValue(
+    "English",
+  );
   await expect(page.getByTestId("chat-input")).toHaveValue(written);
   await selector.selectOption("es");
   await page.reload();
   await expect(selector).toHaveValue("es");
+  await expect(page.getByTestId("project-output-language")).toHaveValue(
+    "English",
+  );
   await expect(page.getByTestId("page-title")).toHaveText(
     "Descubrimiento y aclaraciones",
   );

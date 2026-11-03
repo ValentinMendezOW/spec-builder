@@ -6,7 +6,12 @@ import {
   OnboardingDraftSchema,
   type OnboardingDraft,
 } from "@/lib/api/onboarding-schema";
-import { activeTemplateId } from "@/lib/product-scope";
+import { activeTemplateId, artifactLabel } from "@/lib/product-scope";
+import {
+  onboardingUnknownTopics,
+  recordOnboardingUnknown,
+  type OnboardingUnknownTopic,
+} from "@/lib/ux/onboarding-guidance";
 import {
   createOnboardingExample,
   fillEmptyOnboardingFields,
@@ -141,6 +146,7 @@ export function GuidedOnboarding({
   const [validation, setValidation] = useState(false);
   const [creating, setCreating] = useState(false);
   const [exampleApplied, setExampleApplied] = useState(false);
+  const [pendingNoteError, setPendingNoteError] = useState(false);
   const currentLanguage = useRef(language);
   const exampleOwnership = useRef<OnboardingExampleOwnership>({});
   const draftRef = useRef(draft);
@@ -182,6 +188,11 @@ export function GuidedOnboarding({
     quality: t("Quality Guide", "Guía de calidad"),
   };
   const stepIndex = onboardingSteps.indexOf(draft.step);
+  const unknownTopics = onboardingUnknownTopics(draft, language);
+  const recordedUnknowns = unknownTopics.filter((topic) => topic.recorded);
+  const visibleUnknowns = recordedUnknowns.filter(
+    (topic) => draft.step === "quality" || topic.step === draft.step,
+  );
   const disabled =
     !ready || Boolean(busy) || creating || saveStatus === "conflict";
 
@@ -423,8 +434,6 @@ export function GuidedOnboarding({
         exampleOwnership.current,
         language,
       );
-      localized.draft.outputLanguage =
-        language === "es" ? "Spanish" : "English";
       if (JSON.stringify(localized.draft) !== JSON.stringify(draftRef.current))
         update(localized.draft, localized.ownership);
     }, 0);
@@ -433,9 +442,24 @@ export function GuidedOnboarding({
 
   function go(step: Step) {
     setValidation(false);
+    setPendingNoteError(false);
     update({ step });
     void persist();
     requestAnimationFrame(() => heading.current?.focus());
+  }
+
+  function recordUnknown(topic: OnboardingUnknownTopic) {
+    const next = recordOnboardingUnknown(draftRef.current, topic, language);
+    setPendingNoteError(next === null);
+    const field = unknownTopics.find((item) => item.id === topic)?.field;
+    if (next && field) update({ [field]: next[field] });
+  }
+
+  function goToTopic(step: Step, field: string) {
+    go(step);
+    requestAnimationFrame(() =>
+      document.getElementById(`onboarding-${field}`)?.focus(),
+    );
   }
 
   async function nextStep() {
@@ -564,7 +588,7 @@ export function GuidedOnboarding({
       <header className="guided-onboarding__header">
         <div>
           <p className="guided-onboarding__eyebrow">
-            {t("Start your BRD", "Comienza tu BRD")}
+            {t("Ideation & definition", "Ideación y definición")}
           </p>
           <h1 id="guided-onboarding-title">
             {t(
@@ -575,7 +599,7 @@ export function GuidedOnboarding({
           <p>
             {t(
               "Tell us what needs to change. You can refine the details with contributors before drafting.",
-              "Cuéntanos qué debe cambiar. Podrás precisar los detalles con los colaboradores antes de redactar.",
+              "Cuéntanos qué debe cambiar. Podrás precisar los detalles con los participantes antes de redactar.",
             )}
           </p>
         </div>
@@ -741,6 +765,10 @@ export function GuidedOnboarding({
                       "Applicants repeat document uploads when switching channels. This delays approval.",
                       "Los solicitantes vuelven a subir documentos al cambiar de canal. Esto retrasa la aprobación.",
                     ),
+                    hint: t(
+                      "Describe what happens today, who is affected, and the observation or evidence behind it. Keep the proposed feature in the scope step.",
+                      "Describe qué pasa hoy, a quién afecta y qué observación o evidencia lo respalda. Deja la funcionalidad propuesta para el paso de alcance.",
+                    ),
                   },
                 )}
               </>
@@ -802,7 +830,7 @@ export function GuidedOnboarding({
                   <small id="onboarding-audience-hint">
                     {t(
                       "One group per line, up to 100 groups and 200 characters per group. For example: applicants; operations reviewers.",
-                      "Un grupo por línea, hasta 100 grupos y 200 caracteres por grupo. Por ejemplo: solicitantes; revisores de operaciones.",
+                      "Un grupo por línea, hasta 100 grupos y 200 caracteres por grupo. Incluye usuarios, segmentos de clientes y equipos operativos afectados.",
                     )}
                   </small>
                   {draft.targetAudience.length > 100 ||
@@ -838,6 +866,10 @@ export function GuidedOnboarding({
                     example: t(
                       "Mobile and web onboarding, document validation, and exception handoff.",
                       "Alta en móvil y web, validación de documentos y derivación de excepciones.",
+                    ),
+                    hint: t(
+                      "Describe the proposed functionality, channels, known product rules, exceptions and dependencies. Identify whose decision or source supports each rule. Mark anything uncertain as pending.",
+                      "Describe la funcionalidad propuesta, canales, reglas conocidas, excepciones y dependencias. Indica qué decisión o fuente respalda cada regla. Marca como pendiente lo que no sepas.",
                     ),
                   },
                 )}
@@ -916,8 +948,8 @@ export function GuidedOnboarding({
                   </summary>
                   <p>
                     {t(
-                      "The BRD language follows the EN/ES selector in the header. Existing source excerpts and saved versions retain their wording.",
-                      "El idioma del BRD sigue el selector EN/ES de la cabecera. Los extractos de fuentes y las versiones guardadas conservan su texto.",
+                      "Choose the language for new document content independently of the interface. Source excerpts and saved versions retain their wording.",
+                      "Elige el idioma del contenido documental nuevo de forma independiente de la interfaz. Los extractos de fuentes y las versiones guardadas conservan su texto.",
                     )}
                   </p>
                   <div className="guided-onboarding__grid">
@@ -926,14 +958,22 @@ export function GuidedOnboarding({
                       htmlFor="onboarding-outputLanguage"
                     >
                       <span id="onboarding-outputLanguage-label">
-                        {t("BRD output language", "Idioma de salida del BRD")}
+                        {t(
+                          `${artifactLabel} output language`,
+                          `Idioma de salida del ${artifactLabel}`,
+                        )}
                       </span>
                       <select
                         name="outputLanguage"
                         id="onboarding-outputLanguage"
                         aria-labelledby="onboarding-outputLanguage-label"
                         value={draft.outputLanguage}
-                        disabled
+                        onChange={(event) =>
+                          update({
+                            outputLanguage: event.target
+                              .value as OnboardingDraft["outputLanguage"],
+                          })
+                        }
                         aria-describedby="onboarding-language-help"
                       >
                         <option value="English">
@@ -945,8 +985,8 @@ export function GuidedOnboarding({
                       </select>
                       <small id="onboarding-language-help">
                         {t(
-                          "The BRD language follows the EN/ES selector in the header.",
-                          "El idioma del BRD sigue el selector EN/ES de la cabecera.",
+                          "Changing EN/ES in the header changes only the interface; this preference is saved with the project.",
+                          "Cambiar EN/ES en la cabecera solo cambia la interfaz; esta preferencia se guarda con el proyecto.",
                         )}
                       </small>
                     </label>
@@ -989,7 +1029,7 @@ export function GuidedOnboarding({
                 <p>
                   {t(
                     "Name the accountable owners and the people whose decisions are needed. Adding someone does not mark their input as received.",
-                    "Indica los responsables y las personas cuyas decisiones se necesitan. Añadir a alguien no registra su aporte como recibido.",
+                    "Indica los responsables y las personas cuyas decisiones se necesitan. Añadir a alguien no registra su aporte como recibido ni demuestra que revisó la solicitud.",
                   )}
                 </p>
                 <div className="guided-onboarding__grid">
@@ -1146,8 +1186,8 @@ export function GuidedOnboarding({
                     max: 500,
                     multiline: true,
                     example: t(
-                      "Product brief, operations policy, and a decision from the risk reviewer.",
-                      "Contexto del producto, política de operaciones y una decisión del revisor de riesgos.",
+                      "Business request, current product rules and any existing Analysis Document. Identify the version and responsible owner.",
+                      "Solicitud de negocio, reglas actuales del producto y Documento de Análisis existente. Identifica la versión y a su responsable.",
                     ),
                   },
                 )}
@@ -1228,8 +1268,8 @@ export function GuidedOnboarding({
                     />
                     <small id="onboarding-qualityThreshold-hint">
                       {t(
-                        "The BRD must meet this score before sign-off. Blocking findings and explicit human approval still apply.",
-                        "El BRD debe alcanzar esta puntuación antes de la aprobación. Siguen vigentes los hallazgos bloqueantes y la aprobación humana explícita.",
+                        `The ${artifactLabel} must meet this score before sign-off. Blocking findings and explicit human approval still apply.`,
+                        `El ${artifactLabel} debe alcanzar esta puntuación antes de la aprobación. Siguen vigentes los hallazgos bloqueantes y la aprobación humana explícita.`,
                       )}
                     </small>
                   </label>
@@ -1243,12 +1283,98 @@ export function GuidedOnboarding({
                   </strong>
                   <p>
                     {t(
-                      "Setup creates an intake, not a generated or approved BRD. The intake agent and contributors will help challenge the problem, boundaries, and decisions before drafting.",
-                      "La configuración crea una solicitud, no un BRD generado ni aprobado. El agente y los colaboradores ayudarán a cuestionar el problema, los límites y las decisiones antes de redactar.",
+                      `Setup creates an intake, not a generated or approved ${artifactLabel}. The intake agent and contributors will help challenge the problem, boundaries, and decisions before drafting.`,
+                      `La configuración crea una solicitud, no un ${artifactLabel} generado ni aprobado. El agente y los participantes ayudarán a cuestionar el problema, los límites y las decisiones antes de redactar.`,
                     )}
                   </p>
                 </div>
               </>
+            ) : null}
+            {unknownTopics.some((topic) => topic.step === draft.step) ? (
+              <details className="guided-onboarding__unknowns">
+                <summary>
+                  {t(
+                    "Something is still unknown?",
+                    "¿Hay algo que aún no sabes?",
+                  )}
+                </summary>
+                <p>
+                  {t(
+                    "Record it as pending in the same context field. This preserves the question for discovery; it does not confirm a fact or resolve a blocker.",
+                    "Regístralo como pendiente en el mismo campo de contexto. Así se conserva para el descubrimiento; no confirma un hecho ni resuelve un bloqueo.",
+                  )}
+                </p>
+                <div className="guided-onboarding__pending-buttons">
+                  {unknownTopics
+                    .filter((topic) => topic.step === draft.step)
+                    .map((topic) => (
+                      <button
+                        key={topic.id}
+                        type="button"
+                        disabled={topic.recorded}
+                        onClick={() => recordUnknown(topic.id)}
+                      >
+                        {topic.recorded
+                          ? t(
+                              `Pending recorded: ${topic.label}`,
+                              `Pendiente registrado: ${topic.label}`,
+                            )
+                          : t(
+                              `Mark pending: ${topic.label}`,
+                              `Marcar pendiente: ${topic.label}`,
+                            )}
+                      </button>
+                    ))}
+                </div>
+                {pendingNoteError ? (
+                  <p role="alert" className="guided-onboarding__error">
+                    {t(
+                      "The context field has reached its length limit. Shorten it before adding this pending note; your text has not changed.",
+                      "El campo de contexto alcanzó su límite. Acorta el texto antes de agregar este pendiente; tu texto no cambió.",
+                    )}
+                  </p>
+                ) : null}
+              </details>
+            ) : null}
+            {visibleUnknowns.length > 0 ? (
+              <section
+                className="guided-onboarding__pending"
+                aria-labelledby="onboarding-pending-title"
+              >
+                <h3 id="onboarding-pending-title">
+                  {t("Pending context", "Contexto pendiente")}
+                </h3>
+                <p>
+                  {t(
+                    "These notes stay in the brief. After setup, use Discovery and the existing participant questions to record responses. Names below identify recorded owners, not confirmed participation.",
+                    "Estas notas se conservan en la solicitud. Después, usa Descubrimiento y las preguntas de participantes para registrar respuestas. Los nombres identifican responsables registrados, no participación confirmada.",
+                  )}
+                </p>
+                <ul>
+                  {visibleUnknowns.map((topic) => (
+                    <li key={topic.id}>
+                      <div>
+                        <strong>{topic.label}</strong>
+                        <p>{topic.impact}</p>
+                        <small>
+                          {topic.ownerRole}:{" "}
+                          {topic.ownerName ||
+                            t("Not identified", "Sin identificar")}
+                        </small>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => goToTopic(topic.step, topic.field)}
+                      >
+                        {t(
+                          `Review ${topic.label.toLowerCase()}`,
+                          `Revisar ${topic.label.toLowerCase()}`,
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ) : null}
           </fieldset>
         </div>

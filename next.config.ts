@@ -5,6 +5,10 @@ const devEval = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
   devIndicators: false,
+  outputFileTracingIncludes: {
+    "/api/projects/*/exports/*": ["./lib/exports/fonts/*.ttf"],
+    "/api/projects/*/exports": ["./lib/exports/fonts/*.ttf"],
+  },
   experimental: { serverActions: { bodySizeLimit: "10mb" } },
   headers: async () => [
     {

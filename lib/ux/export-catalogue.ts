@@ -4,6 +4,22 @@ import type { UiLanguage } from "@/lib/ux/language";
 
 export const exportItems = [
   {
+    kind: "analysis-docx",
+    title: "Analysis Document",
+    description:
+      "Functional handover from current requirements, decisions and evidence",
+    format: "DOCX",
+    group: "ANALYSIS",
+  },
+  {
+    kind: "analysis-pdf",
+    title: "Analysis Document",
+    description:
+      "Functional handover from current requirements, decisions and evidence",
+    format: "PDF",
+    group: "ANALYSIS",
+  },
+  {
     kind: "prd-markdown",
     title: `${artifactLabel} in Markdown`,
     description: "Portable, readable source document",
@@ -117,7 +133,7 @@ export function matchingExports(language: UiLanguage, query: string) {
   const needle = normalizeInterfaceSearch(query);
   return localizedExportCatalogue(language).filter((item) =>
     normalizeInterfaceSearch(
-      [item.title, item.description, item.group].join(" "),
+      [item.title, item.description, item.group, item.format].join(" "),
     ).includes(needle),
   );
 }

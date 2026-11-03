@@ -65,6 +65,8 @@ The [13 October workshop changes](docs/workshop-feedback.md) add full-draft and 
 
 The guided setup now saves six short steps on the server so users can return after navigation or reloads. It captures the business problem, outcomes, scope, people, source plan, and Quality Guide without treating a plan as uploaded evidence. A persistent English/Spanish interface switch leaves entered text and the document output language intact. **Sources & Traceability** connects exact excerpts, requirements, sections, criteria and recorded audit history in their saved version context. The quality indicator presents up to three concrete actions and explains the actual scoring contributions; provisional checks remain distinct from formal review. See the [guided demo](docs/DEMO_SCRIPT.md) and [draft API](docs/API.md). Apply the resumable-onboarding migration through `pnpm db:migrate` before starting this version.
 
+The [ideation and functional analysis update](docs/IDEATION_AND_ANALYSIS.md) groups existing work into **Ideation & definition** and **Requirements generation & review**, adds explicit pending-context notes, and keeps the full section editor. Interface language and document output language are independently selected. Approved versions can be downloaded as an **Analysis Document** in DOCX or a real, paginated PDF, both derived from the same current-cycle data without model calls. No additional database migration is needed for this update.
+
 ## Environment variables
 
 Copy `.env.example` to `.env`. Never commit `.env` or place secrets in a `NEXT_PUBLIC_*` variable.

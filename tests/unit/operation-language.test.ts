@@ -56,8 +56,8 @@ const noticesAndFallbacks = [
     "El siguiente BRD se generará en el idioma seleccionado.",
   ],
   [
-    "The BRD language follows the EN/ES selector in the header.",
-    "El idioma del BRD sigue la selección EN/ES de la cabecera.",
+    "Document language is independent of the interface. Saved versions keep their original content.",
+    "El idioma del documento es independiente de la interfaz. Las versiones guardadas conservan su contenido original.",
   ],
 ] as const;
 

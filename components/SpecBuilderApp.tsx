@@ -22,6 +22,8 @@ import { GuidedOnboarding } from "@/components/GuidedOnboarding";
 import { SourcesTraceability } from "@/components/SourcesTraceability";
 import { QualityActions } from "@/components/QualityActions";
 import { WorkflowProgress } from "@/components/WorkflowProgress";
+import { ExperiencePhases } from "@/components/ExperiencePhases";
+import { experiencePhase, phaseLabel } from "@/lib/ux/experience-phases";
 import { useModalFocus } from "@/components/use-modal-focus";
 import {
   WorkspaceStateSchema,
@@ -311,7 +313,7 @@ const navigation: Array<{
     id: "project-setup",
     label: "Project setup",
     icon: "folder",
-    section: "BUILD",
+    section: "Ideation & definition",
   },
   { id: "sources", label: "Sources", icon: "file" },
   { id: "traceability", label: "Sources & Traceability", icon: "layers" },
@@ -320,7 +322,7 @@ const navigation: Array<{
     id: "prd-workspace",
     label: `${artifactLabel} workspace`,
     icon: "clipboard",
-    section: "REVIEW",
+    section: "Requirements generation & review",
   },
   { id: "quality-review", label: "Quality review", icon: "shield" },
   ...(downstreamDeliveryEnabled
@@ -1697,23 +1699,6 @@ function SpecBuilderWorkspace() {
     action: ActionName,
     payload: Record<string, unknown> = {},
   ) {
-    if (
-      action === "GENERATE_PRD" &&
-      project.outputLanguage !== (language === "es" ? "Spanish" : "English")
-    ) {
-      if (project.hasPrd) {
-        setLanguageVersionRequested(true);
-        setStartVersionOpen(true);
-        return false;
-      }
-      if (
-        !(await runAction("SET_DOCUMENT_LANGUAGE", {
-          outputLanguage: language === "es" ? "Spanish" : "English",
-          actorDisplayName: persona,
-        }))
-      )
-        return false;
-    }
     setOperation(action);
     setError(null);
     setNotice(null);
@@ -1932,26 +1917,13 @@ function SpecBuilderWorkspace() {
     setError(null);
     setNotice(null);
     try {
-      const requestedLanguage =
-        getInterfaceLanguage() === "es" ? "Spanish" : "English";
       const response = await fetch("/api/projects", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
         },
-        body: JSON.stringify({
-          ...input,
-          outputLanguage: requestedLanguage,
-          ...(input.onboarding
-            ? {
-                onboarding: {
-                  ...asRecord(input.onboarding),
-                  outputLanguage: requestedLanguage,
-                },
-              }
-            : {}),
-        }),
+        body: JSON.stringify(input),
       });
       const body = (await response.json()) as ApiEnvelope;
       if (!response.ok) {
@@ -2257,21 +2229,69 @@ function SpecBuilderWorkspace() {
             <WorkspaceSkeleton />
           ) : (
             <>
-              {activeView !== "project-setup" &&
-              (project.hasPrd ||
-                (language === "es") !==
-                  (project.outputLanguage === "Spanish")) ? (
-                <p
+              <ExperiencePhases
+                state={project.state}
+                hasDocument={project.hasPrd}
+                selectedView={activeView}
+                workspace={project.workspace}
+                operation={operation}
+                language={language}
+                onNavigate={(phase) =>
+                  navigate(
+                    phase === "definition"
+                      ? "readiness"
+                      : project.hasPrd
+                        ? "prd-workspace"
+                        : "readiness",
+                  )
+                }
+              />
+              {activeView !== "project-setup" ? (
+                <div
                   className="saved-content-language"
                   data-testid="saved-content-language"
                 >
-                  {project.hasPrd
-                    ? language === "es"
-                      ? "Las versiones guardadas conservan su contenido. Crea una versión en español para generar el BRD completo en ES; las aprobaciones y fuentes guardadas se conservan."
-                      : "Saved versions keep their content. Create an English version to generate the complete BRD in EN; saved approvals and sources are retained."
-                    : language === "es"
-                      ? "El próximo BRD se generará en español. La selección se guardará antes del análisis o la generación; las respuestas y citas existentes conservan su texto."
-                      : "The next BRD will be generated in English. The selection is saved before analysis or generation; existing answers and citations keep their wording."}
+                  <label>
+                    {ui("Document language")}
+                    {project.hasPrd ? (
+                      <strong>
+                        {ui(
+                          project.canonical?.prd?.language === "Spanish"
+                            ? "Spanish"
+                            : "English",
+                        )}
+                      </strong>
+                    ) : (
+                      <select
+                        value={project.outputLanguage}
+                        disabled={Boolean(operation)}
+                        data-testid="project-output-language"
+                        onChange={(event) =>
+                          void runAction("SET_DOCUMENT_LANGUAGE", {
+                            outputLanguage: event.target.value,
+                            actorDisplayName: persona,
+                          })
+                        }
+                      >
+                        <option value="English">{ui("English")}</option>
+                        <option value="Spanish">{ui("Spanish")}</option>
+                      </select>
+                    )}
+                  </label>
+                  <span>
+                    {ui(
+                      "Document language is independent of the interface. Saved versions keep their original content.",
+                    )}
+                  </span>
+                  {project.hasPrd &&
+                  project.canonical?.prd?.language !==
+                    project.outputLanguage ? (
+                    <span>
+                      {ui(
+                        "Exports use the language of the saved document, even when the next version preference differs.",
+                      )}
+                    </span>
+                  ) : null}
                   {project.hasPrd ? (
                     <button
                       className="button button--secondary"
@@ -2284,16 +2304,15 @@ function SpecBuilderWorkspace() {
                         setStartVersionOpen(true);
                       }}
                     >
-                      {language === "es"
-                        ? "Crear versión en español"
-                        : "Create English version"}
+                      {ui("Change language in a new version")}
                     </button>
                   ) : null}
-                </p>
+                </div>
               ) : null}
               {project.workspace && activeView !== "project-setup" && (
                 <WorkflowProgress
                   workspace={project.workspace}
+                  project={project.canonical ?? undefined}
                   language={language}
                   onNavigate={navigateEvidence}
                   onStage={(stage) =>
@@ -2392,7 +2411,13 @@ function SpecBuilderWorkspace() {
         <StartVersionDialog
           version={project.version}
           scopeNotes={project.scopeNotes}
-          outputLanguage={language === "es" ? "Spanish" : "English"}
+          outputLanguage={
+            languageVersionRequested
+              ? language === "es"
+                ? "Spanish"
+                : "English"
+              : project.outputLanguage
+          }
           initialReason={
             languageVersionRequested
               ? language === "es"
@@ -2720,6 +2745,7 @@ export function workflowStage(
       return downstreamDeliveryEnabled ? 6 : 5;
     return context?.hasPrd ? 4 : 3;
   }
+  if (state === "FAILED") return context?.hasPrd ? 4 : 3;
   if (state === "CLARIFICATION_REQUIRED") return 3;
   if (state === "READINESS_ANALYZED") return 2;
   if (state === "SOURCES_INGESTED") return 1;
@@ -2797,27 +2823,45 @@ function WorkflowJourney({
   );
   return (
     <nav
-      className="workflow-journey"
+      className="workflow-journey workflow-journey--phases"
       aria-label={ui(`${artifactLabel} workflow`)}
     >
-      {journeySteps.map((step, index) => (
-        <button
-          type="button"
-          className={`workflow-journey__step ${index < current ? "workflow-journey__step--done" : ""} ${index === selected ? "workflow-journey__step--active" : ""}`}
-          aria-current={index === selected ? "page" : undefined}
-          disabled={index > current}
-          title={
-            index > current
-              ? ui("Complete the current workflow step first.")
-              : ui(`Open ${step.label}`)
-          }
-          onClick={() =>
-            onNavigate(workflowStepDestination(index, project.hasPrd), index)
-          }
-          key={`${step.actor}-${step.label}`}
-        >
-          {ui(step.label)}
-        </button>
+      {(["definition", "requirements"] as const).map((phase) => (
+        <div className="workflow-journey__phase" key={phase}>
+          <span>
+            {ui(
+              phase === "definition"
+                ? "Ideation & definition"
+                : "Requirements generation & review",
+            )}
+          </span>
+          <div>
+            {journeySteps.map((step, index) =>
+              (index < 4 ? "definition" : "requirements") !== phase ? null : (
+                <button
+                  type="button"
+                  className={`workflow-journey__step ${index < current ? "workflow-journey__step--done" : ""} ${index === selected ? "workflow-journey__step--active" : ""}`}
+                  aria-current={index === selected ? "page" : undefined}
+                  disabled={index > current}
+                  title={
+                    index > current
+                      ? ui("Complete the current workflow step first.")
+                      : ui(`Open ${step.label}`)
+                  }
+                  onClick={() =>
+                    onNavigate(
+                      workflowStepDestination(index, project.hasPrd),
+                      index,
+                    )
+                  }
+                  key={`${step.actor}-${step.label}`}
+                >
+                  {ui(step.label)}
+                </button>
+              ),
+            )}
+          </div>
+        </div>
       ))}
     </nav>
   );
@@ -3383,7 +3427,16 @@ function DashboardScreen({
   return (
     <div className="screen dashboard-screen" data-testid="dashboard-screen">
       <ScreenHeader
-        eyebrow={ui("Requirements portfolio")}
+        eyebrow={phaseLabel(
+          experiencePhase({
+            state: project.state,
+            hasDocument: project.hasPrd,
+            selectedView: "dashboard",
+            workspace: project.workspace,
+            operation: busy,
+          }).current,
+          language,
+        )}
         title={ui("Requirements workspace")}
         description={ui(
           `Review source material, resolve decisions and prepare the ${artifactLabel}.`,
@@ -3917,7 +3970,7 @@ function SourcesScreen({
   return (
     <div className="screen" data-testid="sources-screen">
       <ScreenHeader
-        eyebrow={ui("Build / Step 2 of 4")}
+        eyebrow={ui("Ideation & definition")}
         title={ui("Source library")}
         description={ui(
           `Upload the evidence used to build and trace this ${artifactLabel}.`,
@@ -4618,7 +4671,7 @@ function ReadinessScreen({
   return (
     <div className="screen screen--readiness" data-testid="readiness-screen">
       <ScreenHeader
-        eyebrow={ui("Build / Step 3 of 4")}
+        eyebrow={ui("Ideation & definition")}
         title={ui("Readiness & clarifications")}
         description={ui(
           "Confirm whether the evidence is sufficient, resolve contradictions, and make assumptions explicit before generation.",
@@ -4633,19 +4686,6 @@ function ReadinessScreen({
               onClick={() => void onAction("RUN_READINESS")}
             >
               {ui(" Analyze sources ")}
-            </Button>
-            <Button
-              variant="primary"
-              icon="sparkle"
-              busy={busy === "GENERATE_PRD"}
-              disabled={project.state !== "READY_TO_GENERATE"}
-              onClick={async () => {
-                if (await onAction("GENERATE_PRD")) onNavigate("prd-workspace");
-              }}
-              data-testid="generate-prd"
-            >
-              {ui(" Generate ")}
-              {artifactLabel}
             </Button>
           </>
         }
@@ -5108,6 +5148,34 @@ function ReadinessScreen({
         </details>
       ) : null}
 
+      <section
+        className="generation-boundary"
+        aria-label={ui("Requirements generation & review")}
+      >
+        <div>
+          <p className="eyebrow">{ui("Requirements generation & review")}</p>
+          <h2>{ui("Ready to draft does not mean approved")}</h2>
+          <p>
+            {ui(
+              "Resolve the definition questions before drafting. Drafting permission does not clear approval or export blockers.",
+            )}
+          </p>
+        </div>
+        <Button
+          variant="primary"
+          icon="sparkle"
+          busy={busy === "GENERATE_PRD"}
+          disabled={project.state !== "READY_TO_GENERATE"}
+          onClick={async () => {
+            if (await onAction("GENERATE_PRD")) onNavigate("prd-workspace");
+          }}
+          data-testid="generate-prd"
+        >
+          {ui(" Generate ")}
+          {artifactLabel}
+        </Button>
+      </section>
+
       <Card className="readiness-hero readiness-hero--focused">
         <div className="readiness-summary">
           <div className="chip-row">
@@ -5185,7 +5253,7 @@ function ReadinessScreen({
             onClick={() => void runRecommendedAction()}
             data-testid="readiness-recommended-action"
           >
-            {recommendedLabel}
+            {ui(recommendedLabel)}
           </Button>
         </div>
       </Card>
@@ -5481,7 +5549,7 @@ function PrdWorkspaceScreen({
     return (
       <div className="screen" data-testid="prd-workspace-screen">
         <ScreenHeader
-          eyebrow={ui(`Review / ${artifactLabel}`)}
+          eyebrow={ui("Requirements generation & review")}
           title={ui(`${artifactLabel} workspace`)}
           description={ui(
             `The ${artifactLabel} will appear here after source review and clarification.`,
@@ -6694,7 +6762,7 @@ function QualityReviewScreen({
     return (
       <div className="screen" data-testid="quality-review-screen">
         <ScreenHeader
-          eyebrow={ui("Review / Independent checks")}
+          eyebrow={ui("Requirements generation & review")}
           title={ui("Domain Quality Guide review")}
           description={ui(
             `Quality checks start after the drafting agent creates the ${artifactLabel}.`,
@@ -6731,7 +6799,7 @@ function QualityReviewScreen({
     return (
       <div className="screen" data-testid="quality-review-screen">
         <ScreenHeader
-          eyebrow={ui("Review / Independent checks")}
+          eyebrow={ui("Requirements generation & review")}
           title={ui("Domain Quality Guide review")}
           description={ui(
             `Run the required checks against this ${artifactLabel} version.`,
@@ -6766,7 +6834,7 @@ function QualityReviewScreen({
   return (
     <div className="screen" data-testid="quality-review-screen">
       <ScreenHeader
-        eyebrow={ui("Review / Independent checks")}
+        eyebrow={ui("Requirements generation & review")}
         title={ui("Domain Quality Guide review")}
         description={ui(
           "The critic and citation agents check template fidelity, source traceability, bank specificity, testability, and control gaps.",
@@ -7669,8 +7737,46 @@ function JiraBacklogScreen({
 function ExportsScreen({ project, onNavigate }: ScreenProps) {
   const ui = useInterfaceText();
   const [query, setQuery] = useState("");
+  const [downloadKind, setDownloadKind] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const { language } = useInterfaceLanguage();
   const visible = matchingExports(language, query);
+  async function downloadAnalysis(kind: string) {
+    if (downloadKind) return;
+    setDownloadKind(kind);
+    setDownloadError(null);
+    try {
+      const response = await fetch(
+        `/api/projects/${encodeURIComponent(project.id)}/exports/${kind}`,
+      );
+      if (!response.ok) {
+        const body = (await response.json()) as ApiEnvelope;
+        throw new Error(
+          apiMessage(body, "The analysis document could not be downloaded."),
+        );
+      }
+      const blob = await response.blob();
+      const filename =
+        response.headers
+          .get("content-disposition")
+          ?.match(/filename="([^"]+)"/)?.[1] ??
+        `analysis-document.${kind === "analysis-docx" ? "docx" : "pdf"}`;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (reason) {
+      setDownloadError(
+        reason instanceof Error
+          ? reason.message
+          : "The analysis document could not be downloaded.",
+      );
+    } finally {
+      setDownloadKind(null);
+    }
+  }
   return (
     <div className="screen" data-testid="exports-screen">
       <ScreenHeader
@@ -7685,6 +7791,14 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
           </Button>
         }
       />
+      {downloadError ? (
+        <div className="inline-alert inline-alert--warning" role="alert">
+          <OperationMessage message={downloadError} />
+        </div>
+      ) : null}
+      {downloadKind ? (
+        <p role="status">{ui("Preparing analysis document download…")}</p>
+      ) : null}
       <Card className="export-hero">
         <div className="export-hero__icon">
           <Icon name="archive" size={26} />
@@ -7785,8 +7899,21 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
             {project.currentExportApproval.allowed ? (
               <a
                 className="icon-button"
-                aria-label={`${ui("Download")} ${item.title}`}
+                aria-label={`${ui("Download")} ${item.title}${item.kind.startsWith("analysis-") ? ` ${item.format}` : ""}`}
                 href={`/api/projects/${encodeURIComponent(project.id)}/exports/${item.kind}`}
+                aria-disabled={
+                  item.kind.startsWith("analysis-") && Boolean(downloadKind)
+                    ? true
+                    : undefined
+                }
+                onClick={
+                  item.kind.startsWith("analysis-")
+                    ? (event) => {
+                        event.preventDefault();
+                        void downloadAnalysis(item.kind);
+                      }
+                    : undefined
+                }
                 download
               >
                 <Icon name="download" size={18} />
@@ -7796,7 +7923,7 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
                 className="icon-button"
                 type="button"
                 disabled
-                aria-label={`${ui("Download")} ${item.title}`}
+                aria-label={`${ui("Download")} ${item.title}${item.kind.startsWith("analysis-") ? ` ${item.format}` : ""}`}
                 title={ui(project.currentExportApproval.reason)}
               >
                 <Icon name="lock" size={18} />

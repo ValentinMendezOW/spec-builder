@@ -468,8 +468,9 @@ export function projectWorkspace(project: CanonicalProject): WorkspaceState {
       event.newState === "EXPORTED" &&
       event.relatedArtifactVersion === prd?.version,
   );
+  const generating = state === "GENERATING";
   const currentStage: WorkspaceState["currentStage"] = !prd
-    ? draftAllowed
+    ? draftAllowed || generating
       ? "drafting"
       : "discovery"
     : exportDecision.allowed
@@ -478,7 +479,7 @@ export function projectWorkspace(project: CanonicalProject): WorkspaceState {
         ? "approval"
         : "quality";
   const completed = {
-    discovery: Boolean(prd) || draftAllowed,
+    discovery: Boolean(prd) || draftAllowed || generating,
     drafting: Boolean(prd),
     quality: reviewed && (approvalReady || exportDecision.allowed),
     approval: exportDecision.allowed,
@@ -491,7 +492,9 @@ export function projectWorkspace(project: CanonicalProject): WorkspaceState {
     status: completed[id]
       ? "complete"
       : id === currentStage
-        ? (id === "discovery" && draftPrerequisites.length > 0) ||
+        ? state === "FAILED" ||
+          state === "BLOCKED" ||
+          (id === "discovery" && draftPrerequisites.length > 0) ||
           (id === "quality" && approvalBlockers.length > 0)
           ? "blocked"
           : "current"

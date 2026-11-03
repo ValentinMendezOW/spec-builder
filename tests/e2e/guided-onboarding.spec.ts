@@ -5,7 +5,7 @@ import { createOnboardingExample } from "@/lib/ux/onboarding-example";
 
 const onboardingStorageKey = "specbuilder.onboarding-draft.v1";
 
-test("guided setup resumes persisted context and aligns document language with the header selector", async ({
+test("guided setup resumes persisted context and keeps document language independent of the header selector", async ({
   page,
   request,
 }) => {
@@ -47,8 +47,9 @@ test("guided setup resumes persisted context and aligns document language with t
   await setup
     .getByText("Document language and systems context", { exact: true })
     .click();
-  await expect(setup.locator('[name="outputLanguage"]')).toBeDisabled();
+  await expect(setup.locator('[name="outputLanguage"]')).toBeEnabled();
   await expect(setup.locator('[name="outputLanguage"]')).toHaveValue("English");
+  await setup.locator('[name="outputLanguage"]').selectOption("Spanish");
   await expect(page.getByTestId("onboarding-save-status")).toHaveText(
     "Setup saved. You can return later.",
   );
@@ -118,7 +119,7 @@ test("guided setup resumes persisted context and aligns document language with t
   expect((await saved.json()).data.draft).toMatchObject({
     step: "quality",
     name: projectName,
-    outputLanguage: "English",
+    outputLanguage: "Spanish",
     qualityThreshold: 80,
   });
   const accessibility = await new AxeBuilder({ page })
@@ -140,7 +141,7 @@ test("guided setup resumes persisted context and aligns document language with t
     await expect(page.getByTestId("sources-screen")).toBeVisible();
     expect(created.metadata).toMatchObject({
       name: projectName,
-      outputLanguage: "English",
+      outputLanguage: "Spanish",
       businessOwner: "Ana Sponsor",
     });
     expect(created.metadata.notes).toContain(

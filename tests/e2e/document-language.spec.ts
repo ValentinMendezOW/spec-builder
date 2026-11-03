@@ -18,7 +18,7 @@ async function action(
   return (await response.json()).data as CanonicalProject;
 }
 
-test("ES selection configures the canonical next draft and generates actual Spanish requirement prose", async ({
+test("explicit document-language selection generates Spanish prose independently of the interface", async ({
   page,
   request,
 }) => {
@@ -50,6 +50,9 @@ test("ES selection configures the canonical next draft and generates actual Span
       "simple",
     );
     expect(writes).toBe(0);
+    await page.getByTestId("project-output-language").selectOption("Spanish");
+    await expect(page.getByTestId("generate-prd")).toBeEnabled();
+    await page.getByTestId("interface-language").selectOption("en");
     const generatedResponse = page.waitForResponse(
       (response) =>
         response.request().method() === "POST" &&
@@ -115,7 +118,7 @@ test("a legacy Spanish-labelled English saved BRD offers an explicit Spanish new
     before.prd!.requirements[0]!.requirementStatement,
   );
   const create = page.getByTestId("create-language-version");
-  await expect(create).toHaveText("Crear versión en español");
+  await expect(create).toHaveText("Cambiar idioma en una nueva versión");
   expect(writes).toEqual([]);
   await create.click();
   const dialog = page.getByTestId("start-version-dialog");
@@ -123,7 +126,7 @@ test("a legacy Spanish-labelled English saved BRD offers an explicit Spanish new
     "Cambiar el idioma del BRD a español.",
   );
   await expect(dialog.getByRole("combobox")).toHaveValue("Spanish");
-  await expect(dialog.getByRole("combobox")).toBeDisabled();
+  await expect(dialog.getByRole("combobox")).toBeEnabled();
   expect(project).toEqual(before);
   await dialog
     .getByRole("button", { name: "Iniciar nueva versión", exact: true })
@@ -138,7 +141,7 @@ test("a legacy Spanish-labelled English saved BRD offers an explicit Spanish new
   expect(project.intakeArchives.at(-1)!.metadata).toEqual(before.metadata);
 });
 
-test("a language switch while setup save is pending uses the latest selected canonical language", async ({
+test("an interface switch while setup save is pending preserves the chosen document language", async ({
   page,
   request,
 }) => {
@@ -181,12 +184,12 @@ test("a language switch while setup save is pending uses the latest selected can
   const response = await creation;
   expect(response.status()).toBe(201);
   expect(response.request().postDataJSON()).toMatchObject({
-    outputLanguage: "Spanish",
-    onboarding: { outputLanguage: "Spanish" },
+    outputLanguage: "English",
+    onboarding: { outputLanguage: "English" },
   });
   const created = (await response.json()).data;
   try {
-    expect(created.metadata.outputLanguage).toBe("Spanish");
+    expect(created.metadata.outputLanguage).toBe("English");
   } finally {
     expect(
       (

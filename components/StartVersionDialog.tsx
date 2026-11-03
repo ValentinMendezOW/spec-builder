@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { VoiceInput } from "@/components/VoiceInput";
 import type { CanonicalProject } from "@/lib/schemas";
+import { artifactLabel } from "@/lib/product-scope";
 
 export function StartVersionDialog({
   version,
@@ -36,6 +37,7 @@ export function StartVersionDialog({
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const [reason, setReason] = useState(initialReason);
   const [notes, setNotes] = useState(scopeNotes);
+  const [documentLanguage, setDocumentLanguage] = useState(outputLanguage);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -62,12 +64,14 @@ export function StartVersionDialog({
             void onConfirm({
               reason: reason.trim(),
               scopeNotes: notes.trim(),
-              outputLanguage,
+              outputLanguage: documentLanguage,
             });
         }}
       >
         <p className="eyebrow">{ui("Continue this project")}</p>
-        <h2 id="start-version-title">{ui("Start a new BRD version")}</h2>
+        <h2 id="start-version-title">
+          {ui(`Start a new ${artifactLabel} version`)}
+        </h2>
         <p>
           {ui(" Saved v")}
           {version}{" "}
@@ -115,12 +119,23 @@ export function StartVersionDialog({
         />
         <label className="field">
           {ui(" Output language ")}
-          <select value={outputLanguage} disabled>
+          <select
+            value={documentLanguage}
+            disabled={busy}
+            data-testid="new-version-output-language"
+            onChange={(event) =>
+              setDocumentLanguage(
+                event.target.value === "Spanish" ? "Spanish" : "English",
+              )
+            }
+          >
             <option value="English">{ui("English")}</option>
             <option value="Spanish">{ui("Spanish")}</option>
           </select>
           <small>
-            {ui("The BRD language follows the EN/ES selector in the header.")}
+            {ui(
+              "Document language is independent of the interface. Saved versions keep their original content.",
+            )}
           </small>
         </label>
         {error ? (

@@ -7,6 +7,10 @@ import type {
 } from "@/lib/ux/workspace-schema";
 import type { TraceabilityTarget } from "@/lib/ux/traceability";
 import { tr, type UiLanguage } from "@/lib/ux/language";
+import type { CanonicalProject } from "@/lib/schemas";
+import { gapResponsibility } from "@/lib/ux/gap-responsibility";
+import { interfaceText } from "@/lib/ux/interface-copy";
+import { artifactLabel } from "@/lib/product-scope";
 import "@/components/workflow-progress.css";
 
 const actionLabels: Record<WorkspaceAction["code"], [string, string]> = {
@@ -58,12 +62,14 @@ export function WorkflowProgress({
   onNavigate,
   onStage,
   onExport,
+  project,
 }: {
   workspace: WorkspaceState;
   language: UiLanguage;
   onNavigate: (target: TraceabilityTarget) => void;
   onStage: (stage: WorkspaceState["currentStage"]) => void;
   onExport: () => void;
+  project?: CanonicalProject;
 }) {
   const labels = {
     discovery: tr(language, "Discovery", "Descubrimiento"),
@@ -153,7 +159,10 @@ export function WorkflowProgress({
             data-testid="workflow-next-action"
             onClick={() => openAction(workspace.nextAction!)}
           >
-            {tr(language, ...actionLabels[workspace.nextAction.code])}
+            {tr(
+              language,
+              ...actionLabels[workspace.nextAction.code],
+            ).replaceAll("BRD", artifactLabel)}
           </button>
         ) : null}
       </div>
@@ -163,7 +172,7 @@ export function WorkflowProgress({
             language,
             "Required BRD sections",
             "Secciones obligatorias del BRD",
-          )}
+          ).replaceAll("BRD", artifactLabel)}
           :{" "}
           <strong>
             {workspace.documentCompleteness.completed}/
@@ -223,42 +232,94 @@ export function WorkflowProgress({
         </dl>
         {workspace.gaps.length ? (
           <ul>
-            {workspace.gaps.map((gap) => (
-              <li key={`${gap.kind}-${gap.id}`}>
-                <button
-                  type="button"
-                  className="text-button"
-                  onClick={() => onNavigate(gap.target)}
-                >
-                  {gapLabel(gap)}
-                </button>
-                <small>
-                  {gap.blocks === "draft"
-                    ? tr(
-                        language,
-                        "Drafting prerequisite",
-                        "Requisito para redactar",
-                      )
-                    : gap.blocks === "approval"
+            {workspace.gaps.map((gap) => {
+              const owner = project ? gapResponsibility(project, gap) : null;
+              return (
+                <li key={`${gap.kind}-${gap.id}`}>
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => onNavigate(gap.target)}
+                  >
+                    {gapLabel(gap)}
+                  </button>
+                  <small>
+                    {gap.blocks === "draft"
                       ? tr(
                           language,
-                          "Approval blocker",
-                          "Bloqueo de aprobación",
+                          "Drafting prerequisite",
+                          "Requisito para redactar",
                         )
-                      : gap.blocks === "export"
+                      : gap.blocks === "approval"
                         ? tr(
                             language,
-                            "Export blocker",
-                            "Bloqueo de exportación",
+                            "Approval blocker",
+                            "Bloqueo de aprobación",
                           )
-                        : tr(
-                            language,
-                            "Follow-up guidance",
-                            "Seguimiento recomendado",
-                          )}
-                </small>
-              </li>
-            ))}
+                        : gap.blocks === "export"
+                          ? tr(
+                              language,
+                              "Export blocker",
+                              "Bloqueo de exportación",
+                            )
+                          : tr(
+                              language,
+                              "Follow-up guidance",
+                              "Seguimiento recomendado",
+                            )}
+                  </small>
+                  {owner?.role ? (
+                    <small>
+                      {tr(language, "Requested from", "Se solicita a")}:{" "}
+                      {owner.name ? `${owner.name} / ` : ""}
+                      {interfaceText(language, owner.role)}
+                      {owner.participantId ? (
+                        <>
+                          {" "}
+                          /{" "}
+                          <button
+                            type="button"
+                            className="text-button"
+                            onClick={() =>
+                              onNavigate({
+                                kind: "stakeholder",
+                                id: owner.participantId!,
+                              })
+                            }
+                          >
+                            {tr(
+                              language,
+                              "View recorded contribution",
+                              "Ver aportación registrada",
+                            )}
+                          </button>
+                        </>
+                      ) : null}
+                    </small>
+                  ) : null}
+                  {owner?.references.map((reference) => (
+                    <button
+                      type="button"
+                      className="text-button"
+                      key={`${reference.documentId}-${reference.chunkId}-${reference.shortEvidenceSnippet}`}
+                      onClick={() =>
+                        onNavigate({
+                          kind: "source",
+                          id: reference.documentId,
+                          chunkId: reference.chunkId,
+                        })
+                      }
+                    >
+                      {tr(language, "Source", "Fuente")}:{" "}
+                      {project?.sources.find(
+                        (source) => source.documentId === reference.documentId,
+                      )?.filename ?? reference.documentId}{" "}
+                      / {reference.sectionHeading ?? reference.chunkId}
+                    </button>
+                  ))}
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <p>

@@ -241,6 +241,37 @@
 .guided-onboarding__recovery {
   margin: 10px 0;
 }
+.guided-onboarding__pending-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.guided-onboarding__pending {
+  margin-top: 24px;
+  border-top: 1px solid var(--bbva-border);
+}
+.guided-onboarding__pending ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.guided-onboarding__pending li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  border-top: 1px solid var(--bbva-border);
+}
+.guided-onboarding__pending li p {
+  margin: 6px 0;
+}
+.guided-onboarding__pending li small {
+  color: var(--bbva-muted);
+}
+.guided-onboarding__pending li button {
+  flex-shrink: 0;
+}
 .guided-onboarding__error {
   color: var(--bbva-danger);
   background: var(--bbva-warning-bg);
@@ -278,6 +309,10 @@
   .guided-onboarding__contributor button {
     margin-top: 12px;
     justify-self: start;
+  }
+  .guided-onboarding__pending li {
+    align-items: stretch;
+    flex-direction: column;
   }
   .guided-onboarding__actions {
     flex-wrap: wrap;
