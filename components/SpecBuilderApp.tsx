@@ -29,6 +29,11 @@ import { GuidedOnboarding } from "@/components/GuidedOnboarding";
 import { SourcesTraceability } from "@/components/SourcesTraceability";
 import { QualityActions } from "@/components/QualityActions";
 import { WorkflowProgress } from "@/components/WorkflowProgress";
+import {
+  workspaceStageDestination,
+  workspaceStageSelection,
+  type WorkspaceStage,
+} from "@/lib/ux/workspace-navigation";
 import { ExperiencePhases } from "@/components/ExperiencePhases";
 import {
   PresentationGuide,
@@ -1657,6 +1662,9 @@ function SpecBuilderWorkspace() {
   const [selectedWorkflowStep, setSelectedWorkflowStep] = useState<
     number | null
   >(null);
+  const [selectedWorkspaceStage, setSelectedWorkspaceStage] = useState<
+    string | null
+  >(null);
   const [project, setProject] = useState<DemoProject>(demoProject);
   const [loading, setLoading] = useState(true);
   const [operation, setOperation] = useState<Operation>(null);
@@ -1684,6 +1692,9 @@ function SpecBuilderWorkspace() {
         if (cancelled) return;
         if (navigation.some((item) => item.id === requestedView))
           setActiveView(requestedView as View);
+        setSelectedWorkspaceStage(
+          new URLSearchParams(window.location.search).get("stage"),
+        );
         setProject(normalizeProject(body));
         setCorrelationId(body.correlationId ?? null);
       })
@@ -1781,8 +1792,7 @@ function SpecBuilderWorkspace() {
         setNotice(
           "New contradictory input needs clarification before the draft can be generated.",
         );
-        setActiveView("readiness");
-        setSelectedWorkflowStep(null);
+        navigate("readiness");
         return false;
       }
       if (action === "APPROVE_PRD") {
@@ -1796,8 +1806,7 @@ function SpecBuilderWorkspace() {
         );
       }
       if (action === "RESET_DEMO") {
-        setActiveView("dashboard");
-        setSelectedWorkflowStep(null);
+        navigate("dashboard");
       }
       return true;
     } catch (requestError) {
@@ -2055,13 +2064,17 @@ function SpecBuilderWorkspace() {
     view: View,
     target: ReviewTarget = {},
     workflowStep: number | null = null,
+    workspaceStage: WorkspaceStage | null = null,
   ) {
     setReviewTarget(target);
     setActiveView(view);
     setSelectedWorkflowStep(workflowStep);
+    setSelectedWorkspaceStage(workspaceStage);
     setSidebarOpen(false);
     const location = new URL(window.location.href);
     location.searchParams.set("view", view);
+    if (workspaceStage) location.searchParams.set("stage", workspaceStage);
+    else location.searchParams.delete("stage");
     window.history.replaceState(null, "", location);
     requestAnimationFrame(() => {
       document.querySelector<HTMLElement>("main")?.focus({
@@ -2366,20 +2379,20 @@ function SpecBuilderWorkspace() {
                 !presentation.enabled && (
                   <WorkflowProgress
                     workspace={project.workspace}
+                    selectedStage={workspaceStageSelection(
+                      activeView,
+                      project.workspace.currentStage,
+                      selectedWorkspaceStage,
+                    )}
                     project={project.canonical ?? undefined}
                     language={language}
                     onNavigate={navigateEvidence}
                     onStage={(stage) =>
                       navigate(
-                        stage === "discovery"
-                          ? "readiness"
-                          : stage === "drafting"
-                            ? project.hasPrd
-                              ? "prd-workspace"
-                              : "readiness"
-                            : stage === "export"
-                              ? "exports"
-                              : "quality-review",
+                        workspaceStageDestination(stage, project.hasPrd),
+                        {},
+                        null,
+                        stage,
                       )
                     }
                     onExport={() => navigate("exports")}

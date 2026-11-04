@@ -206,9 +206,15 @@ for (const hasDocument of [false, true]) {
     ).toHaveAttribute("data-current", "true");
     await expect(phases).toContainText("Run failed / saved work preserved");
     await expect(
-      page
-        .getByTestId("persisted-workflow-progress")
-        .locator('ol button[aria-current="step"]'),
+      page.getByTestId("persisted-workflow-progress"),
+    ).toHaveAttribute(
+      "data-current-stage",
+      hasDocument ? "quality" : "discovery",
+    );
+    await expect(
+      page.getByTestId(
+        `workspace-stage-${hasDocument ? "quality" : "discovery"}`,
+      ),
     ).toHaveAttribute("data-status", "blocked");
     await page.getByTestId("interface-language").selectOption("es");
     await expect(phases).toContainText(

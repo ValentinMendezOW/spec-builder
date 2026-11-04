@@ -26,7 +26,7 @@
   text-align: left;
 }
 .workflow-progress-summary ol button {
-  border: 0;
+  border: 1px solid transparent;
   border-radius: var(--bbva-radius-control);
   background: transparent;
   padding: 8px;
@@ -53,8 +53,9 @@
   border-color: var(--bbva-action);
   color: var(--bbva-action);
 }
-.workflow-progress-summary ol button[aria-current="step"] {
-  background: var(--bbva-border);
+.workflow-progress-summary ol button[aria-current="page"] {
+  background: var(--bbva-info-bg);
+  border-color: var(--bbva-action);
   color: var(--bbva-action);
   font-weight: var(--bbva-weight-bold);
 }

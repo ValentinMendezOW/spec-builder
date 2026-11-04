@@ -58,6 +58,7 @@ const actionLabels: Record<WorkspaceAction["code"], [string, string]> = {
 
 export function WorkflowProgress({
   workspace,
+  selectedStage,
   language,
   onNavigate,
   onStage,
@@ -65,6 +66,7 @@ export function WorkflowProgress({
   project,
 }: {
   workspace: WorkspaceState;
+  selectedStage: WorkspaceState["currentStage"];
   language: UiLanguage;
   onNavigate: (target: TraceabilityTarget) => void;
   onStage: (stage: WorkspaceState["currentStage"]) => void;
@@ -123,6 +125,7 @@ export function WorkflowProgress({
     <section
       className="workflow-progress-summary"
       data-testid="persisted-workflow-progress"
+      data-current-stage={workspace.currentStage}
       aria-label={tr(
         language,
         "Saved workflow progress",
@@ -136,9 +139,8 @@ export function WorkflowProgress({
               <button
                 type="button"
                 onClick={() => onStage(stage.id)}
-                aria-current={
-                  workspace.currentStage === stage.id ? "step" : undefined
-                }
+                aria-current={selectedStage === stage.id ? "page" : undefined}
+                data-testid={`workspace-stage-${stage.id}`}
                 data-status={stage.status}
               >
                 <span aria-hidden="true">

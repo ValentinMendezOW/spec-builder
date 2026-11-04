@@ -7,6 +7,11 @@ import {
   type TranslationLanguage,
 } from "@/lib/schemas/display-translation";
 import { translationCopy } from "@/lib/i18n/agent-translation";
+import {
+  agentContentLanguage,
+  needsAgentTranslation,
+  type AgentContentLanguage,
+} from "@/lib/ux/agent-content-language";
 const cache = new Map<string, DisplayTranslation>();
 async function digest(text: string) {
   const buffer = await crypto.subtle.digest(
@@ -21,16 +26,22 @@ async function digest(text: string) {
 export function AgentTranslation({
   projectId,
   language,
+  contentLanguage,
+  targetLanguage = language,
   locator,
   original,
 }: {
   projectId: string;
   language: TranslationLanguage;
+  contentLanguage?: AgentContentLanguage;
+  targetLanguage?: TranslationLanguage;
   locator: DisplayTranslationLocator;
   original: string;
 }) {
-  const copy = translationCopy(language);
-  const key = JSON.stringify([projectId, locator, language, original]);
+  const copy = translationCopy(language, targetLanguage);
+  const originalLanguage = contentLanguage ?? agentContentLanguage(original);
+  const canTranslate = needsAgentTranslation(originalLanguage, targetLanguage);
+  const key = JSON.stringify([projectId, locator, targetLanguage, original]);
   const [result, setResult] = useState<{
     key: string;
     value: DisplayTranslation;
@@ -49,6 +60,7 @@ export function AgentTranslation({
   const translated = result?.key === key ? result.value : cache.get(key);
   const busy = pendingKey === key;
   async function translate() {
+    if (!canTranslate || busy) return;
     controller.current?.abort();
     const abort = new AbortController();
     controller.current = abort;
@@ -64,7 +76,7 @@ export function AgentTranslation({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             locator,
-            targetLanguage: language,
+            targetLanguage,
             expectedHash,
           }),
           signal: abort.signal,
@@ -77,7 +89,7 @@ export function AgentTranslation({
       if (
         value.originalHash !== expectedHash ||
         value.originalText !== original ||
-        value.targetLanguage !== language
+        value.targetLanguage !== targetLanguage
       )
         throw new Error("TRANSLATION_STALE");
       if (current.current !== key) return;
@@ -107,49 +119,61 @@ export function AgentTranslation({
     <span
       className="agent-translation"
       data-testid={`agent-translation-${locator.kind}-${locator.id}-${locator.field}`}
+      data-content-language={originalLanguage}
       style={{ display: "block" }}
     >
-      <span style={{ whiteSpace: "pre-wrap" }}>
+      <span
+        lang={
+          translated && !showOriginal
+            ? translated.targetLanguage
+            : originalLanguage === "en" || originalLanguage === "es"
+              ? originalLanguage
+              : undefined
+        }
+        style={{ whiteSpace: "pre-wrap" }}
+      >
         {translated && !showOriginal ? translated.text : original}
       </span>
-      <span
-        style={{
-          display: "flex",
-          gap: "0.5rem",
-          alignItems: "center",
-          flexWrap: "wrap",
-          marginTop: "0.35rem",
-          fontSize: "0.8rem",
-        }}
-      >
-        <strong>
-          {!translated || showOriginal
-            ? copy.original
-            : translated.mode === "demo"
-              ? copy.translatedDemo
-              : copy.translated}
-        </strong>
-        {translated ? (
-          <>
+      {translated || canTranslate ? (
+        <span
+          style={{
+            display: "flex",
+            gap: "0.5rem",
+            alignItems: "center",
+            flexWrap: "wrap",
+            marginTop: "0.35rem",
+            fontSize: "0.8rem",
+          }}
+        >
+          <strong>
+            {!translated || showOriginal
+              ? copy.original
+              : translated.mode === "demo"
+                ? copy.translatedDemo
+                : copy.translated}
+          </strong>
+          {translated ? (
+            <>
+              <button
+                type="button"
+                className="button button--secondary"
+                onClick={() => setShowOriginal(!showOriginal)}
+              >
+                {showOriginal ? copy.showTranslation : copy.showOriginal}
+              </button>
+            </>
+          ) : (
             <button
               type="button"
               className="button button--secondary"
-              onClick={() => setShowOriginal(!showOriginal)}
+              disabled={busy}
+              onClick={() => void translate()}
             >
-              {showOriginal ? copy.showTranslation : copy.showOriginal}
+              {busy ? copy.translating : copy.translate}
             </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={busy}
-            onClick={() => void translate()}
-          >
-            {busy ? copy.translating : copy.translate}
-          </button>
-        )}
-      </span>
+          )}
+        </span>
+      ) : null}
       {translated && !showOriginal ? (
         <small style={{ display: "block" }}>{copy.note}</small>
       ) : null}

@@ -1,8 +1,14 @@
 import type { TranslationLanguage } from "@/lib/schemas/display-translation";
-export function translationCopy(language: TranslationLanguage) {
+export function translationCopy(
+  language: TranslationLanguage,
+  targetLanguage = language,
+) {
   return language === "es"
     ? {
-        translate: "Traducir al español",
+        translate:
+          targetLanguage === "es"
+            ? "Traducir al español"
+            : "Traducir al inglés",
         translating: "Traduciendo…",
         translated: "Traducción por IA",
         translatedDemo: "Traducción de demostración",
@@ -16,7 +22,10 @@ export function translationCopy(language: TranslationLanguage) {
         stale: "El texto cambió. Recarga antes de traducir.",
       }
     : {
-        translate: "Translate to English",
+        translate:
+          targetLanguage === "en"
+            ? "Translate to English"
+            : "Translate to Spanish",
         translating: "Translating…",
         translated: "AI translation",
         translatedDemo: "Demo translation",
