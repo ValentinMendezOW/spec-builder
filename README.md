@@ -1,12 +1,14 @@
 # SpecBuilder
 
-SpecBuilder is an AI-assisted, multi-pass requirements workflow that converts source documents, workshop notes, existing tickets, and approved standards into a review-ready Business Requirements Document (BRD). The active pilot scope includes guided intake, source-grounded drafting, a Domain Quality Guide review, requirement traceability, targeted AI remediation, versioning, and mandatory BA/SME sign-off.
+SpecBuilder is an AI-assisted, multi-pass requirements workflow that converts source documents, workshop notes, existing tickets, and approved standards into a review-ready Business Requirements Document (BRD). The active pilot scope includes guided intake, source-grounded drafting, a Domain Quality Guide review, requirement traceability, targeted AI remediation, versioning, and mandatory human sign-off.
 
 The existing PRD and Jira backlog implementation is preserved for future demos but hidden by default. Set `NEXT_PUBLIC_ENABLE_DOWNSTREAM_DELIVERY=true` before building to restore that forward-looking experience.
 
-It is not an autonomous product owner. Generated artifacts remain untrusted drafts until a human approves the exact version. The application keeps `SOURCE-BACKED`, `INFERRED`, `MISSING`, `CONFLICTING`, and `HUMAN-APPROVED` states distinct.
+It supports Product Owner and App Owner in defining and reviewing requirements. Generated artifacts remain untrusted drafts until a human approves the exact version. The application keeps `SOURCE-BACKED`, `INFERRED`, `MISSING`, `CONFLICTING`, and `HUMAN-APPROVED` states distinct.
 
 The default mode is a complete deterministic local demo: no OpenAI call, no Jira call, and no credentials required.
+
+Participant and acting-role names follow the BBVA terminology and stay identical in EN and ES. See [role terminology and compatibility](docs/bbva-role-terminology.md) for the role catalogue, historical-data handling and prototype permission boundaries.
 
 ## Requirements
 
@@ -56,7 +58,7 @@ The seed creates the **Alta Digital PyME: Expediente Unico** project. The full d
 3. Confirm the underlying problem and release scope, collect stakeholder contributions, and answer or explicitly disposition the targeted questions. An AI answer suggestion is an editable starting point for a separately submitted human response. Voice input remains paused behind its existing feature flag.
 4. Generate the canonical BRD and inspect its requirement-to-source evidence.
 5. Run the Domain Quality Guide review, then apply a targeted AI revision.
-6. Resolve or explicitly record any human-owned decision before the named BA/SME signs off the exact version.
+6. Resolve or explicitly record any human-owned decision before the named App Owner or Product Owner signs off the exact version.
 7. Download the BRD, traceability, quality, metrics, and audit package.
 
 Use [the timed demo script](docs/DEMO_SCRIPT.md) for a client presentation. **Presentation mode** opens a compact six-stop guide; **Open prepared example** creates an isolated editable draft with fixed results, and **Full workspace** returns to the complete interface without losing edits.

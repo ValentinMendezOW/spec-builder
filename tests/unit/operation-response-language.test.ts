@@ -173,7 +173,7 @@ describe("operation response language boundaries and provenance", () => {
         const body = JSON.parse(input.input);
         expect(body.responseLanguage).toBe("Spanish");
         expect(body.project.outputLanguage).toBe("English");
-        expect(input.promptVersion).toBe("readiness-v5");
+        expect(input.promptVersion).toBe("readiness-v6");
         expect(input.systemPrompt).toContain(
           "independent of `project.outputLanguage`",
         );
@@ -206,7 +206,7 @@ describe("operation response language boundaries and provenance", () => {
         expect(body.responseLanguage).toBe("Spanish");
         expect(body.project.outputLanguage).toBe("English");
         expect(body.prd).toEqual(before.prd);
-        expect(input.promptVersion).toBe("brd-independent-review-v5");
+        expect(input.promptVersion).toBe("brd-independent-review-v6");
         return {
           findings: [finding],
           summary: "Revisión en español de un BRD guardado en inglés.",
@@ -267,7 +267,7 @@ describe("operation response language boundaries and provenance", () => {
         const body = JSON.parse(input.input);
         expect(body.responseLanguage).toBe("Spanish");
         expect(body.metadata.outputLanguage).toBe("English");
-        expect(input.promptVersion).toBe("intake-consistency-v4");
+        expect(input.promptVersion).toBe("intake-consistency-v5");
         return analysis;
       }),
       "locale-test",

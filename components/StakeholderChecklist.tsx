@@ -1,14 +1,13 @@
 "use client";
 
+import { BBVA_ROLES } from "@/lib/bbva-roles";
+
 import { useInterfaceText } from "@/components/InterfaceLanguage";
 
 import { useState } from "react";
 
 import { VoiceInput } from "@/components/VoiceInput";
-import {
-  ClarificationTargetRoleSchema,
-  type CanonicalProject,
-} from "@/lib/schemas";
+import { type CanonicalProject } from "@/lib/schemas";
 
 type Stakeholder = CanonicalProject["stakeholderInputs"][number];
 type QuestionLink = {
@@ -236,7 +235,7 @@ export function StakeholderChecklist({
                 setRole(event.target.value as Stakeholder["targetRole"])
               }
             >
-              {ClarificationTargetRoleSchema.options.map((option) => (
+              {BBVA_ROLES.map((option) => (
                 <option key={option} value={option}>
                   {ui(option)}
                 </option>

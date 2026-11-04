@@ -49,12 +49,12 @@ test("one locale controls all main views, export search and role labels through 
   await expect(
     page
       .getByTestId("settings-screen")
-      .getByText("Responsable de producto", { exact: true }),
+      .getByText("Product Owner", { exact: true }),
   ).toBeVisible();
   await expect(
     page
       .getByTestId("settings-screen")
-      .getByText("Product Owner", { exact: true }),
+      .getByText("Responsable de producto", { exact: true }),
   ).toHaveCount(0);
   await page.getByTestId("nav-exports").click();
   const search = page.getByRole("textbox", { name: "Buscar una exportación" });

@@ -1,3 +1,5 @@
+import { canResolveReviewBlocker, isActorRole } from "@/lib/bbva-roles";
+import { ActorRoleSchema } from "@/lib/schemas";
 import { randomUUID } from "node:crypto";
 import { createDemoProject } from "@/fixtures/demo-project";
 import {
@@ -305,7 +307,10 @@ function runActionSafely(
   try {
     return runDemoAction(project, action, payload);
   } catch (error) {
-    if ((error as { name?: string }).name === "InvalidWorkflowTransitionError")
+    if (
+      (error as { name?: string }).name === "InvalidWorkflowTransitionError" ||
+      (error as { code?: string }).code === "FORBIDDEN"
+    )
       throw error;
     if (error instanceof Error)
       throw Object.assign(error, { code: "CONFLICT" });
@@ -705,12 +710,16 @@ function overrideBlocker(
       ? payload.actorDisplayName
       : "Product Owner";
   const persona =
-    actorDisplayName === "Business Analyst" ||
-    actorDisplayName === "Architect" ||
-    actorDisplayName === "Risk or Control Reviewer" ||
-    actorDisplayName === "Administrator"
-      ? actorDisplayName
-      : "Product Owner";
+    payload.actorRole !== undefined
+      ? ActorRoleSchema.parse(payload.actorRole)
+      : isActorRole(actorDisplayName)
+        ? actorDisplayName
+        : "Product Owner";
+  if (!canResolveReviewBlocker(persona))
+    throw requestError(
+      "This role cannot override a review blocker. Select an accountable review role.",
+      "FORBIDDEN",
+    );
   const timestampMs = Math.max(
     Date.now(),
     Date.parse(next.metadata.updatedAt) + 1,
@@ -960,6 +969,10 @@ async function executeProjectActionUnlocked(
         typeof payload.actorDisplayName === "string"
           ? payload.actorDisplayName
           : "Demo Product Owner",
+      actorRole:
+        payload.actorRole !== undefined
+          ? ActorRoleSchema.parse(payload.actorRole)
+          : undefined,
       approvalRationale:
         typeof payload.approvalRationale === "string"
           ? payload.approvalRationale

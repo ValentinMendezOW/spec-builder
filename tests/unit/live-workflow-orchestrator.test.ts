@@ -137,14 +137,14 @@ describe("live workflow orchestration", () => {
     expect(
       project.clarificationQuestions.every((question) =>
         [
-          "Business Analyst",
+          "App Owner",
           "Product Owner",
-          "Architect",
-          "Risk or Control Reviewer",
+          "Solutions Architect",
+          "Risk Control Assurer",
         ].includes(question.targetRole),
       ),
     ).toBe(true);
-    expect(promptVersion).toBe("readiness-v5");
+    expect(promptVersion).toBe("readiness-v6");
     expect(systemPrompt).toContain(
       "Return up to twelve focused clarification questions",
     );
@@ -247,9 +247,9 @@ describe("live workflow orchestration", () => {
     project = await runLiveModelAction(project, "generate-prd", provider);
     expect(project.prd?.status).toBe("Draft");
     expect(project.prd?.approval).toBeNull();
-    expect(project.prd?.promptVersion).toBe("brd-authoring-evidence-v6");
+    expect(project.prd?.promptVersion).toBe("brd-authoring-evidence-v7");
     expect(project.modelUsage.at(-1)?.promptVersion).toBe(
-      "brd-authoring-evidence-v6",
+      "brd-authoring-evidence-v7",
     );
     expect(
       project.prd?.requirements.every(
@@ -638,7 +638,7 @@ describe("live workflow orchestration", () => {
       findingIds: [finding.findingId],
     });
 
-    expect(promptVersion).toBe("brd-targeted-revision-evidence-v5");
+    expect(promptVersion).toBe("brd-targeted-revision-evidence-v6");
     expect(systemPrompt).toContain("`previousPrd.language`");
     expect(systemPrompt).toContain("Preserve unaffected content verbatim");
     expect(result.prd).toEqual(previous);
@@ -646,7 +646,7 @@ describe("live workflow orchestration", () => {
     expect(result.modelUsage.at(-1)).toMatchObject({
       outcome: "Failure",
       workflowStep: "revision",
-      promptVersion: "brd-targeted-revision-evidence-v5",
+      promptVersion: "brd-targeted-revision-evidence-v6",
     });
     expect(
       result.reviewFindings.find(
@@ -700,7 +700,7 @@ describe("live workflow orchestration", () => {
     expect(inputLanguage).toBe("Spanish");
     expect(result.modelUsage.at(-1)).toMatchObject({
       outcome: "Success",
-      promptVersion: "brd-targeted-revision-evidence-v5",
+      promptVersion: "brd-targeted-revision-evidence-v6",
     });
     expect(result.prd!.language).toBe("Spanish");
     expect(result.prd!.sections).toEqual(previous.sections);

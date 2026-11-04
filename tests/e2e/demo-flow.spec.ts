@@ -154,7 +154,7 @@ test("complete demo journey produces a signed-off BRD package", async ({
   const clarificationChat = page.getByTestId("clarification-chat");
   await expect(clarificationChat).toBeVisible();
   await expect(clarificationChat).toContainText(
-    /For (Product Owner|Architect)/,
+    /For (Product Owner|Solutions Architect)/,
   );
   const initialProject = (
     await (await page.request.get("/api/projects/demo")).json()
@@ -703,7 +703,8 @@ test("draft authorization starts generation while critical blockers remain open"
     };
     actions.push(request.action);
     if (request.action === "OVERRIDE_BLOCKER") {
-      expect(request.payload?.actorId).toBe("business-analyst");
+      expect(request.payload?.actorId).toBe("app-owner");
+      expect(request.payload?.actorRole).toBe("App Owner");
       expect(request.payload?.rationale).toContain("approved BRD drafting");
       await route.fulfill({
         json: { data: { project: project("READY_TO_GENERATE") } },

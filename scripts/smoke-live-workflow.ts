@@ -80,7 +80,7 @@ const rules: {
     category: "Operational",
     prefix: "OPS",
     statement:
-      "The synthetic web solution must create one metadata-only incident for the first archive failure per request in a ten-minute window and assign it to Synthetic Business Analyst for acknowledgment within 15 minutes.",
+      "The synthetic web solution must create one metadata-only incident for the first archive failure per request in a ten-minute window and assign it to Synthetic App Owner for acknowledgment within 15 minutes.",
   },
   {
     category: "Observability",
@@ -100,36 +100,36 @@ const context =
 
 const policy = {
   scope:
-    "Synthetic Product Owner owns scope and lifecycle; Synthetic Business Analyst represents request owners and owns measurement and operations; Synthetic Architect owns interfaces and service targets; Synthetic Risk or Control Reviewer owns privacy and control review. The last role is the named BA/SME quality reviewer with a threshold of 75. These four named contributors authored this fixture policy; none has approved a generated document. Fixture reference date is 2026-10-13 and sandbox acceptance target is 2026-10-20.",
+    "Synthetic Product Owner owns scope and lifecycle; Synthetic App Owner represents request owners and owns measurement and operations; Synthetic Solutions Architect owns interfaces and service targets; Synthetic Risk Control Assurer owns privacy and control review. The last role is the named requirements quality reviewer with a threshold of 75. These four named contributors authored this fixture policy; none has approved a generated document. Fixture reference date is 2026-10-13 and sandbox acceptance target is 2026-10-20.",
   lifecycle:
     "A logical request is one generation of a server-resolved owner alias and client idempotency key while its mapping exists. OWNER_A and OWNER_B each have keys key-1 through key-40. Within that lifetime, same owner/key/description replay returns the original identifier and current status without a new record; changed description returns 409. Different keys or owners create separate requests even with equal descriptions. Create starts Open. Assigned owner alone closes it; repeated close returns the unchanged Closed record. closedAt is immutable UTC; reopening is excluded.",
   retention:
-    "An Open request does not expire. At closedAt plus 30 days UTC, its description and owner/key mapping are deleted without a grace period; the owner's subsequent read returns 410. A purged key may create a new logical generation, never a replay of the expired one. Non-content request metadata is deleted at closedAt plus 90 days; that old identifier then returns 404. Each metadata-only audit event expires 90 days after its own event time. A failed deletion blocks description access immediately and alerts Synthetic Risk or Control Reviewer; it cannot extend retention.",
+    "An Open request does not expire. At closedAt plus 30 days UTC, its description and owner/key mapping are deleted without a grace period; the owner's subsequent read returns 410. A purged key may create a new logical generation, never a replay of the expired one. Non-content request metadata is deleted at closedAt plus 90 days; that old identifier then returns 404. Each metadata-only audit event expires 90 days after its own event time. A failed deletion blocks description access immediately and alerts Synthetic Risk Control Assurer; it cannot extend retention.",
   identity:
-    "Mock integration one is a read-only sandbox identity directory owned by Synthetic Architect. GET /sandbox/identity/{principal} returns exactly {principal,ownerAlias,role}: OWNER_A and OWNER_B map to their matching alias and Request owner; OPS_A maps to a null ownerAlias and Operations. Unknown principal, mismatched mapping, extra fields, invalid JSON or a two-second timeout denies access with 403. Principals are fixed sandbox fixtures, not real credentials. Caller ownership comes from this fixture directory, never a client-supplied owner field. No cached permission widening is allowed.",
+    "Mock integration one is a read-only sandbox identity directory owned by Synthetic Solutions Architect. GET /sandbox/identity/{principal} returns exactly {principal,ownerAlias,role}: OWNER_A and OWNER_B map to their matching alias and Request owner; OPS_A maps to a null ownerAlias and Operations. Unknown principal, mismatched mapping, extra fields, invalid JSON or a two-second timeout denies access with 403. Principals are fixed sandbox fixtures, not real credentials. Caller ownership comes from this fixture directory, never a client-supplied owner field. No cached permission widening is allowed.",
   archive:
-    "Mock integration two is a read-only archive metadata sidecar owned by Synthetic Architect. GET /sandbox/archive/{requestId} returns exactly {archiveId,requestId,available,capturedAt}; archiveId is ARCHIVE_1, requestId matches the requested local record, available is boolean and capturedAt is UTC ISO time. The local store is authoritative for description and status; the sidecar contains no description and cannot change local state. False availability, a mismatched ID, extra or missing fields, invalid JSON, 404, or a two-second timeout returns retryable 503 plus correlationId. No archive or directory writes occur.",
+    "Mock integration two is a read-only archive metadata sidecar owned by Synthetic Solutions Architect. GET /sandbox/archive/{requestId} returns exactly {archiveId,requestId,available,capturedAt}; archiveId is ARCHIVE_1, requestId matches the requested local record, available is boolean and capturedAt is UTC ISO time. The local store is authoritative for description and status; the sidecar contains no description and cannot change local state. False availability, a mismatched ID, extra or missing fields, invalid JSON, 404, or a two-second timeout returns retryable 503 plus correlationId. No archive or directory writes occur.",
   service:
-    "Synthetic service targets use 100 concurrent sandbox clients across the two owner aliases, ten valid reads per second and 1000 completed reads; end-to-end P95 must be at most 1.5 seconds with directory and sidecar available. Availability is successful valid reads divided by scheduled valid probes over a calendar month, including planned outages, with target 99.9 percent. Recovery target is 60 minutes from a declared incident with zero acknowledged requests lost; acknowledgment follows durable local save. Synthetic Architect owns the measurement and restore rehearsal. These are acceptance targets, not observed smoke results.",
+    "Synthetic service targets use 100 concurrent sandbox clients across the two owner aliases, ten valid reads per second and 1000 completed reads; end-to-end P95 must be at most 1.5 seconds with directory and sidecar available. Availability is successful valid reads divided by scheduled valid probes over a calendar month, including planned outages, with target 99.9 percent. Recovery target is 60 minutes from a declared incident with zero acknowledged requests lost; acknowledgment follows durable local save. Synthetic Solutions Architect owns the measurement and restore rehearsal. These are acceptance targets, not observed smoke results.",
   privacy:
-    "Create accepts exactly description and idempotencyKey; descriptions are the exact case-sensitive strings Synthetic request A or Synthetic request B and keys are key-1 through key-40. Other values, real identifiers, credentials, unknown fields or client-supplied ownership return 400 INVALID_SYNTHETIC_INPUT before saving, echoing or logging the rejected content. Fixed principal aliases and metadata are Synthetic internal classification. Owner reads of another owner's ID return 404 without disclosing existence; OPS_A can see incident metadata but no request description. Synthetic Risk or Control Reviewer owns these controls.",
+    "Create accepts exactly description and idempotencyKey; descriptions are the exact case-sensitive strings Synthetic request A or Synthetic request B and keys are key-1 through key-40. Other values, real identifiers, credentials, unknown fields or client-supplied ownership return 400 INVALID_SYNTHETIC_INPUT before saving, echoing or logging the rejected content. Fixed principal aliases and metadata are Synthetic internal classification. Owner reads of another owner's ID return 404 without disclosing existence; OPS_A can see incident metadata but no request description. Synthetic Risk Control Assurer owns these controls.",
   operations:
-    "After the first sidecar failure for a request in a ten-minute window, a local metadata-only incident is assigned to Synthetic Business Analyst with a 15-minute acknowledgment target; repeats reuse that incident. The owner may retry up to three times manually with the same request identifier and idempotency key. No automatic or external retry write occurs. The local request/status is preserved during failure, and successful retry resumes it. The synthetic support window is 24x7 for this acceptance fixture. Audit fields are requestId, status, UTC eventTime and correlationId only.",
+    "After the first sidecar failure for a request in a ten-minute window, a local metadata-only incident is assigned to Synthetic App Owner with a 15-minute acknowledgment target; repeats reuse that incident. The owner may retry up to three times manually with the same request identifier and idempotency key. No automatic or external retry write occurs. The local request/status is preserved during failure, and successful retry resumes it. The synthetic support window is 24x7 for this acceptance fixture. Audit fields are requestId, status, UTC eventTime and correlationId only.",
   acceptance:
-    "Synthetic Business Analyst measures the 100-case fixture: 80 distinct owner/key submissions and 20 same-description replays must yield 80 identifiers and zero duplicate logical records; changed-description replay must return 409 without a new record. Owner isolation, 30/90-day clock boundaries, directory deny, sidecar 503/retry, rejected input and keyboard create/resume/close are separate observable acceptance checks. Synthetic Architect owns valid and invalid interface fixtures and recovery/load measurements. The named control reviewer owns the Quality Guide threshold of 75 and future human sign-off; this harness performs neither that approval nor real target-application tests.",
+    "Synthetic App Owner measures the 100-case fixture: 80 distinct owner/key submissions and 20 same-description replays must yield 80 identifiers and zero duplicate logical records; changed-description replay must return 409 without a new record. Owner isolation, 30/90-day clock boundaries, directory deny, sidecar 503/retry, rejected input and keyboard create/resume/close are separate observable acceptance checks. Synthetic Solutions Architect owns valid and invalid interface fixtures and recovery/load measurements. The named control reviewer owns the Quality Guide threshold of 75 and future human sign-off; this harness performs neither that approval nor real target-application tests.",
   quality:
     "The synthetic Domain Quality Guide assigns 0-20 integer points each for source traceability, atomic requirements, observable acceptance criteria, scope clarity and control coverage, totaling 100. Named reviewer records the score with justification and source or finding links. Passing needs at least 75 and no Open Critical finding. This smoke assigns neither a human score nor approval.",
   dependencies:
-    "The identity mappings, read-only sidecar response fixtures and 100-case submission dataset are synthetic prerequisites owned by Synthetic Architect and marked Ready on 2026-10-13 before sandbox acceptance. The local sandbox data store for request records, incident metadata and audit events is the only writable system; external writes, real federation and production release are excluded. An archive outage has Low residual risk with 503, preserved state and BA incident follow-up. Unsafe input admission has Low residual risk with the exact allowlist and control-owner checks. A missed deletion has Low residual risk only with blocked reads, immediate control alert and timely deletion verification.",
+    "The identity mappings, read-only sidecar response fixtures and 100-case submission dataset are synthetic prerequisites owned by Synthetic Solutions Architect and marked Ready on 2026-10-13 before sandbox acceptance. The local sandbox data store for request records, incident metadata and audit events is the only writable system; external writes, real federation and production release are excluded. An archive outage has Low residual risk with 503, preserved state and App Owner incident follow-up. Unsafe input admission has Low residual risk with the exact allowlist and control-owner checks. A missed deletion has Low residual risk only with blocked reads, immediate control alert and timely deletion verification.",
   glossary:
     "Logical request means one owner/key generation during its mapping lifetime; replay means that same generation and description; duplicate means more than one identifier for that generation. Key reuse after purge creates a distinct generation. Owner aliases are OWNER_A and OWNER_B; OPS_A is the metadata-only operations actor. Sidecar is the read-only archive metadata mock. P95 is the 95th percentile of the stated sample; RTO is recovery time and RPO is acknowledged-data loss. Closed is terminal; expired is the 30-day description deletion boundary.",
 } as const;
 
 const rolePolicyKeys = {
-  "Business Analyst": ["lifecycle", "operations", "acceptance", "dependencies"],
+  "App Owner": ["lifecycle", "operations", "acceptance", "dependencies"],
   "Product Owner": ["scope", "lifecycle", "retention", "acceptance", "quality"],
-  Architect: ["identity", "archive", "service", "dependencies"],
-  "Risk or Control Reviewer": ["retention", "privacy", "operations", "quality"],
+  "Solutions Architect": ["identity", "archive", "service", "dependencies"],
+  "Risk Control Assurer": ["retention", "privacy", "operations", "quality"],
 } as const;
 
 export function syntheticQuestionAnswer(
@@ -144,7 +144,10 @@ export function syntheticQuestionAnswer(
   const response = [
     lead,
     context,
-    ...rolePolicyKeys[question.targetRole].map((key) => policy[key]),
+    ...(
+      rolePolicyKeys[question.targetRole as keyof typeof rolePolicyKeys] ??
+      (["scope"] as const)
+    ).map((key) => policy[key]),
   ].join("\n");
   if (response.length > 4_000)
     throw Object.assign(
@@ -173,7 +176,7 @@ export function syntheticSmokeProject(): CanonicalProject {
       name: "Synthetic deployment smoke",
       product: "Synthetic request sandbox",
       businessDomain: "Synthetic internal operations",
-      businessOwner: "Synthetic Business Analyst",
+      businessOwner: "Synthetic App Owner",
       productOwner: "Synthetic Product Owner",
       targetAudience: ["Synthetic request owners", "Synthetic reviewers"],
       targetRelease: "Synthetic sandbox acceptance on 2026-10-20",
@@ -184,7 +187,7 @@ export function syntheticSmokeProject(): CanonicalProject {
       jiraHierarchyPreference: "Epic > Story",
       riskClassification: "Low",
       notes:
-        "Named BA / SME reviewer: Synthetic Risk or Control Reviewer\nDomain Quality Guide threshold: 75",
+        "Named requirements reviewer: Synthetic Risk Control Assurer\nDomain Quality Guide threshold: 75",
       scopeNotes: context,
       demoMode: false,
       createdAt: now,
@@ -228,10 +231,10 @@ export function syntheticSmokeProject(): CanonicalProject {
     clarificationAnswers: [],
     stakeholderInputs: (
       [
-        "Business Analyst",
+        "App Owner",
         "Product Owner",
-        "Architect",
-        "Risk or Control Reviewer",
+        "Solutions Architect",
+        "Risk Control Assurer",
       ] as const
     ).map((targetRole, index) => ({
       stakeholderId: `smoke-stakeholder-${index}`,

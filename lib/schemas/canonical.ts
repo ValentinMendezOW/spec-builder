@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ACTOR_ROLES, STORED_ROLES } from "@/lib/bbva-roles";
 
 const id = z
   .string()
@@ -42,12 +43,8 @@ export const RequirementCategorySchema = z.enum([
   "Accessibility",
 ]);
 export const PrioritySchema = z.enum(["Critical", "High", "Medium", "Low"]);
-export const ClarificationTargetRoleSchema = z.enum([
-  "Business Analyst",
-  "Product Owner",
-  "Architect",
-  "Risk or Control Reviewer",
-]);
+export const ClarificationTargetRoleSchema = z.enum(STORED_ROLES);
+export const ActorRoleSchema = z.enum(ACTOR_ROLES);
 export const ConfidenceSchema = z.enum(["High", "Medium", "Low"]);
 export const FindingSeveritySchema = z.enum([
   "Critical",
@@ -429,13 +426,7 @@ export const ApprovalSchema = z
     actorType: z.literal("Human"),
     actorId: id,
     actorDisplayName: text.max(200),
-    persona: z.enum([
-      "Business Analyst",
-      "Product Owner",
-      "Architect",
-      "Risk or Control Reviewer",
-      "Administrator",
-    ]),
+    persona: ActorRoleSchema,
     rationale: z.string().trim().max(4_000),
     approvedAt: isoDateTime,
   })

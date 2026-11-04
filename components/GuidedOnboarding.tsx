@@ -1,5 +1,7 @@
 "use client";
 
+import { participantRoleOptions, roleLabel } from "@/lib/bbva-roles";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   defaultOnboardingDraft,
@@ -116,16 +118,6 @@ function validDraftId(value: string | null): value is string {
       ),
   );
 }
-
-const roleLabels = {
-  "Business Analyst": ["Business analyst", "Analista de negocio"],
-  "Product Owner": ["Product owner", "Responsable de producto"],
-  Architect: ["Architect", "Arquitecto/a"],
-  "Risk or Control Reviewer": [
-    "Risk or control reviewer",
-    "Revisor/a de riesgos o controles",
-  ],
-} as const;
 
 export interface GuidedOnboardingProps {
   language: Language;
@@ -792,8 +784,8 @@ export function GuidedOnboarding({
                     max: 1000,
                     multiline: true,
                     example: t(
-                      "Fewer repeated uploads and faster completion. Confirm the baseline and target with the product owner.",
-                      "Menos cargas repetidas y una finalización más rápida. Confirma la situación actual y la meta con el responsable de producto.",
+                      "Fewer repeated uploads and faster completion. Confirm the baseline and target with Product Owner.",
+                      "Menos cargas repetidas y una finalización más rápida. Confirma la situación actual y la meta con Product Owner.",
                     ),
                   },
                 )}
@@ -883,8 +875,8 @@ export function GuidedOnboarding({
                     max: 1500,
                     multiline: true,
                     example: t(
-                      "Branch-assisted onboarding is a later decision owned by the product owner.",
-                      "El alta asistida en sucursal queda para una decisión posterior del responsable de producto.",
+                      "Branch-assisted onboarding is a later decision owned by Product Owner.",
+                      "El alta asistida en sucursal queda para una decisión posterior dProduct Owner.",
                     ),
                   },
                 )}
@@ -1050,8 +1042,8 @@ export function GuidedOnboarding({
                   {field(
                     "productOwner",
                     t(
-                      "Who decides product priorities?",
-                      "¿Quién decide las prioridades del producto?",
+                      "Product Owner / who decides product priorities?",
+                      "Product Owner / ¿quién decide las prioridades del producto?",
                     ),
                     {
                       required: true,
@@ -1127,11 +1119,13 @@ export function GuidedOnboarding({
                           })
                         }
                       >
-                        {Object.entries(roleLabels).map(([role, label]) => (
-                          <option key={role} value={role}>
-                            {label[language === "es" ? 1 : 0]}
-                          </option>
-                        ))}
+                        {participantRoleOptions(stakeholder.role).map(
+                          (role) => (
+                            <option key={role} value={role}>
+                              {roleLabel(role)}
+                            </option>
+                          ),
+                        )}
                       </select>
                     </label>
                     <button
@@ -1159,7 +1153,7 @@ export function GuidedOnboarding({
                     update({
                       stakeholders: [
                         ...draft.stakeholders,
-                        { name: "", role: "Business Analyst" },
+                        { name: "", role: "App Owner" },
                       ],
                     })
                   }

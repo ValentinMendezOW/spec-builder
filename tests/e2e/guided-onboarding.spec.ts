@@ -88,7 +88,7 @@ test("guided setup resumes persisted context and keeps document language indepen
     .fill("Marta Risk");
   await setup
     .getByLabel("Rol del colaborador 1", { exact: true })
-    .selectOption("Risk or Control Reviewer");
+    .selectOption("Risk Control Assurer");
   await setup.getByRole("button", { name: "Continuar", exact: true }).click();
   await setup
     .locator('[name="sourcePlan"]')

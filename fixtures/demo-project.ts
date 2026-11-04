@@ -291,7 +291,7 @@ const REQUIREMENTS: Requirement[] = [
     rationale: "Stable identity linkage prevents fragmented consent records.",
     priority: "High",
     status: "Confirmed",
-    owner: "Solution Architect",
+    owner: "Solutions Architect",
     sourceReferences: [
       ref(
         "src-architecture",
@@ -326,7 +326,7 @@ const REQUIREMENTS: Requirement[] = [
       "Operations need diagnostic signals that do not create a new data-exposure path.",
     priority: "High",
     status: "Confirmed",
-    owner: "Engineering Lead",
+    owner: "Tech Lead",
     sourceReferences: [
       ref(
         "src-technology",
@@ -725,7 +725,7 @@ const SECTION_TITLES = [
 
 const BRD_DEMO_CONTENT: Record<string, string> = {
   "document-control-and-version":
-    "Alta Digital PyME: Expediente Unico BRD version 0.1. Business owner: Francisco Mendoza. Product owner: Laura Ortega. Named reviewer: Mariana Lopez, Domain SME.",
+    "Alta Digital PyME: Expediente Unico BRD version 0.1. Business owner: Francisco Mendoza. Product Owner: Laura Ortega. Named reviewer: Mariana Lopez, Domain SME.",
   "executive-summary":
     "Alta Digital PyME will give sole proprietors and legal representatives one traceable onboarding dossier across the mobile app and Web PyME, reducing duplicate uploads while preserving human control decisions.",
   "business-problem-and-rationale":
@@ -874,8 +874,8 @@ function createPrd(): PRDDocument {
       },
       {
         stakeholderId: "stakeholder-architect",
-        name: "Solution Architect",
-        role: "Architect",
+        name: "Solutions Architect",
+        role: "Solutions Architect",
         responsibilities: ["Review integration and technology context"],
         decisionAuthority: "Architecture recommendations",
       },
@@ -933,7 +933,7 @@ function createPrd(): PRDDocument {
         impact: "High",
         mitigation: "Validate required evidence atomically at write time.",
         status: "Open",
-        owner: "Engineering Lead",
+        owner: "Tech Lead",
       },
       {
         riskId: "risk-access",
@@ -955,7 +955,7 @@ function createPrd(): PRDDocument {
         impact: "High",
         mitigation: "Allowlist safe log fields and test redaction.",
         status: "Open",
-        owner: "Engineering Lead",
+        owner: "Tech Lead",
       },
     ],
     openQuestions: [
@@ -981,7 +981,7 @@ function createPrd(): PRDDocument {
       {
         openQuestionId: "oq-performance",
         question: "What measurable response-time and throughput targets apply?",
-        owner: "Solution Architect",
+        owner: "Solutions Architect",
         dueDate: null,
         status: "Open",
         answer: null,
@@ -1103,7 +1103,7 @@ const baseProject: CanonicalProject = {
         priority: "High",
         affectedSection: "Business service and non-functional requirements",
         affectedRequirementId: null,
-        targetRole: "Architect",
+        targetRole: "Solutions Architect",
         purpose: "Source gap",
         stakeholderId: null,
         sourceReferences: [],
@@ -1681,7 +1681,7 @@ Object.assign(baseProject.metadata, {
   productOwner: "Laura Ortega, Product Owner",
   targetRelease: "Pilot - November 2026",
   notes:
-    "The confirmed pilot channels are the mobile app for sole proprietors and Web PyME for legal representatives. Branch-assisted handoff and the dossier lifecycle require explicit human decisions.\n\nNamed BA / SME reviewer: Mariana Lopez, Domain SME\n\nDomain Quality Guide: Alta Digital PyME BRD Quality Guide v1\n\nDomain Quality Guide threshold: 75\n\nIn-scope integration 1: Identity Hub MX | Party identity lookup | Owner: Identity Platform | Read-only API | Test tenant required.\n\nIn-scope integration 2: Dossier API | Cross-channel application state | Owner: Alta Digital Platform | Read/write REST API | Sandbox required.",
+    "The confirmed pilot channels are the mobile app for sole proprietors and Web PyME for legal representatives. Branch-assisted handoff and the dossier lifecycle require explicit human decisions.\n\nNamed requirements reviewer: Mariana Lopez, Domain SME\n\nDomain Quality Guide: Alta Digital PyME BRD Quality Guide v1\n\nDomain Quality Guide threshold: 75\n\nIn-scope integration 1: Identity Hub MX | Party identity lookup | Owner: Identity Platform | Read-only API | Test tenant required.\n\nIn-scope integration 2: Dossier API | Cross-channel application state | Owner: Alta Digital Platform | Read/write REST API | Sandbox required.",
 });
 
 baseProject.auditEvents = [

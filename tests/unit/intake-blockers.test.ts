@@ -115,9 +115,7 @@ describe("specific human intake blocker decisions", () => {
         targetRole: blocker.targetRole,
       });
     }
-    expect(first.intakeBlockers[0]!.targetRole).toBe(
-      "Risk or Control Reviewer",
-    );
+    expect(first.intakeBlockers[0]!.targetRole).toBe("Risk Control Assurer");
     const repeatedConsistency = structuredClone(first);
     addIntakeBlockers(
       repeatedConsistency,

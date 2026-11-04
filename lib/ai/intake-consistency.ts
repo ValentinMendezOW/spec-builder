@@ -192,7 +192,7 @@ export async function checkIntakeConsistency(
     ? null
     : await loadWorkspacePrompt(
         project,
-        "prompts/intake-consistency-v4.md",
+        "prompts/intake-consistency-v5.md",
         "readiness",
       );
   if (

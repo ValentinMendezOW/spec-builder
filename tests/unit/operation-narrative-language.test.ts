@@ -159,11 +159,11 @@ describe("new deterministic operation narratives", () => {
     });
     const architect = result.clarificationQuestions.find(
       (entry) =>
-        entry.targetRole === "Architect" &&
+        entry.targetRole === "Solutions Architect" &&
         entry.purpose === "Stakeholder input",
     )!;
     expect(architect.rationale).toContain(
-      "Recoge la aportación de Arquitectura",
+      "Recoge la aportación de Solutions Architect",
     );
     expect(architect.affectedSection).toBe(
       "Requisitos del servicio de negocio y no funcionales",
@@ -317,7 +317,7 @@ describe("new deterministic operation narratives", () => {
       /^Risk or Control Reviewer \/ Original name: ¿Qué políticas/,
     );
     expect(question.targetRole).toBe("Risk or Control Reviewer");
-    expect(question.rationale).toContain("Revisión de riesgos o controles");
+    expect(question.rationale).toContain("Risk or Control Reviewer");
     expect(question.affectedSection).toBe("Riesgos y controles");
     expect(stakeholder.response).toBe("Exact contribution");
   });

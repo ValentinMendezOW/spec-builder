@@ -100,7 +100,7 @@ export async function translateAgentDisplay(
     text = translated;
   } else {
     prompt = await readFile(
-      path.join(process.cwd(), "prompts/display-translation-v1.md"),
+      path.join(process.cwd(), "prompts/display-translation-v2.md"),
       "utf8",
     );
     const generated = await (

@@ -96,8 +96,8 @@ export function createOnboardingExample(
       "Alta en la app para personas físicas con actividad empresarial, Web PyME para representantes legales, continuidad entre canales con autenticación, estado y reutilización de documentos elegibles, y una cola de operaciones con trazabilidad para excepciones.",
     ),
     outOfScope: t(
-      "Credit decisions, defining KYC policy, selecting document-analysis vendors and unattended approval of exceptions. Branch-assisted handoff remains a product-owner decision; do not assume it is approved for the pilot.",
-      "Decisiones de crédito, definición de la política KYC, selección de proveedores de análisis documental y aprobación automática de excepciones. La atención asistida en sucursal sigue pendiente de decisión del responsable de producto; no se considera aprobada para el piloto.",
+      "Credit decisions, defining KYC policy, selecting document-analysis vendors and unattended approval of exceptions. Branch-assisted handoff remains a Product Owner decision; do not assume it is approved for the pilot.",
+      "Decisiones de crédito, definición de la política KYC, selección de proveedores de análisis documental y aprobación automática de excepciones. La atención asistida en sucursal sigue pendiente de decisión de Product Owner; no se considera aprobada para el piloto.",
     ),
     sourcePlan: t(
       "Product brief, architecture and control standards, and pilot operations guide from the synthetic Alta Digital PyME corpus. Add or select the actual source files in Sources after setup.",

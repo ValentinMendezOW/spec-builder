@@ -20,7 +20,10 @@ function noteValue(notes: string | null, label: string): string | undefined {
 export function configuredBrdReviewer(
   project: CanonicalProject,
 ): string | undefined {
-  return noteValue(project.metadata.notes, "Named BA / SME reviewer");
+  return (
+    noteValue(project.metadata.notes, "Named requirements reviewer") ??
+    noteValue(project.metadata.notes, "Named BA / SME reviewer")
+  );
 }
 
 export function configuredBrdQualityThreshold(
@@ -90,7 +93,9 @@ export function evaluatePrdApproval(
       );
     }
     if (!configuredBrdReviewer(project)) {
-      reasons.push("A named BA or SME reviewer is required for BRD sign-off.");
+      reasons.push(
+        "A named App Owner or Product Owner is required for BRD sign-off.",
+      );
     }
   }
   return reasons.length === 0 ? { allowed: true } : { allowed: false, reasons };

@@ -141,7 +141,7 @@ test("paused voice leaves written clarification editable until a separate human 
               answerId: "written-answer",
               questionId: "problem",
               response: actions[0]?.payload.answer,
-              answeredBy: "Business Analyst",
+              answeredBy: "App Owner",
               disposition: "Answered",
             },
           ],
@@ -174,8 +174,8 @@ test("paused voice leaves written clarification editable until a separate human 
         answer:
           "Reduce avoidable onboarding delays while retaining the compliance review.",
         disposition: "Answered",
-        actorId: "business-analyst",
-        actorDisplayName: "Business Analyst",
+        actorId: "app-owner",
+        actorDisplayName: "App Owner",
         responseLanguage: "English",
       },
     },
@@ -363,8 +363,8 @@ test("saved versions show section diffs and dashboard review links target the ex
   expect(
     savedRequirementResponse.request().postDataJSON().payload,
   ).toMatchObject({
-    actorId: "business-analyst",
-    actorDisplayName: "Business Analyst",
+    actorId: "app-owner",
+    actorDisplayName: "App Owner",
   });
   await expect(requirementEditor).toHaveCount(0);
   await expect(
@@ -378,16 +378,14 @@ test("saved versions show section diffs and dashboard review links target the ex
   );
   expect(afterRequirementEdit.prd!.status).toBe("Draft");
   expect(afterRequirementEdit.prd!.approval).toBeNull();
-  expect(afterRequirementEdit.prdVersions.at(-1)!.actor).toBe(
-    "Business Analyst",
-  );
+  expect(afterRequirementEdit.prdVersions.at(-1)!.actor).toBe("App Owner");
   expect(afterRequirementEdit.auditEvents.at(-1)).toMatchObject({
     actorType: "Human",
-    actorId: "business-analyst",
+    actorId: "app-owner",
     relatedArtifactVersion: afterRequirementEdit.prd!.version,
     metadata: {
       editedArtifactId: requirementId,
-      actorDisplayName: "Business Analyst",
+      actorDisplayName: "App Owner",
     },
   });
   expect(afterRequirementEdit.approvals).toEqual(
@@ -404,7 +402,7 @@ test("saved versions show section diffs and dashboard review links target the ex
   });
   await page.getByTestId("nav-run-history").click();
   const history = page.getByTestId("version-history");
-  await expect(history).toContainText("Business Analyst");
+  await expect(history).toContainText("App Owner");
   const sectionEditVersion = afterRequirementEdit.prdVersions.find(
     (version) => version.changeReason === "Clarify pilot accountability",
   )!;

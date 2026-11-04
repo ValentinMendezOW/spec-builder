@@ -1,3 +1,4 @@
+import { STORED_ROLES } from "@/lib/bbva-roles";
 import { demoAgentTranslation } from "@/lib/i18n/agent-translation-demo";
 import type { ReadinessAnalysis, ReviewFinding } from "@/lib/schemas";
 
@@ -40,10 +41,10 @@ const authoredPairs: readonly (readonly [string, string])[] = [
     "Requisitos de negocio y funcionales",
   ],
   ["Risks and controls", "Riesgos y controles"],
-  ["Business Analyst", "Analista de negocio"],
-  ["Product Owner", "Responsable de producto"],
-  ["Architect", "Arquitectura"],
-  ["Risk or Control Reviewer", "Revisión de riesgos o controles"],
+  ["Business Analyst", "Business Analyst"],
+  ["Product Owner", "Product Owner"],
+  ["Architect", "Architect"],
+  ["Risk or Control Reviewer", "Risk or Control Reviewer"],
   [
     "The accountable owner for the reuse-window trigger has not been confirmed.",
     "No se ha confirmado quién es responsable de decidir el inicio del periodo de reutilización.",
@@ -169,6 +170,7 @@ export function operationNarrative(
   text: string,
   language: OperationResponseLanguage,
 ): string {
+  if ((STORED_ROLES as readonly string[]).includes(text)) return text;
   const pair = authoredPairs.find(([en, es]) => text === en || text === es);
   return (
     pair?.[language === "Spanish" ? 1 : 0] ??

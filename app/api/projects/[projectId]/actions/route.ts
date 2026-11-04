@@ -1,3 +1,4 @@
+import { ActorRoleSchema } from "@/lib/schemas";
 import { z } from "zod";
 import {
   assertTrustedJsonMutation,
@@ -81,6 +82,7 @@ const ActionRequestSchema = z.discriminatedUnion("action", [
           approvalRationale: z.string().trim().min(10).max(4_000).optional(),
           actorId: z.string().min(1).max(160).optional(),
           actorDisplayName: z.string().min(1).max(200).optional(),
+          actorRole: ActorRoleSchema.optional(),
         })
         .strict(),
     })
@@ -104,6 +106,7 @@ const ActionRequestSchema = z.discriminatedUnion("action", [
           findingIds: z.array(z.string().min(1).max(160)).max(100).optional(),
           actorId: z.string().min(1).max(160).optional(),
           actorDisplayName: z.string().min(1).max(200).optional(),
+          actorRole: ActorRoleSchema.optional(),
         })
         .strict(),
     })

@@ -14,6 +14,65 @@ export async function readWorkspaceAsset(
   relativePath: string,
 ): Promise<string> {
   switch (relativePath) {
+    case "prompts/readiness-v6.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/readiness-v6.md"),
+        "utf8",
+      );
+    case "prompts/brd-authoring-evidence-v7.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/brd-authoring-evidence-v7.md"),
+        "utf8",
+      );
+    case "prompts/brd-independent-review-v6.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/brd-independent-review-v6.md"),
+        "utf8",
+      );
+    case "prompts/brd-targeted-revision-evidence-v6.md":
+      return readFile(
+        path.join(
+          process.cwd(),
+          "prompts/brd-targeted-revision-evidence-v6.md",
+        ),
+        "utf8",
+      );
+    case "prompts/prd-authoring-evidence-v4.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/prd-authoring-evidence-v4.md"),
+        "utf8",
+      );
+    case "prompts/independent-review-v3.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/independent-review-v3.md"),
+        "utf8",
+      );
+    case "prompts/targeted-revision-evidence-v4.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/targeted-revision-evidence-v4.md"),
+        "utf8",
+      );
+    case "prompts/clarification-suggestion-v5.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/clarification-suggestion-v5.md"),
+        "utf8",
+      );
+    case "prompts/clarification-batch-v3.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/clarification-batch-v3.md"),
+        "utf8",
+      );
+    case "prompts/intake-consistency-v5.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/intake-consistency-v5.md"),
+        "utf8",
+      );
+    case "prompts/readiness-semantic-repair-v3.md":
+      return readFile(
+        path.join(process.cwd(), "prompts/readiness-semantic-repair-v3.md"),
+        "utf8",
+      );
+
     case "prompts/brd-independent-review-v5.md":
       return readFile(
         path.join(process.cwd(), "prompts/brd-independent-review-v5.md"),

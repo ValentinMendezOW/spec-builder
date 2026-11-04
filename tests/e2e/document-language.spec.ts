@@ -44,7 +44,7 @@ test("explicit document-language selection generates Spanish prose independently
     });
     await page.getByTestId("interface-language").selectOption("es");
     await expect(page.getByTestId("persona-selector")).toHaveText(
-      "Analista de negocio",
+      "App Owner",
     );
     await expect(page.getByTestId("persona-selector")).not.toContainText(
       "simple",

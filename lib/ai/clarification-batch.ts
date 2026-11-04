@@ -109,7 +109,7 @@ export async function suggestClarificationBatch(
     .strict();
   const prompt = await loadWorkspacePrompt(
     project,
-    "prompts/clarification-batch-v2.md",
+    "prompts/clarification-batch-v3.md",
     "readiness",
   );
   const input = JSON.stringify({

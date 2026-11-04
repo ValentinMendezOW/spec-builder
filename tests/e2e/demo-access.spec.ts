@@ -63,9 +63,7 @@ test("dummy access validates locally and preserves canonical decisions, approval
     ),
   ).toBe(false);
   await signIn(page);
-  await expect(page.getByTestId("persona-selector")).toContainText(
-    "Business Analyst",
-  );
+  await expect(page.getByTestId("persona-selector")).toContainText("App Owner");
   expect(
     (await context.cookies()).find(
       (cookie) => cookie.name === "bbva-demo-access",

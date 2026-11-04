@@ -165,9 +165,7 @@ export function onboardingUnknownTopics(
           ? language === "es"
             ? "Responsable de negocio"
             : "Business owner"
-          : language === "es"
-            ? "Responsable de producto"
-            : "Product owner",
+          : "Product Owner",
     };
   });
 }

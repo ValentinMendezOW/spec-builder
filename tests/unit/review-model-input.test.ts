@@ -277,7 +277,7 @@ describe("actual workflow review input projection", () => {
     expect(request).toMatchObject({
       workflowStep: "review",
       schemaName: "model_review",
-      promptVersion: "brd-independent-review-v5",
+      promptVersion: "brd-independent-review-v6",
       maxOutputTokens: 10_000,
     });
     expect(request.systemPrompt).toBe(

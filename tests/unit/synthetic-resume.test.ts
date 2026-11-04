@@ -191,7 +191,7 @@ describe("opt-in reviewed synthetic workflow resume", () => {
         if (index === 1) {
           expect(archivedRequest.schemaName).toBe("prd_document_evidence_v5");
           expect(archivedRequest.promptVersion).toBe(
-            "brd-authoring-evidence-v6",
+            "brd-authoring-evidence-v7",
           );
           expect(archivedRequest.outputSchema.properties).not.toHaveProperty(
             "evidenceBindings",
@@ -546,7 +546,7 @@ describe("opt-in reviewed synthetic workflow resume", () => {
         ),
       );
       expect(proof.rejectedCalls[0].promptRecord).toMatchObject({
-        version: "intake-consistency-v4",
+        version: "intake-consistency-v5",
         checksum: expect.stringMatching(/^[a-f0-9]{64}$/),
       });
       expect(await readdir(directory)).not.toContain("2-request.json");

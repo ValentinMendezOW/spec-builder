@@ -94,7 +94,7 @@ describe("authored evidence through the real SDK parser", () => {
     expect(parameters.instructions).toContain("schema enum values");
     expect(result.prd).toMatchObject({
       language: "Spanish",
-      promptVersion: "brd-authoring-evidence-v6",
+      promptVersion: "brd-authoring-evidence-v7",
       status: "Draft",
       approval: null,
     });
@@ -142,7 +142,7 @@ describe("authored evidence through the real SDK parser", () => {
     );
     expect(result.promptVersions).toContainEqual(historical.record);
     expect(result.promptVersions.at(-1)).toMatchObject({
-      version: "brd-authoring-evidence-v6",
+      version: "brd-authoring-evidence-v7",
       checksum: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
     expect(project.prd).toBeNull();
@@ -173,7 +173,7 @@ describe("authored evidence through the real SDK parser", () => {
           retryCount: 0,
           outcome: "Failure",
         },
-        promptRecord: { version: "brd-authoring-evidence-v6" },
+        promptRecord: { version: "brd-authoring-evidence-v7" },
       });
       expect(create).toHaveBeenCalledTimes(1);
       expect(project).toEqual(previous);

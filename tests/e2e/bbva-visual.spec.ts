@@ -76,7 +76,7 @@ for (const width of [1440, 1280]) {
     const language = page.getByTestId("interface-language");
     const actor = page.getByTestId("persona-selector");
     const menu = page.getByTestId("demo-access-menu");
-    await expect(actor).toHaveText("Business Analyst");
+    await expect(actor).toHaveText("App Owner");
     await expect(actor).not.toContainText("simple");
     const boxes = await Promise.all(
       [language, actor, menu].map((control) => control.boundingBox()),

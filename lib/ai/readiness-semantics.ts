@@ -15,7 +15,7 @@ import {
 import { validateSourceReference } from "@/lib/validation/deterministic-validator";
 
 export const READINESS_REPAIR_PROMPT =
-  "prompts/readiness-semantic-repair-v2.md";
+  "prompts/readiness-semantic-repair-v3.md";
 
 export const MAX_READINESS_EVIDENCE_CHOICES = 1_000;
 export class ReadinessEvidenceScopeError extends Error {

@@ -246,11 +246,11 @@ export function addIntakeBlockers(
       (/privacy|retention|control|risk|privacidad|retención|riesgo/i.test(
         description,
       )
-        ? "Risk or Control Reviewer"
+        ? "Risk Control Assurer"
         : /integration|architecture|service|non.functional|integración|arquitectura/i.test(
               description,
             )
-          ? "Architect"
+          ? "Solutions Architect"
           : "Product Owner");
     const blocker = IntakeBlockerSchema.parse({
       blockerId,

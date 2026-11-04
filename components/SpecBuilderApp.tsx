@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  CURRENT_ACTOR_ROLES,
+  canSignOffRequirements,
+  isActorRole,
+} from "@/lib/bbva-roles";
+
 import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/components/icons";
@@ -294,7 +300,7 @@ const fallbackClarifications: ClarificationItem[] = [
     title: "Which document exceptions require an operations case?",
     detail:
       "The source pack names unreadable, expired, and mismatched documents but does not assign every exception to an operations queue.",
-    owner: "Risk or Control Reviewer",
+    owner: "Risk Control Assurer",
     status: "Deferred",
   },
   {
@@ -303,7 +309,7 @@ const fallbackClarifications: ClarificationItem[] = [
     title: "What service targets apply during the pilot?",
     detail:
       "Availability, dossier retrieval time, recovery, and manual-case response targets need named owners.",
-    owner: "Architect",
+    owner: "Solutions Architect",
     status: "Deferred",
   },
 ];
@@ -468,7 +474,7 @@ const demoProject: DemoProject = {
         "The platform shall reuse a previously verified document only while its integrity, ownership, validity, and source checks remain valid.",
       criteria: [
         "A reused document retains its verification result, source, timestamp, and checksum.",
-        "The product owner resolves whether the 30-day dossier window or 24-hour operations threshold controls reuse.",
+        "Product Owner resolves whether the 30-day dossier window or 24-hour operations threshold controls reuse.",
       ],
       citations: [
         "SRC-001 / chunk 6",
@@ -680,13 +686,7 @@ const demoProject: DemoProject = {
   runs: [],
 };
 
-const personas = [
-  "Business Analyst",
-  "Product Owner",
-  "Architect",
-  "Risk or Control Reviewer",
-  "Administrator",
-];
+const personas = CURRENT_ACTOR_ROLES;
 
 const modelStepLabels: Record<string, string> = {
   readiness: "Source review and questions",
@@ -803,7 +803,7 @@ const agentDefinitions: Array<{
     step: "review",
     icon: "layers",
     description:
-      "Routes each step, records run state, and keeps final BA sign-off mandatory.",
+      "Routes each step, records run state, and keeps final human sign-off mandatory.",
   },
   ...(downstreamDeliveryEnabled
     ? [
@@ -980,11 +980,11 @@ export function normalizeProject(value: unknown): DemoProject {
         const inferredOwner = /risk|security|control|compliance/i.test(
           affectedSection,
         )
-          ? "Risk or Control Reviewer"
+          ? "Risk Control Assurer"
           : /architecture|technical|performance|nfr|integration|system/i.test(
                 affectedSection,
               )
-            ? "Architect"
+            ? "Solutions Architect"
             : "Product Owner";
         const owner = readString(question, ["targetRole"], inferredOwner);
         const rawStatus = readString(question, ["status"], "Open");
@@ -1453,6 +1453,7 @@ export function normalizeProject(value: unknown): DemoProject {
       demoProject.owner,
     ),
     reviewer:
+      noteValue(metadataNotes, "Named requirements reviewer") ??
       noteValue(metadataNotes, "Named BA / SME reviewer") ??
       demoProject.reviewer,
     qualityThreshold: noteNumber(
@@ -1663,7 +1664,7 @@ function SpecBuilderWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [correlationId, setCorrelationId] = useState<string | null>(null);
-  const [persona, setPersona] = useState("Business Analyst");
+  const [persona, setPersona] = useState("App Owner");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [startVersionOpen, setStartVersionOpen] = useState(false);
@@ -1710,14 +1711,23 @@ function SpecBuilderWorkspace() {
     setError(null);
     setNotice(null);
     try {
-      const actionPayload =
-        action === "SAVE_PRD"
-          ? {
-              ...payload,
-              actorId: persona.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
-              actorDisplayName: persona,
-            }
-          : payload;
+      const actionPayload = [
+        "SAVE_PRD",
+        "APPROVE_PRD",
+        "OVERRIDE_BLOCKER",
+      ].includes(action)
+        ? {
+            ...payload,
+            actorId: persona.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
+            actorDisplayName:
+              typeof payload.actorDisplayName === "string"
+                ? payload.actorDisplayName
+                : persona,
+            ...(["APPROVE_PRD", "OVERRIDE_BLOCKER"].includes(action)
+              ? { actorRole: persona }
+              : {}),
+          }
+        : payload;
       const response = await fetch(
         `/api/projects/${encodeURIComponent(project.id)}/actions`,
         {
@@ -2004,6 +2014,12 @@ function SpecBuilderWorkspace() {
   }
 
   async function openApproval() {
+    if (!isActorRole(persona) || !canSignOffRequirements(persona)) {
+      setError(
+        "Select App Owner or Product Owner to record requirements approval. This role only contributes to the review.",
+      );
+      return;
+    }
     setError(null);
     setNotice(null);
     try {
@@ -3332,7 +3348,7 @@ function AgentTeamPanel({ project }: { project: DemoProject }) {
           {ui(" Retrieval and intake run together. ")}
           {artifactLabel}{" "}
           {ui(
-            " drafting, Quality Guide review, citation checks, and targeted fixes run separately. A named BA or SME signs off the final document. ",
+            " drafting, Quality Guide review, citation checks, and targeted fixes run separately. A named App Owner or Product Owner signs off the final document. ",
           )}
         </span>
       </div>
@@ -3438,7 +3454,7 @@ function DashboardScreen({
     "Agent questions",
     "Human answers",
     `${artifactLabel} & review`,
-    "BA / SME sign-off",
+    "Requirements owner sign-off",
     ...(downstreamDeliveryEnabled ? ["Epics & stories"] : []),
   ];
   const chunkCount = project.sources.reduce(
@@ -3694,7 +3710,7 @@ function DashboardScreen({
             <p>
               {project.approval === "Approved"
                 ? ui("Named reviewer signed off")
-                : ui("Named BA / SME review required")}
+                : ui("Named App Owner / Product Owner review required")}
             </p>
           </div>
         </Card>
@@ -6957,7 +6973,9 @@ function QualityReviewScreen({
                   : revisionRequired
                     ? ui("The remaining findings need a human decision")
                     : approvalReady
-                      ? ui("The current draft is ready for BA / SME sign-off")
+                      ? ui(
+                          "The current draft is ready for App Owner / Product Owner sign-off",
+                        )
                       : ui("Review the remaining approval requirements")}
           </h2>
           <p>
@@ -6978,7 +6996,7 @@ function QualityReviewScreen({
                         "No automated edit is safe for these items. Review the findings below and record the accountable owner's decision.",
                       )
                     : ui(
-                        "Automated checks are complete. A named BA or SME remains responsible for the final score and sign-off.",
+                        "Automated checks are complete. A named App Owner or Product Owner remains responsible for the final score and sign-off.",
                       )}
           </p>
           <div className="quality-counts">
@@ -8480,15 +8498,22 @@ function SettingsScreen({
                   <span>
                     <strong>{ui(item)}</strong>
                     <small>
-                      {item === "Business Analyst"
+                      {item === "App Owner"
                         ? ui("Generate and edit")
                         : item === "Product Owner"
                           ? ui("Approve business requirements")
-                          : item === "Architect"
+                          : item === "Solutions Architect"
                             ? ui("Review architecture")
                             : item.startsWith("Risk")
                               ? ui("Review controls")
-                              : ui("Configure services")}
+                              : item === "Administrator"
+                                ? ui("Configure services")
+                                : item === "Scrum Master" ||
+                                    item === "Engineering Partner"
+                                  ? ui(
+                                      "Coordinate participants and dependencies",
+                                    )
+                                  : ui("Contribute specialist evidence")}
                     </small>
                   </span>
                   {item === persona ? <Icon name="check" size={16} /> : null}

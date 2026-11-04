@@ -1,3 +1,8 @@
+import {
+  canSignOffRequirements,
+  isActorRole,
+  type ActorRole,
+} from "@/lib/bbva-roles";
 import { createHash, randomUUID } from "node:crypto";
 import { createDemoProject } from "@/fixtures/demo-project";
 import {
@@ -73,6 +78,7 @@ export type DemoActionInput = {
     | "Continue with assumption";
   actorId?: string;
   actorDisplayName?: string;
+  actorRole?: ActorRole;
   approvalRationale?: string;
   modelActorId?: string;
   modelCallId?: string;
@@ -791,6 +797,20 @@ function requestHumanReview(
 
 function approvePrd(project: CanonicalProject, input: DemoActionInput): void {
   if (!project.prd) throw new Error("A PRD is required for approval.");
+  const actorRole =
+    input.actorRole ??
+    (isActorRole(input.actorDisplayName)
+      ? input.actorDisplayName
+      : downstreamDeliveryEnabled
+        ? "Product Owner"
+        : "App Owner");
+  if (!canSignOffRequirements(actorRole))
+    throw Object.assign(
+      new Error(
+        "This role cannot approve requirements. Select App Owner or Product Owner.",
+      ),
+      { code: "FORBIDDEN" },
+    );
   const criticalValidation = validateCanonicalProject(project).filter(
     (finding) => finding.severity === "Critical" && finding.status === "Open",
   );
@@ -821,7 +841,7 @@ function approvePrd(project: CanonicalProject, input: DemoActionInput): void {
       input.actorId ??
       actorDisplayName.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
     actorDisplayName,
-    persona: downstreamDeliveryEnabled ? "Product Owner" : "Business Analyst",
+    persona: actorRole,
     rationale:
       input.approvalRationale ??
       `The named reviewer confirmed the ${artifactLabel} meets the Domain Quality Guide, is grounded in identified authoritative sources, and retains visible owner decisions.`,

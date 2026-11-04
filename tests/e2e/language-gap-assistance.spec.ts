@@ -87,7 +87,7 @@ test("EN/ES switches authored discovery copy, persists after reload and preserve
   );
   await expect(page.getByTestId("clarification-chat")).toContainText("Alcance");
   await expect(page.getByTestId("clarification-chat")).toContainText(
-    "Para Responsable de producto",
+    "Para Product Owner",
   );
   await expect(page.getByTestId("clarification-chat")).toContainText(
     project.clarificationQuestions[0]!.question,
@@ -353,7 +353,7 @@ test("dashboard workflow strip switches all six stage labels between EN and ES",
     /Agent questions$/,
     /Human answers$/,
     /BRD & review$/,
-    /BA \/ SME sign-off$/,
+    /Requirements owner sign-off$/,
   ];
   const spanish = [
     /Preparación$/,
@@ -361,7 +361,7 @@ test("dashboard workflow strip switches all six stage labels between EN and ES",
     /Preguntas del agente$/,
     /Respuestas humanas$/,
     /BRD y revisión$/,
-    /Aprobación del analista o experto$/,
+    /Aprobación de App Owner o Product Owner$/,
   ];
   await expect(stages).toHaveText(english);
   await page.getByTestId("interface-language").selectOption("es");

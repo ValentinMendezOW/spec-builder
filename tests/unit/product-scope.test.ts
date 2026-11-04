@@ -34,9 +34,9 @@ describe("product scope flag", () => {
       "Business onboarding BRD",
     );
     expect(promptRegistry.PROMPT_FILES).toMatchObject({
-      authoring: "prompts/brd-authoring-evidence-v6.md",
-      review: "prompts/brd-independent-review-v5.md",
-      revision: "prompts/brd-targeted-revision-evidence-v5.md",
+      authoring: "prompts/brd-authoring-evidence-v7.md",
+      review: "prompts/brd-independent-review-v6.md",
+      revision: "prompts/brd-targeted-revision-evidence-v6.md",
     });
     expect(promptRegistry.CONFIG_FILES.brdTemplate).toBe(
       "config/templates/brd-standard-v1.json",
@@ -55,9 +55,9 @@ describe("product scope flag", () => {
       "Business onboarding PRD",
     );
     expect(promptRegistry.PROMPT_FILES).toMatchObject({
-      authoring: "prompts/prd-authoring-evidence-v3.md",
-      review: "prompts/independent-review-v2.md",
-      revision: "prompts/targeted-revision-evidence-v3.md",
+      authoring: "prompts/prd-authoring-evidence-v4.md",
+      review: "prompts/independent-review-v3.md",
+      revision: "prompts/targeted-revision-evidence-v4.md",
     });
   });
 });

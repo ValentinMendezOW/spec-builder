@@ -54,7 +54,7 @@ for (const width of [1440, 1280]) {
     const centers = controls.map((bounds) => bounds.y + bounds.height / 2);
     expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(1);
     await expect(page.getByTestId("persona-selector")).toContainText(
-      "Business Analyst",
+      "App Owner",
     );
     if (width === 1440) {
       await mkdir("output/playwright/bbva-polish", { recursive: true });

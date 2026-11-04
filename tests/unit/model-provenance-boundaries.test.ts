@@ -39,14 +39,14 @@ describe("model provenance and consistency trust boundaries", () => {
     project.promptVersions = [];
     const prompt = await loadWorkspacePrompt(
       project,
-      "prompts/readiness-v5.md",
+      "prompts/readiness-v6.md",
       "readiness",
     );
     expect(prompt.record.checksum).toBe(sha(prompt.content));
     expect(project.promptVersions).toEqual([prompt.record]);
     project.promptVersions[0]!.checksum = "0".repeat(64);
     await expect(
-      loadWorkspacePrompt(project, "prompts/readiness-v5.md", "readiness"),
+      loadWorkspacePrompt(project, "prompts/readiness-v6.md", "readiness"),
     ).rejects.toMatchObject({ code: "CONFIGURATION_ERROR" });
   });
 
@@ -71,7 +71,7 @@ describe("model provenance and consistency trust boundaries", () => {
     expect(calls).toBe(1);
     expect(reviewed.intakeConsistency?.mode).toBe("Model");
     expect(reviewed.intakeConsistency?.promptChecksum).toBe(
-      sha(await readWorkspaceAsset("prompts/intake-consistency-v4.md")),
+      sha(await readWorkspaceAsset("prompts/intake-consistency-v5.md")),
     );
     expect(reviewed.workflowRuns.at(-1)?.state).toBe("CLARIFICATION_REQUIRED");
   });
@@ -238,10 +238,10 @@ describe("model provenance and consistency trust boundaries", () => {
     }
     expect(project.modelUsage.at(-1)).toMatchObject({
       outcome: "Failure",
-      promptVersion: "readiness-v5",
+      promptVersion: "readiness-v6",
     });
     expect(project.promptVersions.at(-1)?.checksum).toBe(
-      sha(await readWorkspaceAsset("prompts/readiness-v5.md")),
+      sha(await readWorkspaceAsset("prompts/readiness-v6.md")),
     );
     expect(project.auditEvents.at(-1)?.correlationId).toBe(
       "test-provenance-failure",

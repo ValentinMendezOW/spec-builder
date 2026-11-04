@@ -1,7 +1,15 @@
+import { BBVA_ROLES, roleLabel } from "@/lib/bbva-roles";
 import type { UiLanguage } from "@/lib/ux/language";
 
 /** Only explicitly authored interface strings are translated; evidence is never translated. */
 const spanish: Record<string, string> = {
+  "Coordinate participants and dependencies":
+    "Coordina participantes y dependencias",
+  "Contribute specialist evidence": "Aporta evidencia especializada",
+  "This role cannot approve requirements. Select App Owner or Product Owner.":
+    "Este rol no puede aprobar requerimientos. Selecciona App Owner o Product Owner.",
+  "This role cannot override a review blocker. Select an accountable review role.":
+    "Este rol no puede resolver un bloqueo de revisión. Selecciona un rol responsable de la revisión.",
   "Presentation mode": "Modo presentación",
   "Full workspace": "Espacio completo",
   "Ideation & definition": "Ideación y definición",
@@ -70,8 +78,8 @@ const spanish: Record<string, string> = {
     "Revisa la Guía de Calidad, las secciones obligatorias, la coherencia entre código y documentos, la privacidad, la seguridad, los controles y la verificabilidad.",
   "Verifies requirement-to-source links and fixes findings that do not need a human decision.":
     "Comprueba los vínculos entre requisitos y fuentes y corrige los hallazgos que no requieren una decisión humana.",
-  "Routes each step, records run state, and keeps final BA sign-off mandatory.":
-    "Coordina los pasos, registra el estado y mantiene la aprobación final del analista como obligatoria.",
+  "Routes each step, records run state, and keeps final human sign-off mandatory.":
+    "Coordina los pasos, registra el estado y mantiene la aprobación humana final como obligatoria.",
   "Epic & story decomposition agent": "Agente de épicas e historias",
   "Creates linked epics and user stories from the approved BRD without publishing them.":
     "Crea épicas e historias vinculadas al BRD aprobado sin publicarlas.",
@@ -132,8 +140,8 @@ const spanish: Record<string, string> = {
     "Aplica las correcciones disponibles del agente antes de aprobar esta versión del BRD.",
   "Every accepted BRD requirement must link to an identified source passage.":
     "Cada requisito aceptado del BRD debe vincularse con un pasaje identificado de una fuente.",
-  "A named BA or SME reviewer is required for BRD sign-off.":
-    "La aprobación del BRD requiere un analista o experto designado.",
+  "A named App Owner or Product Owner is required for BRD sign-off.":
+    "La aprobación del BRD requiere App Owner o Product Owner designado.",
   "Run the Domain Quality Guide before signing off the BRD.":
     "Ejecuta la Guía de Calidad antes de aprobar el BRD.",
   "Problem challenge": "Revisión del problema",
@@ -419,8 +427,8 @@ const spanish: Record<string, string> = {
     "El supervisor coordina cada paso del proyecto con sus fuentes.",
   "Retrieval and intake run together.":
     "La recuperación de fuentes y el análisis inicial se ejecutan juntos.",
-  "drafting, Quality Guide review, citation checks, and targeted fixes run separately. A named BA or SME signs off the final document.":
-    "la redacción, la revisión de calidad, las citas y las correcciones se ejecutan por separado. Un analista o experto designado aprueba el documento final.",
+  "drafting, Quality Guide review, citation checks, and targeted fixes run separately. A named App Owner or Product Owner signs off the final document.":
+    "la redacción, la revisión de calidad, las citas y las correcciones se ejecutan por separado. App Owner o Product Owner designado aprueba el documento final.",
   "Requirements portfolio": "Cartera de requisitos",
   "Your requirements workspace": "Tu espacio de requisitos",
   "Create new": "Crear nuevo",
@@ -728,7 +736,7 @@ const spanish: Record<string, string> = {
   "Open Critical findings =": "Hallazgos críticos abiertos =",
   "Count of unresolved authoritative-source contradictions.":
     "Número de contradicciones sin resolver entre fuentes autorizadas.",
-  "BA / SME sign-off": "Aprobación del analista o experto",
+  "Requirements owner sign-off": "Aprobación de App Owner o Product Owner",
   "Human approval completion": "Estado de la aprobación humana",
   Approved: "Aprobado",
   reviewer: "revisor",
@@ -975,10 +983,12 @@ const spanish: Record<string, string> = {
     "Guardar crea otra versión que requiere una nueva revisión de calidad y aprobación.",
   "Save requirement": "Guardar requisito",
   "Edit requirement": "Editar requisito",
-  "Business Analyst": "Analista de negocio",
-  "Product Owner": "Responsable de producto",
-  Architect: "Arquitecto",
-  "Risk or Control Reviewer": "Revisor de riesgos o controles",
+  "Select App Owner or Product Owner to record requirements approval. This role only contributes to the review.":
+    "Selecciona App Owner o Product Owner para registrar la aprobación de requisitos. Este rol solo aporta a la revisión.",
+  "Business Analyst": "Business Analyst",
+  "Product Owner": "Product Owner",
+  Architect: "Architect",
+  "Risk or Control Reviewer": "Risk or Control Reviewer",
   Complete: "Completo",
   Empty: "Vacío",
   Draft: "Borrador",
@@ -1019,8 +1029,8 @@ const spanish: Record<string, string> = {
   "Local workspace / Human approval required":
     "Espacio local / Requiere aprobación humana",
   "Named reviewer signed off": "Aprobado por el revisor designado",
-  "Named BA / SME review required":
-    "Requiere revisión del analista o experto designado",
+  "Named App Owner / Product Owner review required":
+    "Requiere revisión de App Owner o Product Owner designado",
   "Requirements to inspect": "Requisitos para consultar",
   "Items needing review": "Elementos pendientes de revisión",
   "Alta Digital source pack loaded": "Paquete de fuentes cargado",
@@ -1062,16 +1072,16 @@ const spanish: Record<string, string> = {
   "Optional, not included": "Opcional, no incluido",
   "The remaining findings need a human decision":
     "Los hallazgos pendientes requieren una decisión humana",
-  "The current draft is ready for BA / SME sign-off":
-    "El borrador está listo para la aprobación del analista o experto",
+  "The current draft is ready for App Owner / Product Owner sign-off":
+    "El borrador está listo para la aprobación de App Owner o Product Owner",
   "Review the remaining approval requirements":
     "Revisa las condiciones de aprobación pendientes",
   "The AI checks are complete and the remaining human-owned decisions are recorded in the approval audit.":
     "Los controles han terminado y las decisiones humanas están registradas en la auditoría de aprobación.",
   "No automated edit is safe for these items. Review the findings below and record the accountable owner's decision.":
     "Estos elementos necesitan revisión humana. Consulta los hallazgos y registra la decisión del responsable.",
-  "Automated checks are complete. A named BA or SME remains responsible for the final score and sign-off.":
-    "Los controles han terminado. El analista o experto designado es responsable de la revisión y la aprobación final.",
+  "Automated checks are complete. A named App Owner or Product Owner remains responsible for the final score and sign-off.":
+    "Los controles han terminado. App Owner o Product Owner designado es responsable de la revisión y la aprobación final.",
   Attention: "Atención",
   Resolved: "Resuelto",
   Incomplete: "Incompleto",
@@ -1202,6 +1212,12 @@ const spanish: Record<string, string> = {
 };
 
 export function interfaceText(language: UiLanguage, text: string): string {
+  const role = roleLabel(text.trim());
+  if (
+    role !== text.trim() ||
+    (BBVA_ROLES as readonly string[]).includes(text.trim())
+  )
+    return text.replace(text.trim(), role);
   if (language !== "es") return text;
   const translated = spanish[text.trim()];
   if (translated) return text.replace(text.trim(), translated);
@@ -1456,10 +1472,7 @@ export function interfaceText(language: UiLanguage, text: string): string {
       /^Acting as (.+)$/,
       (persona) => `Rol actual: ${spanish[persona] ?? persona}`,
     ],
-    [
-      /^For (Business Analyst|Product Owner|Architect|Risk or Control Reviewer)$/,
-      (role) => `Para ${spanish[role] ?? role}`,
-    ],
+    [/^For (.+)$/, (role) => `Para ${roleLabel(role)}`],
     [/^Question (\d+)$/, (number) => `Pregunta ${number}`],
     [
       /^Open the generated (BRD|PRD)$/,

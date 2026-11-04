@@ -99,7 +99,7 @@ export function onboardingContext(draft: OnboardingDraft): {
     // the configured reviewer or threshold through a coincidental note heading.
     `Domain Quality Guide threshold: ${draft.qualityThreshold}`,
     draft.qualityReviewer.trim() &&
-      `Named BA / SME reviewer: ${draft.qualityReviewer.trim()}`,
+      `Named requirements reviewer: ${draft.qualityReviewer.trim()}`,
     draft.businessProblem.trim() &&
       `Business problem: ${draft.businessProblem}`,
     draft.outcomes.trim() && `Desired outcomes: ${draft.outcomes}`,

@@ -285,13 +285,15 @@ describe("workflow state policy", () => {
     project.prd.requirements[0]!.sourceReferences =
       project.prd.requirements[1]!.sourceReferences;
     project.metadata.notes = project.metadata.notes?.replace(
-      /\n\nNamed BA \/ SME reviewer:[^\n]*/,
+      /\n\nNamed requirements reviewer:[^\n]*/,
       "",
     );
     decision = evaluatePrdApproval(project);
     expect(decision.allowed).toBe(false);
     if (!decision.allowed)
-      expect(decision.reasons.join(" ")).toMatch(/named BA or SME reviewer/i);
+      expect(decision.reasons.join(" ")).toMatch(
+        /named App Owner or Product Owner/i,
+      );
   });
 
   it("rechecks required sections and mandatory requirements at approval time", () => {

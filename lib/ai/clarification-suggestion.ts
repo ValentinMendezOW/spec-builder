@@ -76,7 +76,7 @@ export async function suggestClarificationAnswer(
     .slice(0, 30);
   const prompt = await loadWorkspacePrompt(
     project,
-    "prompts/clarification-suggestion-v4.md",
+    "prompts/clarification-suggestion-v5.md",
     "readiness",
   );
   const input = JSON.stringify({

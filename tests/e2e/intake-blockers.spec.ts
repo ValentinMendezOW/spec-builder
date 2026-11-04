@@ -201,8 +201,8 @@ for (const withDraft of [false, true]) {
       blockerId: first.blockerId,
       inputFingerprint: first.inputFingerprint,
       confirmed: true,
-      actorId: "business-analyst",
-      actorDisplayName: "Business Analyst",
+      actorId: "app-owner",
+      actorDisplayName: "App Owner",
       response,
       evidence: `${evidence} Human review is complete.`,
       sourceReferences: [
@@ -225,7 +225,7 @@ for (const withDraft of [false, true]) {
     expect(project.modelUsage).toEqual([]);
     await entry.locator(".intake-blocker__history > summary").click();
     await expect(entry).toContainText(response);
-    await expect(entry).toContainText("Business Analyst");
+    await expect(entry).toContainText("App Owner");
     await expect(entry).toContainText("Current human disposition: Answered");
     await entry
       .getByRole("button", { name: "Review question", exact: true })
@@ -271,7 +271,7 @@ for (const withDraft of [false, true]) {
             resolvedBlocker: first.blockerId,
             otherBlockerRemainsOpen:
               project.intakeBlockers[1]!.status === "Open",
-            humanActor: "Business Analyst",
+            humanActor: "App Owner",
             sourcesAndPriorSnapshotsPreserved: true,
             draftProseUnchanged: true,
             qualityInvalidated: true,

@@ -192,11 +192,7 @@ export function composeAnalysisDocument(
     "Responsable de negocio",
     project.metadata.businessOwner,
   );
-  field(
-    "Product owner",
-    "Responsable de producto",
-    project.metadata.productOwner,
-  );
+  field("Product Owner", "Product Owner", project.metadata.productOwner);
   field("Target release", "Entrega prevista", project.metadata.targetRelease);
   if (prd.approval) {
     field(

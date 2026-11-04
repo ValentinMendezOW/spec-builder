@@ -12,7 +12,7 @@ const sections: Record<string, { title: string; content: string }> = {
   "document-control-and-version": {
     title: "Control del documento e historial de versiones",
     content:
-      "BRD de Alta Digital PyME: Expediente Único, versión 0.1. Responsable de negocio: Francisco Mendoza. Responsable de producto: Laura Ortega. Revisora designada: Mariana Lopez, especialista del dominio.",
+      "BRD de Alta Digital PyME: Expediente Único, versión 0.1. Responsable de negocio: Francisco Mendoza. Product Owner: Laura Ortega. Revisora designada: Mariana Lopez, especialista del dominio.",
   },
   "executive-summary": {
     title: "Resumen ejecutivo",
@@ -272,10 +272,10 @@ const requirements: Record<string, RequirementCopy> = {
 };
 
 const roles: Record<string, string> = {
-  "Product Owner": "Responsable de producto",
+  "Product Owner": "Product Owner",
   "Data Owner": "Responsable de datos",
-  "Solution Architect": "Arquitecto de soluciones",
-  "Engineering Lead": "Responsable de ingeniería",
+  "Solutions Architect": "Solutions Architect",
+  "Tech Lead": "Tech Lead",
   "Security Owner": "Responsable de seguridad",
   "Identity Platform Owner": "Responsable de la plataforma de identidad",
 };
@@ -365,7 +365,7 @@ export function createSpanishDemoBrd(): PRDDocument {
       "Reducir las cargas duplicadas elegibles del 42 por ciento al 15 por ciento o menos durante el piloto.",
   });
   Object.assign(prd.stakeholders[0]!, {
-    role: "Responsable de producto",
+    role: "Product Owner",
     responsibilities: [
       "Confirmar el alcance de canales",
       "Aprobar los requisitos de negocio",
@@ -373,7 +373,7 @@ export function createSpanishDemoBrd(): PRDDocument {
     decisionAuthority: "Alcance y resultados de negocio",
   });
   Object.assign(prd.stakeholders[1]!, {
-    role: "Arquitecto",
+    role: "Solutions Architect",
     responsibilities: ["Revisar el contexto de integración y tecnología"],
     decisionAuthority: "Recomendaciones de arquitectura",
   });

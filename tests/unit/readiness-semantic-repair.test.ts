@@ -71,7 +71,7 @@ describe("one bounded readiness evidence-handle repair", () => {
       new MockModelProvider((request) => {
         if (++calls === 1) return readiness;
         expect(request.schemaName).toBe("readiness_evidence_repair_v2");
-        expect(request.promptVersion).toBe("readiness-semantic-repair-v2");
+        expect(request.promptVersion).toBe("readiness-semantic-repair-v3");
         const input = JSON.parse(request.input);
         expect(
           input.evidenceCatalogue.some(
@@ -117,8 +117,8 @@ describe("one bounded readiness evidence-handle repair", () => {
       "Success",
     ]);
     expect(result.modelUsage.map((usage) => usage.promptVersion)).toEqual([
-      "readiness-v5",
-      "readiness-semantic-repair-v2",
+      "readiness-v6",
+      "readiness-semantic-repair-v3",
     ]);
     expect(result.promptVersions).toHaveLength(2);
     for (const prompt of result.promptVersions)

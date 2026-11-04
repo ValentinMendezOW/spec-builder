@@ -106,13 +106,8 @@ function roleLabel(
   role: CanonicalProject["stakeholderInputs"][number]["targetRole"],
   language: InterfaceLanguage,
 ) {
-  if (language === "en") return role;
-  return {
-    "Business Analyst": "Analista de negocio",
-    "Product Owner": "Responsable del producto",
-    Architect: "Arquitecto",
-    "Risk or Control Reviewer": "Revisor de riesgos o controles",
-  }[role];
+  void language;
+  return role;
 }
 
 function evidenceIssueLabel(issue: EvidenceIssue, language: InterfaceLanguage) {
