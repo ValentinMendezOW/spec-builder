@@ -4,6 +4,9 @@ import { executeProjectAction, publicProject } from "@/lib/api/project-service";
 import { deleteProject, getProject } from "@/lib/db/projects";
 import type { CanonicalProject } from "@/lib/schemas";
 import type { ModelProvider } from "@/lib/ai/provider";
+import { prisma } from "@/lib/db/client";
+import { suggestClarificationBatch } from "@/lib/ai/clarification-batch";
+import { isExactReadinessReference } from "@/lib/ai/readiness-semantics";
 
 describe.sequential("prepared BRD workspace API", () => {
   const ids: string[] = [];
@@ -76,7 +79,8 @@ describe.sequential("prepared BRD workspace API", () => {
     const previousMode = process.env.DEMO_MODE;
     process.env.DEMO_MODE = "false";
     let calls = 0;
-    const provider: ModelProvider = { name: "Forbidden test provider",
+    const provider: ModelProvider = {
+      name: "Forbidden test provider",
       generate: async () => {
         calls++;
         throw new Error("Must not call provider");
@@ -95,6 +99,91 @@ describe.sequential("prepared BRD workspace API", () => {
       expect(reviewed.approvals).toEqual([]);
     } finally {
       process.env.DEMO_MODE = previousMode;
+    }
+  });
+  it("resets only the selected example and preserves another workspace and its artifacts", async () => {
+    const first = await create("es");
+    const second = await create("en");
+    const secondBefore = await getProject(second.metadata.projectId);
+    const secondArtifacts = await prisma.artifactVersion.findMany({
+      where: { projectId: second.metadata.projectId },
+      orderBy: { id: "asc" },
+    });
+    const demoBefore = await getProject("demo");
+    const demoArtifacts = await prisma.artifactVersion.findMany({
+      where: { projectId: demoBefore.metadata.projectId },
+      orderBy: { id: "asc" },
+    });
+    const previousMode = process.env.DEMO_MODE;
+    process.env.DEMO_MODE = "true";
+    try {
+      const reset = await executeProjectAction(
+        first.metadata.projectId,
+        "RESET_DEMO",
+        {},
+        { correlationId: "isolated-demo-reset" },
+      );
+      expect(reset.metadata.projectId).toBe(first.metadata.projectId);
+      expect(reset.metadata.outputLanguage).toBe("Spanish");
+      expect(reset.prd).toBeNull();
+      expect(reset.approvals).toEqual([]);
+      expect(reset.auditEvents.at(-1)).toMatchObject({
+        correlationId: "isolated-demo-reset",
+        metadata: { demoFixture: true },
+      });
+      expect(
+        reset.sources.every(
+          (source) =>
+            source.projectId === first.metadata.projectId &&
+            !demoBefore.sources.some(
+              (other) => other.documentId === source.documentId,
+            ),
+        ),
+      ).toBe(true);
+      expect(
+        await prisma.artifactVersion.count({
+          where: { projectId: first.metadata.projectId },
+        }),
+      ).toBe(0);
+      expect(await getProject(second.metadata.projectId)).toEqual(secondBefore);
+      expect(
+        await prisma.artifactVersion.findMany({
+          where: { projectId: second.metadata.projectId },
+          orderBy: { id: "asc" },
+        }),
+      ).toEqual(secondArtifacts);
+      expect(await getProject("demo")).toEqual(demoBefore);
+      expect(
+        await prisma.artifactVersion.findMany({
+          where: { projectId: demoBefore.metadata.projectId },
+          orderBy: { id: "asc" },
+        }),
+      ).toEqual(demoArtifacts);
+      const analyzed = await executeProjectAction(
+        first.metadata.projectId,
+        "RUN_READINESS",
+      );
+      const preview = await suggestClarificationBatch(analyzed, {
+        demoFixture: true,
+        outputLanguage: "Spanish",
+        questionIds: analyzed.clarificationQuestions.map(
+          (question) => question.questionId,
+        ),
+      });
+      expect(preview.suggestions).toHaveLength(10);
+      expect(
+        preview.suggestions.every(
+          (suggestion) =>
+            suggestion.sourceReferences.length &&
+            suggestion.sourceReferences.every((reference) =>
+              isExactReadinessReference(analyzed, reference),
+            ),
+        ),
+      ).toBe(true);
+      expect(analyzed.approvals).toEqual([]);
+    } finally {
+      if (previousMode === undefined) delete process.env.DEMO_MODE;
+      else process.env.DEMO_MODE = previousMode;
     }
   });
 });

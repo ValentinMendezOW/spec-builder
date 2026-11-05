@@ -23,6 +23,9 @@ export function ClarificationComposer({
   persona,
   sources,
   disabled,
+  disabledReason,
+  demoPrefill,
+  demoSourceReferences = [],
   onSuggest,
   onSend,
 }: {
@@ -30,13 +33,24 @@ export function ClarificationComposer({
   persona: string;
   sources: Array<{ id: string; name: string }>;
   disabled: boolean;
+  disabledReason?: string;
+  demoPrefill?: string;
+  demoSourceReferences?: ClarificationSuggestionView["sourceReferences"];
   onSuggest: () => Promise<ClarificationSuggestionView>;
   onSend: (text: string, disposition: Disposition) => Promise<boolean>;
 }) {
   const ui = useInterfaceText();
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(demoPrefill ?? "");
   const [suggestion, setSuggestion] =
-    useState<ClarificationSuggestionView | null>(null);
+    useState<ClarificationSuggestionView | null>(
+      demoPrefill
+        ? {
+            text: demoPrefill,
+            basis: "Proposed assumption",
+            sourceReferences: demoSourceReferences,
+          }
+        : null,
+    );
   const [suggesting, setSuggesting] = useState(false);
   const [suggestionError, setSuggestionError] = useState<string | null>(null);
   const [disposition, setDisposition] = useState<
@@ -89,6 +103,18 @@ export function ClarificationComposer({
       }}
       data-question-id={question.id}
     >
+      {demoPrefill ? (
+        <p className="ai-draft-note">
+          {ui(
+            "Demo example. Review this proposed resolution, then Send answer to record your decision.",
+          )}
+        </p>
+      ) : null}
+      {disabled && disabledReason ? (
+        <p role="status" id="composer-disabled-reason">
+          {disabledReason}
+        </p>
+      ) : null}
       <label className="sr-only" htmlFor="chat-answer">
         {ui(" Reply to the BRD intake agent ")}
       </label>
@@ -159,6 +185,14 @@ export function ClarificationComposer({
           id="answer-disposition"
           value={disposition ?? ""}
           disabled={disabled || suggesting}
+          aria-disabled={disabled || suggesting}
+          title={
+            disabled
+              ? disabledReason
+              : suggesting
+                ? ui("Preparing suggestion…")
+                : undefined
+          }
           onChange={(event) =>
             setDisposition(
               event.target.value === "Continue with assumption"
@@ -183,6 +217,14 @@ export function ClarificationComposer({
           className="button button--secondary"
           type="button"
           disabled={disabled || suggesting}
+          aria-disabled={disabled || suggesting}
+          title={
+            disabled
+              ? disabledReason
+              : suggesting
+                ? ui("Preparing suggestion…")
+                : undefined
+          }
           data-testid="answer-questions-with-ai"
           onClick={() => void suggest()}
         >
@@ -195,6 +237,14 @@ export function ClarificationComposer({
             className="button button--quiet"
             type="button"
             disabled={disabled || suggesting}
+            aria-disabled={disabled || suggesting}
+            title={
+              disabled
+                ? disabledReason
+                : suggesting
+                  ? ui("Preparing suggestion…")
+                  : undefined
+            }
             onClick={() =>
               void send(
                 ui(`Deferred pending confirmation from ${question.owner}.`),
@@ -209,6 +259,14 @@ export function ClarificationComposer({
           className="button button--quiet"
           type="button"
           disabled={disabled || suggesting}
+          aria-disabled={disabled || suggesting}
+          title={
+            disabled
+              ? disabledReason
+              : suggesting
+                ? ui("Preparing suggestion…")
+                : undefined
+          }
           onClick={() =>
             void send(
               ui("Not applicable to the scope of this BRD."),
@@ -222,6 +280,20 @@ export function ClarificationComposer({
           className="button button--primary"
           type="submit"
           disabled={disabled || suggesting || !message.trim() || !disposition}
+          aria-disabled={
+            disabled || suggesting || !message.trim() || !disposition
+          }
+          title={
+            disabled
+              ? disabledReason
+              : suggesting
+                ? ui("Preparing suggestion…")
+                : !message.trim() || !disposition
+                  ? ui(
+                      "Review the response and choose how to record it before sending.",
+                    )
+                  : undefined
+          }
           data-testid="send-chat-answer"
         >
           {ui(" Send answer ")}

@@ -14,6 +14,7 @@ export const ClarificationBatchRequestSchema = z
     questionIds: z.array(questionId).min(1).max(MAX_CLARIFICATION_BATCH),
     outputLanguage: z.enum(["English", "Spanish"]).optional(),
     responseLanguage: OutputLanguageSchema.optional(),
+    demoFixture: z.boolean().optional(),
   })
   .strict()
   .refine(
@@ -50,6 +51,7 @@ export const ClarificationBatchSuggestionResultSchema = z
     model: z.string().min(1),
     latencyMs: z.number().nonnegative(),
     totalTokens: z.number().int().nonnegative(),
+    demoFixture: z.boolean().optional(),
   })
   .strict();
 export type ClarificationBatchSuggestionResult = z.infer<
@@ -79,6 +81,7 @@ export const ClarificationBatchApplySchema = z
       .max(MAX_CLARIFICATION_BATCH),
     actorId: z.string().trim().min(1).max(160).optional(),
     actorDisplayName: z.string().trim().min(1).max(200).optional(),
+    demoFixture: z.boolean().optional(),
   })
   .strict()
   .refine(

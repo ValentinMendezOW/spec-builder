@@ -19,6 +19,7 @@ import { loadWorkspacePrompt } from "@/lib/ai/workspace-assets";
 import type { ModelProvider } from "@/lib/ai/provider";
 import { interfaceText } from "@/lib/ux/interface-copy";
 import { operationQuotedDetail } from "@/lib/workflow/operation-narrative-language";
+import { curatedDemoClarification } from "@/fixtures/demo-clarification-answers";
 
 export async function suggestClarificationAnswer(
   project: CanonicalProject,
@@ -28,17 +29,24 @@ export async function suggestClarificationAnswer(
 ) {
   const responseLanguage = OutputLanguageSchema.parse(outputLanguage);
   if (project.metadata.demoMode) {
+    const curated = curatedDemoClarification(
+      project,
+      question,
+      responseLanguage,
+    );
     return {
-      suggestion:
-        responseLanguage === "Spanish"
-          ? `Respuesta propuesta para ${interfaceText("es", question.targetRole)}: Confirma la decisión para "${operationQuotedDetail(question.question, responseLanguage)}" con las fuentes seleccionadas, identifica al responsable y declara cualquier falta de evidencia o alcance antes de redactar.`
-          : `Proposed response for ${question.targetRole}: Confirm the decision for "${operationQuotedDetail(question.question, responseLanguage)}" against the selected sources, identify the accountable owner, and state any unresolved evidence or scope gaps before drafting.`,
-      basis: "Proposed assumption" as const,
-      rationale:
-        responseLanguage === "Spanish"
-          ? "Es un borrador para que el responsable lo complete y confirme; no es una respuesta registrada."
-          : "This is a starting point for the named contributor to complete and confirm; it is not a recorded stakeholder answer.",
-      sourceReferences: [],
+      ...(curated ?? {
+        suggestion:
+          responseLanguage === "Spanish"
+            ? `Ejemplo de demo / Respuesta propuesta para ${interfaceText("es", question.targetRole)}: No hay una respuesta curada verificable para "${operationQuotedDetail(question.question, responseLanguage)}" en las fuentes actuales. Registra la información que falta y pide una decisión al responsable; este borrador no confirma una regla de negocio.`
+            : `Demo example / Proposed response for ${question.targetRole}: No verifiable curated answer is available for "${operationQuotedDetail(question.question, responseLanguage)}" in the current sources. Record the missing information and request an accountable decision; this draft does not confirm a business rule.`,
+        basis: "Proposed assumption" as const,
+        rationale:
+          responseLanguage === "Spanish"
+            ? "Es un borrador para que el responsable lo complete y confirme; no es una respuesta registrada."
+            : "This is a starting point for the named contributor to complete and confirm; it is not a recorded stakeholder answer.",
+        sourceReferences: [],
+      }),
       humanReviewRequired: true as const,
       model: "demo-intake-agent",
       latencyMs: 0,

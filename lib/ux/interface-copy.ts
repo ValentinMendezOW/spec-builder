@@ -3,6 +3,42 @@ import type { UiLanguage } from "@/lib/ux/language";
 
 /** Only explicitly authored interface strings are translated; evidence is never translated. */
 const spanish: Record<string, string> = {
+  "Current workflow": "Flujo actual",
+  "The current questions or sources do not match the curated demo example. Review them individually or reset the demonstration.":
+    "Las preguntas o fuentes actuales no coinciden con el ejemplo de demo. Revísalas por separado o restablece la demostración.",
+  "Next step: Run quality review":
+    "Siguiente paso: Ejecutar revisión de calidad",
+  "Demo example reset. Sources are ready to analyze; there is no draft or approval.":
+    "Ejemplo de demo restablecido. Las fuentes están listas para analizar; no hay borrador ni aprobación.",
+  "Quality review complete. Review any remaining human decisions; no approval was recorded.":
+    "Revisión de calidad completada. Revisa las decisiones humanas pendientes; no se registró ninguna aprobación.",
+  "Live AI is selected, but the server has no API key. Set OPENAI_API_KEY on the server, or restart with DEMO_MODE=true for offline examples. AI actions are unavailable until then.":
+    "Está seleccionado el modo de IA real, pero el servidor no tiene clave de API. Configura OPENAI_API_KEY en el servidor o reinícialo con DEMO_MODE=true para usar ejemplos sin conexión. Las acciones de IA no están disponibles hasta entonces.",
+  "Reviewing and applying safe corrections… Human decisions remain pending.":
+    "Revisando y aplicando correcciones seguras… Las decisiones humanas siguen pendientes.",
+  "Loading the latest version for approval…":
+    "Cargando la última versión para aprobación…",
+  "Reset demonstration": "Restablecer demostración",
+  "An operation is in progress. Please wait.":
+    "Hay una operación en curso. Espera a que termine.",
+  "Complete the preceding requirements to enable this action.":
+    "Completa los requisitos previos para habilitar esta acción.",
+  "These questions are closed for this document version. Start a new version to change discovery answers.":
+    "Las preguntas están cerradas para esta versión del documento. Inicia una nueva versión para cambiar las respuestas de descubrimiento.",
+  "An operation is in progress. Please wait before answering.":
+    "Hay una operación en curso. Espera a que termine antes de responder.",
+  "Questions are closed for this version. Start a new version to answer.":
+    "Las preguntas están cerradas para esta versión. Inicia una nueva versión para responder.",
+  "Review and apply safe corrections": "Revisar y aplicar correcciones seguras",
+  "Demo example. Review this proposed resolution, then Send answer to record your decision.":
+    "Ejemplo de demo. Revisa la resolución propuesta y pulsa Enviar respuesta para registrar tu decisión.",
+  "Review the response and choose how to record it before sending.":
+    "Revisa la respuesta y elige cómo registrarla antes de enviarla.",
+  "Demo shortcuts require DEMO_MODE=true on the server.":
+    "Los atajos de demo requieren DEMO_MODE=true en el servidor.",
+  "Demo example shortcuts require DEMO_MODE=true on the server.":
+    "Los atajos de ejemplo requieren DEMO_MODE=true en el servidor.",
+  "Demo example": "Ejemplo de demo",
   "Model access is managed on the server. These values are read-only for every role.":
     "El acceso a modelos se administra en el servidor. Estos valores son de solo lectura para todos los roles.",
   "Prepared example": "Ejemplo preparado",

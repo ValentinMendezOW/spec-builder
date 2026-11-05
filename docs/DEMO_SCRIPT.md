@@ -1,4 +1,26 @@
-# Seven-minute guided BRD demo
+# Guided BRD demo
+
+## Fast offline path: initial sources to ready for approval
+
+Use this path to demonstrate generation, rather than opening an already prepared draft. Copy `.env.example` to your private `.env`: it now explicitly sets `DEMO_MODE=true` and leaves `OPENAI_API_KEY` empty. Start the server with the literal value `true`. Demo shortcuts are unavailable when the server has `DEMO_MODE=false`, even if an existing prepared example itself uses deterministic content. They cannot be enabled by a browser flag, a selected role or a saved project's mode.
+
+Use a disposable demo workspace. **Reset demonstration / Restablecer demostración** is available in the header and Settings. Its in-app confirmation dialog explains that it clears that example's draft, decisions and approval. Confirm the reset; the app returns to Dashboard with the initial Alta Digital PyME sources ready for analysis and no approval.
+
+Then follow these actions in order. **Next step / Siguiente paso** points to the next valid action or human decision from the saved workflow state:
+
+1. **Analyze sources / Analizar fuentes.** Open discovery when analysis completes. This is deterministic in demo mode and does not call a model.
+2. **Complete discovery with demo example / Completar descubrimiento con ejemplo de demo.** Review the curated answers labelled **Demo example / Ejemplo de demo**, with their original source references. Loading proposals records no human answers and checks no confirmation boxes.
+3. **I confirm I reviewed the example answers / Confirmo que he revisado las respuestas de ejemplo.** This explicitly records the displayed ordinary answers as reviewed assumptions. Individual row confirmation is still available if you prefer. It does not approve the BRD.
+4. Review the separate retention-conflict proposal in the existing composer. Its text is prefilled and labelled as a demo example; inspect it, then press **Send answer / Enviar respuesta** yourself. It is never submitted by the batch action. The fixture distinguishes the document reuse window from retention of evidence rather than treating them as the same rule.
+5. **Generate BRD / Generar BRD.** Inspect the full unapproved draft, its sections and evidence.
+6. **Review and apply safe corrections / Revisar y aplicar correcciones seguras.** The demo action runs the normal quality review and applies only findings already eligible for safe revision through the existing endpoints. Human-owned findings remain open.
+7. The remaining human decision opens automatically after the safe review. The proposed rationale is visible and editable, labelled **Demo example / Suggested rationale** or **Ejemplo de demo / Motivo sugerido**. Review it and press **Confirm this rationale / Confirmar este motivo**. The saved rationale and acting role are recorded; this is not document approval.
+
+The BRD can now be ready for approval, subject to its actual quality and blocker checks. Choose the highlighted **Approve BRD / Aprobar BRD** to load the latest version and open the existing approval dialog. For a demonstration of the gate, stop there with its attestation box unchecked. Neither this path nor the next-step button ticks that box or approves the document. Exports remain blocked until a person separately attests and approves the exact version.
+
+This path removes repeated typing and per-row checks for the curated example. It still contains separate human confirmations, including retention and the quality rationale; do not describe it as a three-click approval or claim measured timing gains. If project sources or questions no longer match the curated example, use the normal discovery controls; do not treat synthetic answers as facts about a real project.
+
+The interface and document output languages remain independent. Select the desired document language before generating. EN/ES changes interface labels; it does not translate source quotations, previously recorded human answers or an existing approved version. To reopen closed discovery after drafting, use **Start new version / Iniciar nueva versión**, or explicitly reset the disposable demonstration.
 
 ## Presentation mode: the reliable walkthrough
 

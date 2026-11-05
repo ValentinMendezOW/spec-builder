@@ -25,6 +25,8 @@ import {
   clarificationBatchFingerprint,
 } from "@/lib/workflow/clarification-batch";
 import { refreshIntakeBlockers } from "@/lib/workflow/intake-blockers";
+import { assertDemoFixtureEnabled } from "@/lib/workflow/demo-fixture-policy";
+import { curatedDemoClarification } from "@/fixtures/demo-clarification-answers";
 
 export async function suggestClarificationBatch(
   project: CanonicalProject,
@@ -32,6 +34,7 @@ export async function suggestClarificationBatch(
   provider?: ModelProvider,
 ) {
   const request = ClarificationBatchRequestSchema.parse(payload);
+  assertDemoFixtureEnabled(request.demoFixture);
   assertClarificationIntakeEditable(project);
   refreshIntakeBlockers(
     project,
@@ -54,17 +57,37 @@ export async function suggestClarificationBatch(
     request.outputLanguage ??
     project.metadata.outputLanguage;
   const needsResolution = (questionId: string) =>
+    questions.some(
+      (question) =>
+        question.questionId === questionId &&
+        question.purpose === "Contradiction",
+    ) ||
     project.intakeBlockers.some((blocker) => blocker.questionId === questionId);
-  if (project.metadata.demoMode) {
+  if (project.metadata.demoMode || request.demoFixture) {
+    if (
+      request.demoFixture &&
+      questions.some(
+        (question) =>
+          !curatedDemoClarification(project, question, outputLanguage),
+      )
+    )
+      throw Object.assign(
+        new Error(
+          "The current questions or sources do not match the curated demo example. Review them individually or reset the demonstration.",
+        ),
+        { code: "CONFLICT" },
+      );
     const suggestions = await Promise.all(
       questions.map(async (question) => {
         const { suggestion, basis, rationale, sourceReferences } =
-          await suggestClarificationAnswer(
-            project,
-            question,
-            undefined,
-            outputLanguage,
-          );
+          request.demoFixture
+            ? curatedDemoClarification(project, question, outputLanguage)!
+            : await suggestClarificationAnswer(
+                project,
+                question,
+                undefined,
+                outputLanguage,
+              );
         return {
           questionId: question.questionId,
           suggestion,
@@ -83,6 +106,7 @@ export async function suggestClarificationBatch(
         model: "demo-intake-agent",
         latencyMs: 0,
         totalTokens: 0,
+        ...(request.demoFixture ? { demoFixture: true } : {}),
       }),
       usage: null,
     };

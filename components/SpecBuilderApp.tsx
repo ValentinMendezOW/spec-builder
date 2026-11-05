@@ -9,6 +9,12 @@ import {
 import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/components/icons";
+import { DemoResetDialog } from "@/components/DemoResetDialog";
+import { HumanFindingDecision } from "@/components/HumanFindingDecision";
+import {
+  nextWorkflowAction,
+  nextWorkflowActionLabel,
+} from "@/lib/workflow/next-action";
 import { matchingExports } from "@/lib/ux/export-catalogue";
 import { isPreparedBrdExample } from "@/lib/workflow/prepared-example-identity";
 import { currentDemoSourceFilename } from "@/lib/ux/demo-source-files";
@@ -219,6 +225,8 @@ interface ClarificationAnswerItem {
 }
 
 interface DemoProject {
+  demoShortcutsEnabled: boolean;
+  liveModelMissingKey: boolean;
   canonical: CanonicalProject | null;
   workspace: WorkspaceState | null;
   id: string;
@@ -352,6 +360,8 @@ const navigation: Array<{
 ];
 
 const demoProject: DemoProject = {
+  demoShortcutsEnabled: false,
+  liveModelMissingKey: false,
   canonical: null,
   workspace: null,
   id: "demo",
@@ -1436,6 +1446,9 @@ export function normalizeProject(value: unknown): DemoProject {
   );
   return {
     ...demoProject,
+    demoShortcutsEnabled:
+      asRecord(project.runtime).demoShortcutsEnabled === true,
+    liveModelMissingKey: asRecord(project.runtime).liveModelMissingKey === true,
     canonical: validatedCanonical.success ? validatedCanonical.data : null,
     workspace: WorkspaceStateSchema.safeParse(project.workspace).data ?? null,
     id: readString(
@@ -1627,6 +1640,7 @@ function actionLabel(action: ActionName) {
 }
 
 interface ReviewTarget {
+  openDecision?: boolean;
   findingId?: string;
   requirementId?: string;
   questionId?: string;
@@ -1645,6 +1659,8 @@ type Operation =
   | "FEEDBACK_SAVE"
   | "CLARIFICATION_SUGGEST_BATCH"
   | "CLARIFICATION_BATCH"
+  | "REVIEW_AND_FIX"
+  | "OPEN_APPROVAL"
   | null;
 
 export function SpecBuilderApp() {
@@ -1676,6 +1692,9 @@ function SpecBuilderWorkspace() {
   const [persona, setPersona] = useState("App Owner");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [approvalOpen, setApprovalOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [reviewAndFixBusy, setReviewAndFixBusy] = useState(false);
+  const reviewAndFixLock = useRef(false);
   const [startVersionOpen, setStartVersionOpen] = useState(false);
   const [languageVersionRequested, setLanguageVersionRequested] =
     useState(false);
@@ -1718,7 +1737,25 @@ function SpecBuilderWorkspace() {
   async function runAction(
     action: ActionName,
     payload: Record<string, unknown> = {},
+    onUpdated?: (updated: DemoProject) => void,
   ) {
+    if (
+      project.liveModelMissingKey &&
+      project.mode === "Live-model mode" &&
+      [
+        "RUN_READINESS",
+        "GENERATE_PRD",
+        "RUN_REVIEW",
+        "APPLY_REVISION",
+      ].includes(action)
+    ) {
+      setError(
+        ui(
+          "Live AI is selected, but the server has no API key. Set OPENAI_API_KEY on the server, or restart with DEMO_MODE=true for offline examples. AI actions are unavailable until then.",
+        ),
+      );
+      return false;
+    }
     setOperation(action);
     setError(null);
     setNotice(null);
@@ -1773,6 +1810,7 @@ function SpecBuilderWorkspace() {
         throw new Error(apiMessage(body, `${actionLabel(action)} failed.`));
       const updatedProject = normalizeProject(body);
       setProject(updatedProject);
+      onUpdated?.(updatedProject);
       setCorrelationId(body.correlationId ?? null);
       setNotice(
         action === "SET_DOCUMENT_LANGUAGE"
@@ -1807,7 +1845,14 @@ function SpecBuilderWorkspace() {
         );
       }
       if (action === "RESET_DEMO") {
+        setResetOpen(false);
+        const location = new URL(window.location.href);
+        location.searchParams.set("project", updatedProject.id);
+        window.history.replaceState(null, "", location);
         navigate("dashboard");
+        setNotice(
+          "Demo example reset. Sources are ready to analyze; there is no draft or approval.",
+        );
       }
       return true;
     } catch (requestError) {
@@ -1824,6 +1869,7 @@ function SpecBuilderWorkspace() {
 
   async function suggestClarificationBatch(
     questionIds: string[],
+    options?: { demoFixture?: boolean },
   ): Promise<ClarificationBatchSuggestionResult> {
     setOperation("CLARIFICATION_SUGGEST_BATCH");
     setError(null);
@@ -1839,6 +1885,7 @@ function SpecBuilderWorkspace() {
           },
           body: JSON.stringify({
             questionIds,
+            ...options,
             outputLanguage:
               getInterfaceLanguage() === "es" ? "Spanish" : "English",
             responseLanguage:
@@ -2024,6 +2071,7 @@ function SpecBuilderWorkspace() {
   }
 
   async function openApproval() {
+    if (operation || reviewAndFixLock.current) return;
     if (!isActorRole(persona) || !canSignOffRequirements(persona)) {
       setError(
         "Select App Owner or Product Owner to record requirements approval. This role only contributes to the review.",
@@ -2032,6 +2080,7 @@ function SpecBuilderWorkspace() {
     }
     setError(null);
     setNotice(null);
+    setOperation("OPEN_APPROVAL");
     try {
       const body = await requestProject(project.id);
       const latest = normalizeProject(body);
@@ -2058,6 +2107,58 @@ function SpecBuilderWorkspace() {
           ? requestError.message
           : `The latest ${artifactLabel} version could not be loaded.`,
       );
+    } finally {
+      setOperation(null);
+    }
+  }
+
+  async function reviewAndApplySafeCorrections() {
+    if (reviewAndFixLock.current || operation || !project.demoShortcutsEnabled)
+      return;
+    reviewAndFixLock.current = true;
+    setReviewAndFixBusy(true);
+    try {
+      const result = { project };
+      if (
+        !project.hasQualityReport ||
+        project.workspace?.quality.status === "provisional"
+      ) {
+        if (
+          !(await runAction("RUN_REVIEW", { demoFixture: true }, (updated) => {
+            result.project = updated;
+          }))
+        )
+          return;
+      }
+      const findingIds = eligibleRevisionFindingIds(result.project.findings);
+      if (findingIds.length && result.project.state === "REVISION_REQUIRED") {
+        if (
+          !(await runAction(
+            "APPLY_REVISION",
+            {
+              findingIds,
+              demoFixture: true,
+            },
+            (updated) => {
+              result.project = updated;
+            },
+          ))
+        )
+          return;
+      }
+      const humanFinding = result.project.findings.find(
+        (finding) => finding.status === "Open" && finding.humanJudgmentRequired,
+      );
+      navigate(
+        "quality-review",
+        humanFinding ? { findingId: humanFinding.id, openDecision: true } : {},
+      );
+      setNotice(
+        "Quality review complete. Review any remaining human decisions; no approval was recorded.",
+      );
+    } finally {
+      reviewAndFixLock.current = false;
+      setReviewAndFixBusy(false);
     }
   }
 
@@ -2180,8 +2281,11 @@ function SpecBuilderWorkspace() {
 
   const screenProps: ScreenProps = {
     project,
+    operationError: error,
     onEvidenceNavigate: navigateEvidence,
-    busy: operation,
+    busy: reviewAndFixBusy ? "REVIEW_AND_FIX" : operation,
+    onReviewAndFix: () => void reviewAndApplySafeCorrections(),
+    onResetDemo: () => setResetOpen(true),
     onAction: runAction,
     onNavigate: navigate,
     onApprove: () => void openApproval(),
@@ -2223,7 +2327,10 @@ function SpecBuilderWorkspace() {
           project={project}
           persona={persona}
           loading={loading}
-          busy={Boolean(operation)}
+          busy={Boolean(operation) || reviewAndFixBusy}
+          approvalLoading={operation === "OPEN_APPROVAL"}
+          onApprove={() => void openApproval()}
+          onResetDemo={() => setResetOpen(true)}
           onMenu={() => setSidebarOpen(true)}
           onNew={() => navigate("project-setup")}
           onViewPrd={() => void openBrd()}
@@ -2399,6 +2506,29 @@ function SpecBuilderWorkspace() {
                     onExport={() => navigate("exports")}
                   />
                 )}
+              {project.liveModelMissingKey &&
+              project.mode === "Live-model mode" &&
+              ["dashboard", "settings"].includes(activeView) ? (
+                <div
+                  className="notice notice--warning"
+                  role="alert"
+                  data-testid="missing-provider-notice"
+                >
+                  {ui(
+                    "Live AI is selected, but the server has no API key. Set OPENAI_API_KEY on the server, or restart with DEMO_MODE=true for offline examples. AI actions are unavailable until then.",
+                  )}
+                </div>
+              ) : null}
+              {reviewAndFixBusy || operation === "OPEN_APPROVAL" ? (
+                <p role="status" className="notice">
+                  <span className="spinner" aria-hidden="true" />{" "}
+                  {ui(
+                    reviewAndFixBusy
+                      ? "Reviewing and applying safe corrections… Human decisions remain pending."
+                      : "Loading the latest version for approval…",
+                  )}
+                </p>
+              ) : null}
               {activeView === "dashboard" && (
                 <DashboardScreen {...screenProps} />
               )}
@@ -2455,6 +2585,16 @@ function SpecBuilderWorkspace() {
           )}
         </main>
 
+        {!loading && project.canonical && project.workspace ? (
+          <WorkflowNextStep
+            project={project}
+            busy={Boolean(operation) || reviewAndFixBusy}
+            onNavigate={navigate}
+            onAction={runAction}
+            onReviewAndFix={() => void reviewAndApplySafeCorrections()}
+            onApprove={() => void openApproval()}
+          />
+        ) : null}
         <footer className="workspace-footer">
           <span>
             <span className="status-dot status-dot--success" />{" "}
@@ -2475,6 +2615,14 @@ function SpecBuilderWorkspace() {
         </footer>
       </div>
 
+      {resetOpen ? (
+        <DemoResetDialog
+          error={error}
+          busy={operation === "RESET_DEMO"}
+          onCancel={() => setResetOpen(false)}
+          onConfirm={() => void runAction("RESET_DEMO")}
+        />
+      ) : null}
       {startVersionOpen ? (
         <StartVersionDialog
           version={project.version}
@@ -2525,7 +2673,101 @@ function SpecBuilderWorkspace() {
   );
 }
 
+function WorkflowNextStep({
+  project,
+  busy,
+  onAction,
+  onNavigate,
+  onReviewAndFix,
+  onApprove,
+}: {
+  project: DemoProject;
+  busy: boolean;
+  onAction: ScreenProps["onAction"];
+  onNavigate: ScreenProps["onNavigate"];
+  onReviewAndFix: () => void;
+  onApprove: () => void;
+}) {
+  const { language } = useInterfaceLanguage();
+  const ui = useInterfaceText();
+  if (!project.canonical || !project.workspace) return null;
+  const next = nextWorkflowAction(project.canonical, project.workspace);
+  const modelUnavailable =
+    project.liveModelMissingKey &&
+    project.mode === "Live-model mode" &&
+    next.kind === "execute";
+  const disabled = busy || next.kind === "wait" || modelUnavailable;
+  async function follow() {
+    if (disabled) return;
+    if (next.kind === "execute") {
+      if (next.action === "run-review" || next.action === "revise-prd") {
+        if (project.demoShortcutsEnabled) onReviewAndFix();
+        else if (
+          await onAction(
+            next.action === "run-review" ? "RUN_REVIEW" : "APPLY_REVISION",
+            next.action === "revise-prd" ? { findingIds: next.findingIds } : {},
+          )
+        )
+          onNavigate("quality-review");
+      } else if (next.action === "analyze-readiness") {
+        if (await onAction("RUN_READINESS")) onNavigate("readiness");
+      } else if (await onAction("GENERATE_PRD")) onNavigate("prd-workspace");
+    } else if (
+      next.id === "review-approval" &&
+      project.workspace?.approvalReady
+    ) {
+      onApprove();
+    } else {
+      const target = next.target;
+      onNavigate(
+        next.view,
+        target?.id
+          ? {
+              ...(target.kind === "question" ? { questionId: target.id } : {}),
+              ...(target.kind === "finding" ? { findingId: target.id } : {}),
+              ...(target.kind === "source" ? { sourceId: target.id } : {}),
+              ...(target.kind === "stakeholder"
+                ? { stakeholderId: target.id }
+                : {}),
+            }
+          : {},
+      );
+    }
+  }
+  return (
+    <div className="workflow-next-step" data-testid="workflow-next-step-bar">
+      <span>
+        {project.demoShortcutsEnabled
+          ? ui("Demo example")
+          : ui("Current workflow")}
+      </span>
+      <Button
+        variant={next.id === "review-approval" ? "secondary" : "primary"}
+        icon="arrow-right"
+        busy={busy}
+        disabled={disabled}
+        title={
+          modelUnavailable
+            ? ui(
+                "Live AI is selected, but the server has no API key. Set OPENAI_API_KEY on the server, or restart with DEMO_MODE=true for offline examples. AI actions are unavailable until then.",
+              )
+            : undefined
+        }
+        data-testid="workflow-next-step"
+        onClick={() => void follow()}
+      >
+        {!project.demoShortcutsEnabled &&
+        next.kind === "execute" &&
+        next.action === "run-review"
+          ? ui("Next step: Run quality review")
+          : nextWorkflowActionLabel(next, language, artifactLabel)}
+      </Button>
+    </div>
+  );
+}
+
 interface ScreenProps {
+  operationError: string | null;
   project: DemoProject;
   busy: Operation;
   onAction: (
@@ -2538,9 +2780,12 @@ interface ScreenProps {
     kind: "stakeholders" | "feedback",
     input: Record<string, unknown>,
   ) => Promise<boolean>;
+  onResetDemo: () => void;
+  onReviewAndFix: () => void;
   onStartNewVersion: () => void;
   onSuggestClarificationBatch: (
     questionIds: string[],
+    options?: { demoFixture?: boolean },
   ) => Promise<ClarificationBatchSuggestionResult>;
   onSaveClarificationBatch: (
     input: ClarificationBatchApply,
@@ -2620,6 +2865,9 @@ function Sidebar({
 }
 
 function Topbar({
+  approvalLoading,
+  onApprove,
+  onResetDemo,
   project,
   persona,
   loading,
@@ -2641,6 +2889,9 @@ function Topbar({
   onPersona: (value: string) => void;
   presentationEnabled: boolean;
   onPresentation: () => void;
+  approvalLoading: boolean;
+  onApprove: () => void;
+  onResetDemo: () => void;
 }) {
   const ui = useInterfaceText();
   const { language } = useInterfaceLanguage();
@@ -2739,6 +2990,34 @@ function Topbar({
           </div>
         </div>
         <div className="project-context-actions">
+          {project.demoShortcutsEnabled ? (
+            <Button
+              variant="quiet"
+              icon="refresh"
+              disabled={busy || loading}
+              onClick={onResetDemo}
+              data-testid="reset-demo-topbar"
+            >
+              {ui("Reset demonstration")}
+            </Button>
+          ) : null}
+          {project.workspace?.approvalReady &&
+          !project.findings.some(
+            (finding) =>
+              finding.status === "Open" && finding.humanJudgmentRequired,
+          ) &&
+          project.approval !== "Approved" ? (
+            <Button
+              variant="primary"
+              icon="check"
+              disabled={busy || loading}
+              busy={approvalLoading}
+              onClick={onApprove}
+              data-testid="approve-brd-header"
+            >
+              {ui("Approve")} {artifactLabel}
+            </Button>
+          ) : null}
           <Button
             className="presentation-toggle"
             icon="layers"
@@ -2768,7 +3047,7 @@ function Topbar({
           </Button>
           <Button
             className="create-prd-button"
-            variant="primary"
+            variant={project.workspace?.approvalReady ? "secondary" : "primary"}
             icon="plus"
             onClick={onNew}
             data-testid="create-prd"
@@ -3041,7 +3320,17 @@ function Button({
     <button
       {...props}
       aria-label={props["aria-label"] ? ui(props["aria-label"]) : undefined}
-      title={props.title ? ui(props.title) : undefined}
+      aria-disabled={Boolean(busy || props.disabled)}
+      aria-busy={busy || undefined}
+      title={
+        props.title
+          ? ui(props.title)
+          : busy
+            ? ui("An operation is in progress. Please wait.")
+            : props.disabled
+              ? ui("Complete the preceding requirements to enable this action.")
+              : undefined
+      }
       className={`button button--${variant}${className ? ` ${className}` : ""}`}
       disabled={busy || props.disabled}
     >
@@ -4537,6 +4826,7 @@ function SourcesScreen({
 }
 
 function ReadinessScreen({
+  onResetDemo,
   project,
   busy,
   persona,
@@ -4552,6 +4842,11 @@ function ReadinessScreen({
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(
     reviewTarget.questionId ?? null,
   );
+  const [demoPrefill, setDemoPrefill] = useState<{
+    questionId: string;
+    text: string;
+    sourceReferences: CanonicalProject["clarificationQuestions"][number]["sourceReferences"];
+  } | null>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const includedSources = project.sources.filter(
     (source) => source.status === "Included",
@@ -4645,6 +4940,7 @@ function ReadinessScreen({
     if (!question || !response.trim()) return false;
     const saved = await onAction("ANSWER_CLARIFICATION", {
       questionId: question.id,
+      ...(demoPrefill?.questionId === question.id ? { demoFixture: true } : {}),
       answer: response.trim(),
       disposition,
       actorId: persona.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
@@ -4788,9 +5084,15 @@ function ReadinessScreen({
           projectId={project.id}
           questions={project.questions}
           disabled={Boolean(busy) || !readinessAnalyzed}
+          serverDemoEnabled={project.demoShortcutsEnabled}
           onSuggest={onSuggestClarificationBatch}
           onSave={onSaveClarificationBatch}
-          onSpecificResolution={(questionId) => {
+          onSpecificResolution={(questionId, text, sourceReferences = []) => {
+            if (text) {
+              setDemoPrefill({ questionId, text, sourceReferences });
+              reviewQuestion(questionId);
+              return;
+            }
             const blocker = project.intakeBlockers.find(
               (entry) => entry.questionId === questionId,
             );
@@ -5105,10 +5407,51 @@ function ReadinessScreen({
           <div ref={chatEndRef} />
         </div>
 
+        {project.hasPrd ? (
+          <div className="notice" role="status">
+            <p>
+              {ui(
+                "These questions are closed for this document version. Start a new version to change discovery answers.",
+              )}
+            </p>
+            <Button onClick={onStartNewVersion} disabled={Boolean(busy)}>
+              {ui("Start new version")}
+            </Button>
+            {project.demoShortcutsEnabled ? (
+              <Button onClick={onResetDemo} disabled={Boolean(busy)}>
+                {ui("Reset demonstration")}
+              </Button>
+            ) : null}
+          </div>
+        ) : busy ? (
+          <p role="status">
+            <span className="spinner" aria-hidden="true" />{" "}
+            {ui("An operation is in progress. Please wait before answering.")}
+          </p>
+        ) : null}
         {currentQuestion ? (
           <ClarificationComposer
-            key={`${currentQuestion.id}:${currentQuestion.title}:${currentQuestion.detail}`}
+            key={`${currentQuestion.id}:${currentQuestion.title}:${currentQuestion.detail}:${demoPrefill?.questionId === currentQuestion.id ? demoPrefill.text : ""}`}
             question={currentQuestion}
+            demoPrefill={
+              demoPrefill?.questionId === currentQuestion.id
+                ? demoPrefill.text
+                : undefined
+            }
+            demoSourceReferences={
+              demoPrefill?.questionId === currentQuestion.id
+                ? demoPrefill.sourceReferences
+                : []
+            }
+            disabledReason={
+              project.hasPrd
+                ? ui(
+                    "Questions are closed for this version. Start a new version to answer.",
+                  )
+                : ui(
+                    "An operation is in progress. Please wait before answering.",
+                  )
+            }
             persona={persona}
             sources={project.sources}
             disabled={Boolean(busy) || project.hasPrd}
@@ -6659,6 +7002,9 @@ function PrdWorkspaceScreen({
 }
 
 function QualityReviewScreen({
+  onReviewAndFix,
+  reviewTarget,
+  operationError,
   project,
   busy,
   persona,
@@ -6669,6 +7015,16 @@ function QualityReviewScreen({
 }: ScreenProps) {
   const ui = useInterfaceText();
   const { language } = useInterfaceLanguage();
+  const [humanFinding, setHumanFinding] = useState<FindingItem | null>(() =>
+    reviewTarget.openDecision
+      ? (project.findings.find(
+          (finding) =>
+            finding.id === reviewTarget.findingId &&
+            finding.status === "Open" &&
+            finding.humanJudgmentRequired,
+        ) ?? null)
+      : null,
+  );
   const [severity, setSeverity] = useState("All severities");
   const [editingFindingId, setEditingFindingId] = useState<string | null>(null);
   const [findingDraft, setFindingDraft] = useState("");
@@ -6698,14 +7054,16 @@ function QualityReviewScreen({
     overall >= project.qualityThreshold &&
     uncitedRequirements.length > 0 &&
     citationRepairs.length === uncitedRequirements.length;
-  const approvalReady = project.workspace
-    ? project.workspace.approvalReady
-    : project.state === "HUMAN_REVIEW" &&
-      openFindings.length === 0 &&
-      criticalCount === 0 &&
-      revisionFindingIds.length === 0 &&
-      overall >= project.qualityThreshold &&
-      uncitedRequirements.length === 0;
+  const approvalReady =
+    humanOwnedFindings.length === 0 &&
+    (project.workspace
+      ? project.workspace.approvalReady
+      : project.state === "HUMAN_REVIEW" &&
+        openFindings.length === 0 &&
+        criticalCount === 0 &&
+        revisionFindingIds.length === 0 &&
+        overall >= project.qualityThreshold &&
+        uncitedRequirements.length === 0);
   const approved = project.approval === "Approved";
   const qualityActions =
     project.canonical && project.workspace ? (
@@ -6840,14 +7198,15 @@ function QualityReviewScreen({
     onApprove();
   }
 
-  async function confirmHumanFinding(finding: FindingItem) {
-    await onAction("OVERRIDE_BLOCKER", {
+  async function confirmHumanFinding(finding: FindingItem, rationale: string) {
+    const saved = await onAction("OVERRIDE_BLOCKER", {
       findingId: finding.id,
-      rationale:
-        "Accepted with the unresolved decision retained visibly for accountable-owner confirmation.",
+      rationale,
       actorId: persona.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
       actorDisplayName: persona,
     });
+    if (saved) setHumanFinding(null);
+    return saved;
   }
 
   if (!project.hasPrd) {
@@ -6898,6 +7257,14 @@ function QualityReviewScreen({
           )}
         />
         {qualityActions}
+        <Button
+          data-testid="run-quality-review"
+          disabled={Boolean(busy)}
+          busy={busy === "RUN_REVIEW"}
+          onClick={() => void onAction("RUN_REVIEW")}
+        >
+          {ui("Run QA review agent")}
+        </Button>
         <Card data-testid="quality-scorecard">
           <EmptyState
             icon="shield"
@@ -6906,11 +7273,24 @@ function QualityReviewScreen({
               <Button
                 variant="primary"
                 icon="sparkle"
-                busy={busy === "RUN_REVIEW"}
-                data-testid="run-quality-review"
-                onClick={() => void onAction("RUN_REVIEW")}
+                busy={busy === "REVIEW_AND_FIX"}
+                disabled={Boolean(busy)}
+                data-testid={
+                  project.demoShortcutsEnabled
+                    ? "review-and-fix"
+                    : "review-quality-primary"
+                }
+                onClick={
+                  project.demoShortcutsEnabled
+                    ? onReviewAndFix
+                    : () => void onAction("RUN_REVIEW")
+                }
               >
-                {ui(" Run QA review agent ")}
+                {ui(
+                  project.demoShortcutsEnabled
+                    ? "Review and apply safe corrections"
+                    : "Run QA review agent",
+                )}
               </Button>
             }
           >
@@ -6933,6 +7313,18 @@ function QualityReviewScreen({
         )}
       />
 
+      {humanFinding ? (
+        <HumanFindingDecision
+          error={operationError}
+          finding={humanFinding}
+          demo={project.demoShortcutsEnabled}
+          busy={busy === "OVERRIDE_BLOCKER"}
+          onCancel={() => setHumanFinding(null)}
+          onConfirm={(rationale) =>
+            confirmHumanFinding(humanFinding, rationale)
+          }
+        />
+      ) : null}
       {qualityActions}
       <Card
         className="quality-hero quality-hero--actions"
@@ -7082,11 +7474,13 @@ function QualityReviewScreen({
               {revisionFindingIds.length === 1 ? "" : ui("s")}{" "}
               {ui(" with QA agent ")}
             </Button>
-          ) : approvalReady ? (
+          ) : approvalReady && !humanOwnedFindings.length ? (
             <Button
-              variant="primary"
+              variant="secondary"
               icon="check"
               data-testid="signoff-brd-from-quality"
+              disabled={Boolean(busy)}
+              busy={busy === "OPEN_APPROVAL"}
               onClick={onApprove}
             >
               {ui(" Approve ")}
@@ -7109,7 +7503,7 @@ function QualityReviewScreen({
               icon="check"
               busy={busy === "OVERRIDE_BLOCKER"}
               data-testid="confirm-human-finding-from-quality"
-              onClick={() => void confirmHumanFinding(humanOwnedFindings[0]!)}
+              onClick={() => setHumanFinding(humanOwnedFindings[0]!)}
             >
               {ui(" Confirm decision and continue ")}
             </Button>
@@ -7323,7 +7717,7 @@ function QualityReviewScreen({
                       variant="primary"
                       busy={busy === "OVERRIDE_BLOCKER"}
                       data-testid={`confirm-finding-${finding.id}`}
-                      onClick={() => void confirmHumanFinding(finding)}
+                      onClick={() => setHumanFinding(finding)}
                     >
                       {ui(" Confirm and continue ")}
                     </Button>
@@ -7470,7 +7864,12 @@ function JiraBacklogScreen({
           </div>
           <div>
             {canApprove ? (
-              <Button variant="primary" onClick={onApprove}>
+              <Button
+                variant="primary"
+                disabled={Boolean(busy)}
+                busy={busy === "OPEN_APPROVAL"}
+                onClick={onApprove}
+              >
                 {ui(" Approve this version ")}
               </Button>
             ) : null}
@@ -8309,11 +8708,11 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
 }
 
 function SettingsScreen({
+  onResetDemo,
   project,
   onNavigate,
   onStartNewVersion,
   busy,
-  onAction,
   persona,
 }: ScreenProps & { persona: string }) {
   const ui = useInterfaceText();
@@ -8352,10 +8751,12 @@ function SettingsScreen({
             <Icon name="user" />
             {ui("Roles and permissions")}
           </a>
-          <a href="#settings-reset">
-            <Icon name="refresh" />
-            {ui("Reset demo workspace")}
-          </a>
+          {project.demoShortcutsEnabled ? (
+            <a href="#settings-reset">
+              <Icon name="refresh" />
+              {ui("Reset demonstration")}
+            </a>
+          ) : null}
         </nav>
         <div className="settings-main">
           <Card className="settings-section" id="settings-model">
@@ -8599,35 +9000,30 @@ function SettingsScreen({
               </div>
             </div>
           </Card>
-          <Card className="danger-zone" id="settings-reset">
-            <div>
-              <span className="section-icon section-icon--danger">
-                <Icon name="refresh" />
-              </span>
+          {project.demoShortcutsEnabled ? (
+            <Card className="danger-zone" id="settings-reset">
               <div>
-                <h2>{ui("Reset demo workspace")}</h2>
-                <p>
-                  {ui(
-                    " Restore the starter project and remove local workflow changes. ",
-                  )}
-                </p>
+                <span className="section-icon section-icon--danger">
+                  <Icon name="refresh" />
+                </span>
+                <div>
+                  <h2>{ui("Reset demo workspace")}</h2>
+                  <p>
+                    {ui(
+                      " Restore the starter project and remove local workflow changes. ",
+                    )}
+                  </p>
+                </div>
               </div>
-            </div>
-            <Button
-              variant="danger"
-              busy={busy === "RESET_DEMO"}
-              onClick={() => {
-                if (
-                  window.confirm(
-                    ui("Reset the demo workspace to its seeded state?"),
-                  )
-                )
-                  void onAction("RESET_DEMO");
-              }}
-            >
-              {ui(" Reset demo ")}
-            </Button>
-          </Card>
+              <Button
+                variant="danger"
+                busy={busy === "RESET_DEMO"}
+                onClick={onResetDemo}
+              >
+                {ui("Reset demonstration")}
+              </Button>
+            </Card>
+          ) : null}
         </div>
       </div>
     </div>

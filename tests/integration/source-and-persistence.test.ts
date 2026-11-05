@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDemoProject } from "@/fixtures/demo-project";
+import { POST as projectAction } from "@/app/api/projects/[projectId]/actions/route";
 import { POST as addSource } from "@/app/api/projects/[projectId]/sources/route";
 import { executeProjectAction } from "@/lib/api/project-service";
 import { prisma } from "@/lib/db/client";
@@ -131,14 +132,96 @@ describe.sequential("source ingestion and persisted workflow", () => {
     expect(source?.chunks[0]?.text).toContain("def current_status");
   });
 
-  it("clears prior artifact history when the live demo is reset", async () => {
-    await executeProjectAction("demo", "RESET_DEMO", {}, { demoMode: false });
+  it("rejects reset outside server demo mode without changing the existing project", async () => {
+    // A client flag or prepared-example state must not unlock a live-server shortcut.
+    await persistProjectSnapshot(createDemoProject(), "demo");
+    const before = await getProject("demo");
+    const artifactCount = await prisma.artifactVersion.count({
+      where: { projectId: before.metadata.projectId },
+    });
+    const previousMode = process.env.DEMO_MODE;
+    process.env.DEMO_MODE = "false";
+    try {
+      const response = await projectAction(
+        new Request("http://localhost/api/projects/demo/actions", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-correlation-id": "demo-reset-live-rejected",
+          },
+          body: JSON.stringify({ action: "RESET_DEMO", payload: {} }),
+        }),
+        { params: Promise.resolve({ projectId: "demo" }) },
+      );
+      expect(response.status).toBe(403);
+      expect(response.headers.get("x-correlation-id")).toBe(
+        "demo-reset-live-rejected",
+      );
+      expect(await response.json()).toMatchObject({
+        error: {
+          code: "FORBIDDEN",
+          message: expect.stringContaining("DEMO_MODE=true"),
+        },
+        correlationId: "demo-reset-live-rejected",
+      });
+      await expect(
+        executeProjectAction("demo", "RESET_DEMO", {}, { demoMode: true }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(await getProject("demo")).toEqual(before);
+      expect(
+        await prisma.artifactVersion.count({
+          where: { projectId: before.metadata.projectId },
+        }),
+      ).toBe(artifactCount);
+    } finally {
+      process.env.DEMO_MODE = previousMode;
+    }
+  });
+
+  it("validates reset requests, then records the explicit reset correlation and fixture audit", async () => {
+    const request = (
+      payload: unknown,
+      extraHeaders: Record<string, string> = {},
+    ) =>
+      projectAction(
+        new Request("http://localhost/api/projects/demo/actions", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-correlation-id": "demo-reset-confirmed",
+            ...extraHeaders,
+          },
+          body: JSON.stringify({ action: "RESET_DEMO", payload }),
+        }),
+        { params: Promise.resolve({ projectId: "demo" }) },
+      );
+    const before = await getProject("demo");
+    expect((await request({ approved: true })).status).toBe(422);
+    expect((await request({}, { origin: "https://other.test" })).status).toBe(
+      403,
+    );
+    expect(await getProject("demo")).toEqual(before);
+    const response = await request({});
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-correlation-id")).toBe(
+      "demo-reset-confirmed",
+    );
+    const reset = await getProject("demo");
+    expect(reset.auditEvents.at(-1)).toMatchObject({
+      actorType: "Human",
+      correlationId: "demo-reset-confirmed",
+      metadata: {
+        demoFixture: true,
+        previousProjectId: before.metadata.projectId,
+      },
+    });
+    expect(reset.prd).toBeNull();
+    expect(reset.approvals).toEqual([]);
     expect(
       await prisma.artifactVersion.count({
-        where: { projectId: "project-demo-expediente-unico" },
+        where: { projectId: reset.metadata.projectId },
       }),
     ).toBe(0);
-    await persistProjectSnapshot(createDemoProject(), "demo");
   });
 
   it("returns demo mode to clean intake while preserving seeded sources", async () => {

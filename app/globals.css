@@ -35,6 +35,30 @@
   color-scheme: light;
 }
 
+.workflow-next-step {
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 28px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.workflow-next-step > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.workflow-next-step .button {
+  white-space: normal;
+}
+.modal textarea {
+  width: 100%;
+}
+
 * {
   box-sizing: border-box;
 }

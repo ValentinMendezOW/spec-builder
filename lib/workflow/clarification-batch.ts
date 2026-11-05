@@ -9,6 +9,8 @@ import {
   refreshIntakeBlockers,
 } from "@/lib/workflow/intake-blockers";
 import { runDemoAction } from "@/lib/workflow/run-demo-action";
+import { assertDemoFixtureEnabled } from "@/lib/workflow/demo-fixture-policy";
+import { curatedDemoClarification } from "@/fixtures/demo-clarification-answers";
 
 function conflict(message: string): never {
   throw Object.assign(new Error(message), { code: "CONFLICT" });
@@ -55,7 +57,9 @@ export function applyClarificationBatch(
   correlationId = `corr-${randomUUID()}`,
 ): CanonicalProject {
   const input = ClarificationBatchApplySchema.parse(payload);
+  assertDemoFixtureEnabled(input.demoFixture);
   let project = CanonicalProjectSchema.parse(structuredClone(raw));
+  const originalAuditCount = project.auditEvents.length;
   refreshIntakeBlockers(project);
   assertClarificationIntakeEditable(project);
   if (input.inputFingerprint !== clarificationBatchFingerprint(project))
@@ -71,6 +75,18 @@ export function applyClarificationBatch(
         "A selected question is no longer open or deferred. Refresh the intake.",
       );
     if (
+      input.demoFixture &&
+      !curatedDemoClarification(
+        project,
+        question,
+        project.metadata.outputLanguage,
+      )
+    )
+      conflict(
+        "The current questions or sources do not match the curated demo example. Review them individually or reset the demonstration.",
+      );
+    if (
+      question.purpose === "Contradiction" ||
       project.intakeBlockers.some(
         (blocker) => blocker.questionId === answer.questionId,
       )
@@ -109,9 +125,13 @@ export function applyClarificationBatch(
       questionIds: input.answers.map((answer) => answer.questionId).join(","),
       answerCount: input.answers.length,
       actorDisplayName: input.actorDisplayName ?? "Product Owner",
+      ...(input.demoFixture ? { demoFixture: true } : {}),
     },
   });
   project.metadata.updatedAt = timestamp;
   project.intakeConsistency = null;
+  if (input.demoFixture)
+    for (const event of project.auditEvents.slice(originalAuditCount))
+      event.metadata = { ...event.metadata, demoFixture: true };
   return CanonicalProjectSchema.parse(project);
 }

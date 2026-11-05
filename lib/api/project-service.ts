@@ -36,10 +36,7 @@ import {
 
 import { startNewVersion } from "@/lib/workflow/start-new-version";
 import { setDocumentLanguage } from "@/lib/workflow/document-language";
-import {
-  createPreparedBrdExample,
-  isPreparedBrdExample,
-} from "@/lib/workflow/prepared-brd-example";
+import { isPreparedBrdExample } from "@/lib/workflow/prepared-brd-example";
 import { nextDraftVersion } from "@/lib/workflow/artifact-versions";
 import { evaluateCanonicalExportApproval } from "@/lib/workflow/export-approval";
 import {
@@ -59,6 +56,7 @@ import {
   saveStakeholderInput,
 } from "@/lib/workflow/intake-mutations";
 import { projectWorkspace } from "@/lib/ux/workspace";
+import { modelRuntimeStatus } from "@/lib/ai/runtime-status";
 
 const actionMap: Record<
   string,
@@ -120,8 +118,20 @@ function runtimeDemoMode(): boolean {
   return process.env.DEMO_MODE !== "false";
 }
 
-function resetProject(demoMode: boolean): CanonicalProject {
+function resetProject(demoMode: boolean, projectId?: string): CanonicalProject {
   const project = createDemoProject();
+  if (projectId && projectId !== project.metadata.projectId) {
+    // Database-global source/chunk identities must stay isolated from other workspaces.
+    project.metadata.projectId = projectId;
+    for (const source of project.sources) {
+      source.projectId = projectId;
+      source.documentId = `src-demo-reset-${randomUUID()}`;
+      for (const chunk of source.chunks) {
+        chunk.documentId = source.documentId;
+        chunk.chunkId = `chunk-demo-reset-${randomUUID()}`;
+      }
+    }
+  }
   project.metadata.demoMode = demoMode;
   const now = new Date().toISOString();
   const runId = `run-${randomUUID()}`;
@@ -803,6 +813,7 @@ export function publicProject(
   );
   return {
     ...project,
+    runtime: modelRuntimeStatus(),
     draftSectionScores,
     workspace: projectWorkspace(project),
     currentExportApproval: evaluateCanonicalExportApproval(project),
@@ -830,27 +841,52 @@ async function executeProjectActionUnlocked(
 ): Promise<CanonicalProject> {
   const configuredDemoMode = options.demoMode ?? runtimeDemoMode();
   const mapped = actionMap[action] ?? (action as DemoAction);
+  if (
+    (mapped === "reset" || payload.demoFixture === true) &&
+    process.env.DEMO_MODE !== "true"
+  ) {
+    throw requestError(
+      "Demo shortcuts require DEMO_MODE=true on the server.",
+      "FORBIDDEN",
+    );
+  }
   if (mapped === "generate-jira" || mapped === "jira-dry-run") {
     assertDownstreamDeliveryEnabled();
   }
   if (mapped === "reset") {
     const existing = await getProject(identifier);
-    if (isPreparedBrdExample(existing)) {
-      await deleteProject(identifier);
-      return persistProjectSnapshot(
-        createPreparedBrdExample(
-          existing.metadata.outputLanguage === "Spanish" ? "es" : "en",
-          {
-            projectId: existing.metadata.projectId,
-            correlationId: options.correlationId,
-          },
-        ),
-      );
-    }
+    const reset = resetProject(true, existing.metadata.projectId);
+    reset.metadata.outputLanguage = existing.metadata.outputLanguage;
+    reset.auditEvents.push({
+      eventId: `audit-demo-reset-${randomUUID()}`,
+      projectId: reset.metadata.projectId,
+      runId: reset.workflowRuns.at(-1)!.runId,
+      previousState: null,
+      newState: null,
+      timestamp: new Date().toISOString(),
+      actorType: "Human",
+      actorId: "local-user",
+      reason:
+        "Demo example explicitly reset to the initial source-review state. No approval was granted.",
+      relatedArtifactVersion: null,
+      modelCallId: null,
+      correlationId: options.correlationId ?? `corr-${randomUUID()}`,
+      metadata: {
+        demoFixture: true,
+        previousProjectId: existing.metadata.projectId,
+      },
+    });
     await deleteProject(identifier);
-    return persistProjectSnapshot(resetProject(configuredDemoMode), "demo");
+    return persistProjectSnapshot(
+      reset,
+      identifier === "demo" ||
+        existing.metadata.projectId === createDemoProject().metadata.projectId
+        ? "demo"
+        : undefined,
+    );
   }
   let current = await getProject(identifier);
+  const initialAuditCount = current.auditEvents.length;
   const demoMode = isPreparedBrdExample(current) || configuredDemoMode;
   const responseLanguage =
     OperationLanguagePayloadSchema.shape.responseLanguage.parse(
@@ -1012,6 +1048,11 @@ async function executeProjectActionUnlocked(
     }
   }
   next.metadata.demoMode = demoMode;
+  if (payload.demoFixture === true) {
+    for (const event of next.auditEvents.slice(initialAuditCount)) {
+      event.metadata = { ...event.metadata, demoFixture: true };
+    }
+  }
   return persistProjectSnapshot(
     next,
     identifier === "demo" ? "demo" : undefined,

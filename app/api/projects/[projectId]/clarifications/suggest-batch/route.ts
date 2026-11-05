@@ -12,6 +12,10 @@ import {
 } from "@/lib/api/project-service";
 import { getProject, persistProjectSnapshot } from "@/lib/db/projects";
 import { ClarificationBatchRequestSchema } from "@/lib/schemas/clarification-batch";
+import {
+  assertDemoFixtureEnabled,
+  recordDemoFixturePreview,
+} from "@/lib/workflow/demo-fixture-policy";
 
 type Context = { params: Promise<{ projectId: string }> };
 export async function POST(request: Request, context: Context) {
@@ -20,6 +24,7 @@ export async function POST(request: Request, context: Context) {
     assertTrustedJsonMutation(request);
     const { projectId } = await context.params;
     const input = ClarificationBatchRequestSchema.parse(await request.json());
+    assertDemoFixtureEnabled(input.demoFixture);
     const result = await withProjectMutationLock(
       projectId,
       async (canonicalId) => {
@@ -28,12 +33,14 @@ export async function POST(request: Request, context: Context) {
           const { usage, ...suggestion } = await suggestClarificationBatch(
             project,
             input,
-            project.metadata.demoMode
+            project.metadata.demoMode || input.demoFixture
               ? undefined
               : OpenAIModelProvider.fromEnv(),
           );
-          if (usage) {
-            project.modelUsage.push(usage);
+          if (usage) project.modelUsage.push(usage);
+          if (input.demoFixture)
+            recordDemoFixturePreview(project, input.questionIds, id);
+          if (usage || input.demoFixture) {
             await persistProjectSnapshot(project);
           }
           return suggestion;

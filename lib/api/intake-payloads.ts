@@ -8,7 +8,10 @@ import {
 
 /** Operation narrative language is independent of the saved document language. */
 export const OperationLanguagePayloadSchema = z
-  .object({ responseLanguage: OutputLanguageSchema.optional() })
+  .object({
+    responseLanguage: OutputLanguageSchema.optional(),
+    demoFixture: z.boolean().optional(),
+  })
   .strict();
 
 export const RevisionPayloadSchema = OperationLanguagePayloadSchema.extend({
@@ -52,6 +55,7 @@ export const FeedbackPayloadSchema = DraftFeedbackSchema.pick({
 export const ClarificationPayloadSchema = z
   .object({
     responseLanguage: OutputLanguageSchema.optional(),
+    demoFixture: z.boolean().optional(),
     questionId: z.string().trim().min(1).max(160),
     answer: z.string().trim().min(1).max(4_000).optional(),
     response: z.string().trim().min(1).max(4_000).optional(),

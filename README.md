@@ -30,7 +30,9 @@ pnpm db:seed
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000), then select **Open demo project**.
+Open [http://localhost:3000](http://localhost:3000), then select **Open demo project**. The checked-in `.env.example` sets `DEMO_MODE=true`, so this path works without an API key. Keep the literal `true` to expose the guarded demo shortcuts.
+
+For live generation, set `DEMO_MODE=false` and configure `OPENAI_API_KEY` privately on the server, then restart it. If live mode has no usable key, Dashboard and Settings show a configuration warning instead of inviting failing AI actions. Prepared examples can still use their fixed content, but live deployments never expose the demo reset or curated batch shortcuts.
 
 For later starts, run:
 
@@ -55,10 +57,10 @@ The seed creates the **Alta Digital PyME: Expediente Unico** project. The full d
 
 1. Open the demo project and inspect source authority, safe previews, and stable chunks.
 2. Run readiness analysis; review the retention conflict, ambiguous channel coverage, missing NFRs, and targeted questions.
-3. Confirm the underlying problem and release scope, collect stakeholder contributions, and answer or explicitly disposition the targeted questions. An AI answer suggestion is an editable starting point for a separately submitted human response. Voice input remains paused behind its existing feature flag.
+3. In server demo mode, choose **Complete discovery with demo example**, review the visibly labelled proposals, and explicitly confirm the ordinary answers together. Review the separately prefilled retention resolution and submit it through the existing composer. Loading a proposal never records it as a human answer. The normal per-question discovery controls remain available. Voice input remains paused behind its existing feature flag.
 4. Generate the canonical BRD and inspect its requirement-to-source evidence.
-5. Run the Domain Quality Guide review, then apply a targeted AI revision.
-6. Resolve or explicitly record any human-owned decision before the named App Owner or Product Owner signs off the exact version.
+5. In server demo mode, **Review and apply safe corrections** runs the existing quality review and eligible corrections together. It leaves human-owned findings unresolved.
+6. Review the visible, editable suggested rationale for any human-owned finding and explicitly confirm it. The named App Owner or Product Owner must separately attest and approve the exact document version; no shortcut supplies that approval.
 7. Download the BRD, traceability, quality, metrics, and audit package.
 
 Use [the timed demo script](docs/DEMO_SCRIPT.md) for a client presentation. **Presentation mode** opens a compact six-stop guide; **Open prepared example** creates an isolated editable draft with fixed results, and **Full workspace** returns to the complete interface without losing edits.
@@ -73,7 +75,7 @@ This is an additional **enhanced functional Analysis Document**, bringing togeth
 
 ## Environment variables
 
-Copy `.env.example` to `.env`. Never commit `.env` or place secrets in a `NEXT_PUBLIC_*` variable.
+Copy `.env.example` to `.env`. Never commit `.env` or place secrets in a `NEXT_PUBLIC_*` variable. Demo shortcut endpoints require the explicit server setting `DEMO_MODE=true`; a prepared fixture on a live deployment does not enable them.
 
 | Variable                                 | Default/example            | Purpose                                                                    |
 | ---------------------------------------- | -------------------------- | -------------------------------------------------------------------------- |

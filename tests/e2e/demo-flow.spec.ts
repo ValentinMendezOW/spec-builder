@@ -308,12 +308,28 @@ test("complete demo journey produces a signed-off BRD package", async ({
     .first();
   if ((await heroConfirmation.count()) > 0) {
     await heroConfirmation.click();
+    await expect(page.getByTestId("human-finding-dialog")).toBeVisible();
+    await expect(
+      page.getByTestId("human-finding-dialog").locator("textarea"),
+    ).toBeEditable();
+    await expect(page.getByTestId("human-finding-dialog")).toContainText(
+      "Suggested rationale",
+    );
+    await page.getByTestId("save-human-finding").click();
     await expect(page.getByTestId("workflow-notice")).toContainText(
       "Override Blocker completed",
     );
     await expect(heroConfirmation).toHaveCount(0);
   } else if ((await findingConfirmation.count()) > 0) {
     await findingConfirmation.click();
+    await expect(page.getByTestId("human-finding-dialog")).toBeVisible();
+    await expect(
+      page.getByTestId("human-finding-dialog").locator("textarea"),
+    ).toBeEditable();
+    await expect(page.getByTestId("human-finding-dialog")).toContainText(
+      "Suggested rationale",
+    );
+    await page.getByTestId("save-human-finding").click();
     await expect(page.getByTestId("workflow-notice")).toContainText(
       "Override Blocker completed",
     );

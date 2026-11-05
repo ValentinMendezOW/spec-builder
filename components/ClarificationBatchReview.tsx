@@ -9,6 +9,7 @@ import {
   useInterfaceText,
 } from "@/components/InterfaceLanguage";
 import type {
+  CanonicalProject,
   ClarificationBatchApply,
   ClarificationBatchSuggestionResult,
 } from "@/lib/schemas";
@@ -23,11 +24,12 @@ interface Question {
 type Answer = ClarificationBatchApply["answers"][number];
 type Draft = Omit<Answer, "confirmed"> & { confirmed: boolean };
 
-/** A proposal is never an answer: each ordinary row needs an explicit human check. */
+/** Proposals become answers only after an explicit human confirmation. */
 export function ClarificationBatchReview({
   projectId,
   questions,
   disabled,
+  serverDemoEnabled = false,
   onSuggest,
   onSave,
   onSpecificResolution,
@@ -35,11 +37,17 @@ export function ClarificationBatchReview({
   projectId: string;
   questions: Question[];
   disabled: boolean;
+  serverDemoEnabled?: boolean;
   onSuggest: (
     questionIds: string[],
+    options?: { demoFixture?: boolean },
   ) => Promise<ClarificationBatchSuggestionResult>;
   onSave: (input: ClarificationBatchApply) => Promise<boolean>;
-  onSpecificResolution: (questionId: string) => void;
+  onSpecificResolution: (
+    questionId: string,
+    demoPrefill?: string,
+    sourceReferences?: CanonicalProject["clarificationQuestions"][number]["sourceReferences"],
+  ) => void;
 }) {
   const { language } = useInterfaceLanguage();
   const ui = useInterfaceText();
@@ -66,7 +74,8 @@ export function ClarificationBatchReview({
   const blocked = disabled || preparing || saving;
   if (!pending.length && !preview) return null;
 
-  async function suggest() {
+  async function suggest(demoFixture = false) {
+    if (blocked || (demoFixture && !serverDemoEnabled)) return;
     setPreparing(true);
     setError(null);
     try {
@@ -77,6 +86,7 @@ export function ClarificationBatchReview({
             (page + 1) * MAX_CLARIFICATION_BATCH,
           )
           .map((question) => question.id),
+        demoFixture ? { demoFixture: true } : undefined,
       );
       setPreview(next);
       setDraftLanguage(language);
@@ -107,25 +117,62 @@ export function ClarificationBatchReview({
       ),
     );
   }
-  async function save() {
-    if (!preview || !confirmed.length || blocked) return;
+  async function save(confirmDemoBatch = false) {
+    if (!preview || blocked) return;
+    const isDemoConfirmation =
+      confirmDemoBatch && serverDemoEnabled && preview.demoFixture === true;
+    const decisions = isDemoConfirmation ? drafts : confirmed;
+    if (
+      !decisions.length ||
+      decisions.some((draft) => draft.response.trim().length < 10)
+    )
+      return;
     setSaving(true);
     setError(null);
-    if (
-      await onSave({
+    try {
+      const saved = await onSave({
         inputFingerprint: preview.inputFingerprint,
-        answers: confirmed.map((draft) => ({
+        ...(preview.demoFixture ? { demoFixture: true } : {}),
+        answers: decisions.map((draft) => ({
           ...draft,
           response: draft.response.trim(),
           confirmed: true,
         })),
-      })
-    ) {
-      setPreview(null);
-      setDrafts([]);
+      });
+      if (saved) {
+        const specific = preview.demoFixture
+          ? preview.suggestions.find((row) => row.requiresSpecificResolution)
+          : undefined;
+        setPreview(null);
+        setDrafts([]);
+        if (specific)
+          onSpecificResolution(
+            specific.questionId,
+            specific.suggestion,
+            specific.sourceReferences,
+          );
+      }
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : t(
+              "The decisions could not be recorded.",
+              "No se pudieron registrar las decisiones.",
+            ),
+      );
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   }
+  const disabledReason = blocked
+    ? t(
+        "Wait for the current operation to finish.",
+        "Espera a que termine la operación en curso.",
+      )
+    : !pending.length
+      ? t("There are no pending questions.", "No hay preguntas pendientes.")
+      : undefined;
   return (
     <section
       className="card clarification-batch"
@@ -143,22 +190,44 @@ export function ClarificationBatchReview({
             )}
           </p>
         </div>
-        <button
-          type="button"
-          className="button button--secondary"
-          data-testid="suggest-gap-batch"
-          disabled={blocked || !pending.length}
-          onClick={() => void suggest()}
-        >
-          {preparing
-            ? t("Preparing answer drafts…", "Preparando borradores…")
-            : preview
-              ? t("Refresh AI drafts", "Actualizar borradores con IA")
-              : t(
-                  "Suggest pending answers with AI",
-                  "Sugerir respuestas pendientes con IA",
-                )}
-        </button>
+        <div className="clarification-batch__actions">
+          {serverDemoEnabled ? (
+            <button
+              type="button"
+              className="button button--primary"
+              data-testid="complete-demo-discovery"
+              disabled={blocked || !pending.length}
+              aria-disabled={blocked || !pending.length}
+              title={disabledReason}
+              onClick={() => void suggest(true)}
+            >
+              {preparing
+                ? t("Loading demo example…", "Cargando ejemplo de demo…")
+                : t(
+                    "Complete discovery with demo example",
+                    "Completar descubrimiento con ejemplo de demo",
+                  )}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="button button--secondary"
+            data-testid="suggest-gap-batch"
+            disabled={blocked || !pending.length}
+            aria-disabled={blocked || !pending.length}
+            title={disabledReason}
+            onClick={() => void suggest()}
+          >
+            {preparing
+              ? t("Preparing answer drafts…", "Preparando borradores…")
+              : preview
+                ? t("Refresh AI drafts", "Actualizar borradores con IA")
+                : t(
+                    "Suggest pending answers with AI",
+                    "Sugerir respuestas pendientes con IA",
+                  )}
+          </button>
+        </div>
       </header>
       {pending.length > MAX_CLARIFICATION_BATCH ? (
         <div>
@@ -216,13 +285,26 @@ export function ClarificationBatchReview({
       {preview ? (
         <>
           <p className="clarification-batch__notice" role="status">
-            {t("AI drafts for review", "Borradores de IA para revisión")} /{" "}
-            {draftLanguage === "es" ? "ES" : "EN"} / {preview.model}.{" "}
+            {preview.demoFixture
+              ? t("Demo example", "Ejemplo de demo")
+              : t(
+                  "AI drafts for review",
+                  "Borradores de IA para revisión",
+                )}{" "}
+            / {draftLanguage === "es" ? "ES" : "EN"} / {preview.model}.{" "}
             {t(
               "Nothing is recorded until you confirm rows and save. This does not approve the BRD.",
               "No se registra nada hasta confirmar las filas y guardar. Esto no aprueba el BRD.",
             )}
           </p>
+          {preview.demoFixture ? (
+            <p>
+              {t(
+                "Review the example answers below. You may confirm the displayed answers together, or select individual rows. The retention conflict is a separate proposed resolution: review it and send it yourself. This does not approve the document.",
+                "Revisa las respuestas de ejemplo. Puedes confirmar juntas las respuestas mostradas o seleccionar filas individuales. La contradicción de retención tiene una resolución propuesta aparte: revísala y envíala tú. Esto no aprueba el documento.",
+              )}
+            </p>
+          ) : null}
           <ol>
             {preview.suggestions.map((row) => {
               const draft = drafts.find(
@@ -337,7 +419,17 @@ export function ClarificationBatchReview({
                         type="button"
                         className="button button--secondary"
                         disabled={blocked}
-                        onClick={() => onSpecificResolution(row.questionId)}
+                        aria-disabled={blocked}
+                        title={blocked ? disabledReason : undefined}
+                        onClick={() =>
+                          onSpecificResolution(
+                            row.questionId,
+                            preview.demoFixture ? row.suggestion : undefined,
+                            preview.demoFixture
+                              ? row.sourceReferences
+                              : undefined,
+                          )
+                        }
                       >
                         {t(
                           "Review the specific blocker",
@@ -385,11 +477,68 @@ export function ClarificationBatchReview({
                 `${confirmed.length} decisiones revisadas seleccionadas`,
               )}
             </span>
+            {preview.demoFixture && serverDemoEnabled ? (
+              <button
+                type="button"
+                className="button button--primary"
+                data-testid="confirm-demo-discovery"
+                disabled={
+                  blocked ||
+                  !drafts.length ||
+                  drafts.some((draft) => draft.response.trim().length < 10)
+                }
+                aria-disabled={
+                  blocked ||
+                  !drafts.length ||
+                  drafts.some((draft) => draft.response.trim().length < 10)
+                }
+                title={
+                  blocked
+                    ? disabledReason
+                    : !drafts.length
+                      ? t(
+                          "Review the specific blocker in its decision form.",
+                          "Revisa el bloqueo específico en su formulario de decisión.",
+                        )
+                      : drafts.some(
+                            (draft) => draft.response.trim().length < 10,
+                          )
+                        ? t(
+                            "Complete every displayed answer before confirming the batch.",
+                            "Completa cada respuesta mostrada antes de confirmar el lote.",
+                          )
+                        : undefined
+                }
+                onClick={() => void save(true)}
+              >
+                {saving
+                  ? t("Recording decisions…", "Registrando decisiones…")
+                  : t(
+                      "I confirm I reviewed the example answers",
+                      "Confirmo que he revisado las respuestas de ejemplo",
+                    )}
+              </button>
+            ) : null}
             <button
               type="button"
-              className="button button--primary"
+              className={
+                preview.demoFixture
+                  ? "button button--secondary"
+                  : "button button--primary"
+              }
               data-testid="save-gap-batch"
               disabled={blocked || !confirmed.length}
+              aria-disabled={blocked || !confirmed.length}
+              title={
+                blocked
+                  ? disabledReason
+                  : !confirmed.length
+                    ? t(
+                        "Select at least one reviewed answer.",
+                        "Selecciona al menos una respuesta revisada.",
+                      )
+                    : undefined
+              }
               onClick={() => void save()}
             >
               {saving
