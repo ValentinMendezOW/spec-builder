@@ -8383,7 +8383,7 @@ function SettingsScreen({
                   <strong>{ui("Prepared example")}</strong>
                   <p>
                     {ui(
-                      "This prepared example always uses fixed results without model calls, even when the server runs in live mode. To work with live AI, use New project in the header or open a regular project.",
+                      "This prepared example always uses fixed results without model calls, even when the server runs in live mode. Use Configure a new project below to work with live AI when it is enabled on the server.",
                     )}
                   </p>
                 </div>

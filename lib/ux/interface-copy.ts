@@ -6,8 +6,8 @@ const spanish: Record<string, string> = {
   "Model access is managed on the server. These values are read-only for every role.":
     "El acceso a modelos se administra en el servidor. Estos valores son de solo lectura para todos los roles.",
   "Prepared example": "Ejemplo preparado",
-  "This prepared example always uses fixed results without model calls, even when the server runs in live mode. To work with live AI, use New project in the header or open a regular project.":
-    "Este ejemplo preparado siempre usa resultados fijos sin llamadas al modelo, aunque el servidor opere con IA real. Para trabajar con IA real, usa Nuevo proyecto en la cabecera o abre un proyecto normal.",
+  "This prepared example always uses fixed results without model calls, even when the server runs in live mode. Use Configure a new project below to work with live AI when it is enabled on the server.":
+    "Este ejemplo preparado siempre usa resultados fijos sin llamadas al modelo, aunque el servidor opere con IA real. Pulsa Configurar un proyecto nuevo abajo para usar IA real cuando esté habilitada en el servidor.",
   "Current execution mode": "Modo de ejecución actual",
   "Not active for this project": "Inactivo en este proyecto",
   "Model connection details": "Detalles de conexión al modelo",
