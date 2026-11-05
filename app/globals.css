@@ -4261,7 +4261,8 @@ p {
   background: var(--bbva-surface);
   box-shadow: var(--bbva-shadow-none);
 }
-.settings-nav button {
+.settings-nav button,
+.settings-nav a {
   display: flex;
   min-height: 41px;
   align-items: center;
@@ -4965,7 +4966,8 @@ p {
     display: flex;
     overflow-x: auto;
   }
-  .settings-nav button {
+  .settings-nav button,
+  .settings-nav a {
     flex: 0 0 auto;
   }
   .workspace-footer > span:nth-child(2) {
@@ -5868,4 +5870,35 @@ p {
   color: var(--bbva-danger);
   border-radius: var(--bbva-radius-panel);
   font-size: 13px;
+}
+
+.settings-nav a {
+  text-decoration: none;
+}
+.settings-nav a:hover {
+  background: var(--bbva-info-bg);
+  color: var(--bbva-action);
+}
+.settings-section[id],
+.danger-zone[id] {
+  scroll-margin-top: 240px;
+}
+
+.settings-project-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+#settings-model .choice-card {
+  grid-template-columns: 34px minmax(0, 1fr);
+}
+#settings-model .choice-card > .status-chip {
+  grid-column: 2;
+  justify-self: start;
+}
+@media (max-width: 760px) {
+  #settings-model .choice-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

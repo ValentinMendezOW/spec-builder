@@ -8,21 +8,11 @@ import {
   demoReviewFindingInLanguage,
 } from "@/lib/workflow/operation-narrative-language";
 
-const prefix = "project-example-brd-";
-const marker = "prepared-brd-example-v1";
-
-/** Server-created examples remain offline even on a live-model deployment. */
-export function isPreparedBrdExample(project: CanonicalProject): boolean {
-  return (
-    project.metadata.projectId.startsWith(prefix) &&
-    project.auditEvents.some(
-      (event) =>
-        event.actorType === "System" &&
-        event.actorId === "prepared-brd-example" &&
-        event.metadata.kind === marker,
-    )
-  );
-}
+import {
+  preparedBrdExamplePrefix as prefix,
+  preparedBrdExampleMarker as marker,
+} from "@/lib/workflow/prepared-example-identity";
+export { isPreparedBrdExample } from "@/lib/workflow/prepared-example-identity";
 
 /** A new editable copy. The immutable source fixture and every other project are untouched. */
 export function createPreparedBrdExample(

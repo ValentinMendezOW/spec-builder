@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/components/icons";
 import { matchingExports } from "@/lib/ux/export-catalogue";
+import { isPreparedBrdExample } from "@/lib/workflow/prepared-example-identity";
 import { currentDemoSourceFilename } from "@/lib/ux/demo-source-files";
 import { deterministicReviewFindingInLanguage } from "@/lib/workflow/operation-narrative-language";
 import { AgentTranslation } from "@/components/AgentTranslation";
@@ -8309,6 +8310,8 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
 
 function SettingsScreen({
   project,
+  onNavigate,
+  onStartNewVersion,
   busy,
   onAction,
   persona,
@@ -8316,9 +8319,14 @@ function SettingsScreen({
   const ui = useInterfaceText();
   const [jiraEnabled] = useState(false);
   const liveMode = project.mode === "Live-model mode";
-  const currentModel =
-    project.runs.find((run) => run.status === "Completed")?.model ??
-    (liveMode ? "Configured OpenAI model" : "Deterministic fixture model");
+  const preparedExample =
+    !!project.canonical && isPreparedBrdExample(project.canonical);
+  const currentModel = liveMode
+    ? (project.runs.find(
+        (run) =>
+          run.status === "Completed" && !/demo|fixture|mock/i.test(run.model),
+      )?.model ?? "No live model run recorded")
+    : "Deterministic fixture model";
   return (
     <div className="screen" data-testid="settings-screen">
       <ScreenHeader
@@ -8330,31 +8338,27 @@ function SettingsScreen({
       />
       <div className="settings-layout">
         <nav className="settings-nav" aria-label={ui("Settings sections")}>
-          <button type="button" className="active">
+          <a href="#settings-model">
             <Icon name="sparkle" />
-            {ui(" Model & mode ")}
-          </button>
+            {ui("Model & mode")}
+          </a>
           {downstreamDeliveryEnabled ? (
-            <button type="button">
+            <a href="#settings-jira">
               <Icon name="jira" />
-              {ui(" Jira connection ")}
-            </button>
+              {ui("Jira connection")}
+            </a>
           ) : null}
-          <button type="button">
+          <a href="#settings-role">
             <Icon name="user" />
-            {ui(" Demo access ")}
-          </button>
-          <button type="button">
-            <Icon name="shield" />
-            {ui(" Security & privacy ")}
-          </button>
-          <button type="button">
-            <Icon name="code" />
-            {ui(" Templates & profiles ")}
-          </button>
+            {ui("Roles and permissions")}
+          </a>
+          <a href="#settings-reset">
+            <Icon name="refresh" />
+            {ui("Reset demo workspace")}
+          </a>
         </nav>
         <div className="settings-main">
-          <Card className="settings-section">
+          <Card className="settings-section" id="settings-model">
             <div className="section-heading">
               <span className="section-icon">
                 <Icon name="sparkle" />
@@ -8363,17 +8367,35 @@ function SettingsScreen({
                 <h2>{ui("Model mode")}</h2>
                 <p>
                   {ui(
-                    "Execution mode is controlled by the server configuration.",
+                    "Model access is managed on the server. These values are read-only for every role.",
                   )}
                 </p>
               </div>
               <StatusChip label={project.mode} tone="teal" />
             </div>
-            <div className="choice-cards">
-              <label
+            {preparedExample ? (
+              <div
+                className="inline-alert"
+                data-testid="prepared-example-mode-notice"
+              >
+                <Icon name="info" size={17} />
+                <div>
+                  <strong>{ui("Prepared example")}</strong>
+                  <p>
+                    {ui(
+                      "This prepared example always uses fixed results without model calls, even when the server runs in live mode. To work with live AI, use New project in the header or open a regular project.",
+                    )}
+                  </p>
+                </div>
+              </div>
+            ) : null}
+            <div
+              className="choice-cards"
+              aria-label={ui("Current execution mode")}
+            >
+              <div
                 className={`choice-card ${!liveMode ? "choice-card--selected" : ""}`}
               >
-                <input type="radio" name="mode" checked={!liveMode} readOnly />
                 <span className="choice-card__icon">
                   <Icon name="shield" />
                 </span>
@@ -8384,14 +8406,15 @@ function SettingsScreen({
                   </small>
                 </span>
                 <StatusChip
-                  label={!liveMode ? ui("Active") : ui("Available")}
+                  label={
+                    !liveMode ? ui("Active") : ui("Not active for this project")
+                  }
                   tone={!liveMode ? "success" : "neutral"}
                 />
-              </label>
-              <label
+              </div>
+              <div
                 className={`choice-card ${liveMode ? "choice-card--selected" : ""}`}
               >
-                <input type="radio" name="mode" checked={liveMode} readOnly />
                 <span className="choice-card__icon">
                   <Icon name="sparkle" />
                 </span>
@@ -8400,28 +8423,59 @@ function SettingsScreen({
                   <small>{ui("Requires a server-side provider key")}</small>
                 </span>
                 <StatusChip
-                  label={liveMode ? ui("Active") : ui("Not configured")}
+                  label={
+                    liveMode ? ui("Active") : ui("Not active for this project")
+                  }
                   tone={liveMode ? "success" : "neutral"}
                 />
-              </label>
+              </div>
             </div>
-            <div className="field-grid">
-              <label className="field">
-                <span>{ui("Provider")}</span>
-                <select disabled>
-                  <option>
-                    {liveMode ? ui("OpenAI") : ui("Demo provider")}
-                  </option>
-                </select>
-              </label>
-              <label className="field">
-                <span>{ui("Model")}</span>
-                <input value={ui(currentModel)} readOnly />
-              </label>
+            <dl
+              className="detail-list"
+              aria-label={ui("Model connection details")}
+            >
+              <div>
+                <dt>{ui("Provider")}</dt>
+                <dd>
+                  {liveMode
+                    ? ui("Server-managed model provider")
+                    : ui("Demo provider")}
+                </dd>
+              </div>
+              <div>
+                <dt>
+                  {liveMode ? ui("Last recorded live model") : ui("Model")}
+                </dt>
+                <dd>{ui(currentModel)}</dd>
+              </div>
+            </dl>
+            <div className="inline-alert">
+              <Icon name="settings" size={17} />
+              <div>
+                <strong>{ui("Project and interface options")}</strong>
+                <p>
+                  {ui(
+                    "Configure a new project in Project setup. For an existing draft, start a new version to change scope, sources or document language. Use the header for interface language and role.",
+                  )}
+                </p>
+                <div className="settings-project-actions">
+                  <Button
+                    variant="secondary"
+                    onClick={() => onNavigate("project-setup")}
+                  >
+                    {ui("Configure a new project")}
+                  </Button>
+                  {project.hasPrd ? (
+                    <Button variant="secondary" onClick={onStartNewVersion}>
+                      {ui("Start new version")}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
             </div>
           </Card>
           {downstreamDeliveryEnabled ? (
-            <Card className="settings-section">
+            <Card className="settings-section" id="settings-jira">
               <div className="section-heading">
                 <span className="section-icon">
                   <Icon name="jira" />
@@ -8483,13 +8537,13 @@ function SettingsScreen({
               </div>
             </Card>
           ) : null}
-          <Card className="settings-section">
+          <Card className="settings-section" id="settings-role">
             <div className="section-heading">
               <span className="section-icon">
                 <Icon name="user" />
               </span>
               <div>
-                <h2>{ui("Demo persona")}</h2>
+                <h2>{ui("Roles and permissions")}</h2>
                 <p>
                   {ui(
                     " Demonstrates workflow permissions only; this is not production security. ",
@@ -8520,7 +8574,7 @@ function SettingsScreen({
                             : item.startsWith("Risk")
                               ? ui("Review controls")
                               : item === "Administrator"
-                                ? ui("Configure services")
+                                ? ui("Review configuration")
                                 : item === "Scrum Master" ||
                                     item === "Engineering Partner"
                                   ? ui(
@@ -8545,7 +8599,7 @@ function SettingsScreen({
               </div>
             </div>
           </Card>
-          <Card className="danger-zone">
+          <Card className="danger-zone" id="settings-reset">
             <div>
               <span className="section-icon section-icon--danger">
                 <Icon name="refresh" />

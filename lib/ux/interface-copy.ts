@@ -3,6 +3,24 @@ import type { UiLanguage } from "@/lib/ux/language";
 
 /** Only explicitly authored interface strings are translated; evidence is never translated. */
 const spanish: Record<string, string> = {
+  "Model access is managed on the server. These values are read-only for every role.":
+    "El acceso a modelos se administra en el servidor. Estos valores son de solo lectura para todos los roles.",
+  "Prepared example": "Ejemplo preparado",
+  "This prepared example always uses fixed results without model calls, even when the server runs in live mode. To work with live AI, use New project in the header or open a regular project.":
+    "Este ejemplo preparado siempre usa resultados fijos sin llamadas al modelo, aunque el servidor opere con IA real. Para trabajar con IA real, usa Nuevo proyecto en la cabecera o abre un proyecto normal.",
+  "Current execution mode": "Modo de ejecución actual",
+  "Not active for this project": "Inactivo en este proyecto",
+  "Model connection details": "Detalles de conexión al modelo",
+  "Server-managed model provider": "Proveedor administrado en el servidor",
+  "Last recorded live model": "Último modelo real registrado",
+  "No live model run recorded": "Aún no hay ejecuciones con un modelo real",
+  "Project and interface options": "Opciones del proyecto y de la interfaz",
+  "Configure a new project in Project setup. For an existing draft, start a new version to change scope, sources or document language. Use the header for interface language and role.":
+    "Configura un proyecto nuevo en Configuración del proyecto. Si ya tienes un borrador, inicia una nueva versión para cambiar alcance, fuentes o idioma del documento. Usa la cabecera para el idioma de la interfaz y tu rol.",
+  "Configure a new project": "Configurar un proyecto nuevo",
+  "Roles and permissions": "Roles y permisos",
+  "Review configuration": "Consulta la configuración",
+
   "Coordinate participants and dependencies":
     "Coordina participantes y dependencias",
   "Contribute specialist evidence": "Aporta evidencia especializada",
