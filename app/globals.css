@@ -6014,10 +6014,21 @@ p {
 }
 #settings-model .choice-card {
   grid-template-columns: 34px minmax(0, 1fr);
+  align-content: start;
 }
 #settings-model .choice-card > .status-chip {
   grid-column: 2;
   justify-self: start;
+}
+.settings-demo-activation {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 10px;
+}
+.settings-demo-activation p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
 }
 @media (max-width: 760px) {
   #settings-model .choice-cards {

@@ -2053,7 +2053,7 @@ function SpecBuilderWorkspace() {
     }
   }
 
-  async function openBrd(preparedExample = false) {
+  async function openBrd(preparedExample = false, showPresentation = false) {
     if (project.hasPrd && !preparedExample) {
       navigate("prd-workspace");
       return;
@@ -2077,7 +2077,7 @@ function SpecBuilderWorkspace() {
         );
       const example = normalizeProject(body);
       window.location.assign(
-        `/?project=${encodeURIComponent(example.id)}&view=${preparedExample ? "dashboard" : "prd-workspace"}${presentation.enabled ? "&presentation=1" : ""}`,
+        `/?project=${encodeURIComponent(example.id)}&view=${preparedExample ? "dashboard" : "prd-workspace"}${presentation.enabled || showPresentation ? "&presentation=1" : ""}`,
       );
     } catch (cause) {
       setError(
@@ -2618,7 +2618,11 @@ function SpecBuilderWorkspace() {
                 <RunHistoryScreen {...screenProps} />
               )}
               {activeView === "settings" && (
-                <SettingsScreen {...screenProps} persona={persona} />
+                <SettingsScreen
+                  {...screenProps}
+                  persona={persona}
+                  onActivateDemo={() => void openBrd(true, true)}
+                />
               )}
             </>
           )}
@@ -8830,7 +8834,8 @@ function SettingsScreen({
   onStartNewVersion,
   busy,
   persona,
-}: ScreenProps & { persona: string }) {
+  onActivateDemo,
+}: ScreenProps & { persona: string; onActivateDemo: () => void }) {
   const ui = useInterfaceText();
   const [jiraEnabled] = useState(false);
   const liveMode = project.mode === "Live-model mode";
@@ -8928,6 +8933,31 @@ function SettingsScreen({
                   }
                   tone={!liveMode ? "success" : "neutral"}
                 />
+                {liveMode ? (
+                  <div className="settings-demo-activation">
+                    <p id="demo-activation-description">
+                      {ui(
+                        "Open a separate prepared example and its presentation guide. Your current project and the server configuration are preserved. The example remains unapproved.",
+                      )}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      icon="layers"
+                      onClick={onActivateDemo}
+                      disabled={Boolean(busy)}
+                      busy={busy === "PROJECT_CREATE"}
+                      aria-describedby="demo-activation-description"
+                      data-testid="activate-demo-mode"
+                    >
+                      {ui(
+                        busy === "PROJECT_CREATE"
+                          ? "Opening demo…"
+                          : "Activate demo mode",
+                      )}
+                    </Button>
+                  </div>
+                ) : null}
               </div>
               <div
                 className={`choice-card ${liveMode ? "choice-card--selected" : ""}`}

@@ -874,6 +874,10 @@ const spanish: Record<string, string> = {
   "Execution mode is controlled by the server configuration.":
     "El modo de ejecución depende de la configuración del servidor.",
   "Demo mode": "Modo demostración",
+  "Activate demo mode": "Activar modo demostración",
+  "Opening demo…": "Abriendo demostración…",
+  "Open a separate prepared example and its presentation guide. Your current project and the server configuration are preserved. The example remains unapproved.":
+    "Abre un ejemplo preparado en un proyecto separado, con su guía de presentación. Tu proyecto actual y la configuración del servidor se conservan. El ejemplo sigue sin aprobar.",
   "Deterministic fixtures, no external model calls":
     "Datos sintéticos, sin llamadas externas al modelo",
   "Live-model mode": "Modo de modelo real",

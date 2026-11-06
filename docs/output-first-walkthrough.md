@@ -4,8 +4,8 @@ Start with the deliverable, then show how the workflow builds and reviews it. Pr
 
 ## Show the Analysis Document
 
-1. Select the interface language before opening a new example. Enable **Presentation mode**.
-2. Choose **Open prepared example**. It creates a separate Alta Digital PyME draft and preserves your existing project.
+1. Select the interface language before opening a new example. In a live project, open **Settings** and choose **Activate demo mode**. This opens an independent prepared Alta Digital PyME draft with its presentation guide, preserving your existing project and server configuration.
+2. If you are already in a demo project, enable **Presentation mode** and choose **Open prepared example** when you want a fresh copy. The demo/live cards describe the current project's execution mode; the activation button is the explicit action.
 3. Open **Exports**, or the guide's **The functional handover** stop.
 4. Use **Preview the Analysis Document**. Its section index exposes the same deterministic content used by the DOCX/PDF exports. Open document control, functional use cases, requirements and evidence, then unresolved decisions.
 5. Return to the **editable BRD** to show the original section index, section quality, editing and source evidence. Then show discovery, contributors and quality actions.
