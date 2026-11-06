@@ -565,6 +565,10 @@ function revisePrd(project: CanonicalProject, input: DemoActionInput): void {
       project,
       "HUMAN_REVIEW",
       "The two-pass AI revision limit was reached. Remaining items were escalated for an explicit human decision.",
+      "System",
+      "demo-system",
+      null,
+      input.correlationId,
     );
     project.qualityReport = calculateQualityReport(
       project,

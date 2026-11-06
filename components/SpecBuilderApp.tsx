@@ -15,6 +15,7 @@ import {
   nextWorkflowAction,
   nextWorkflowActionLabel,
 } from "@/lib/workflow/next-action";
+import { evaluatePrdApproval } from "@/lib/workflow/approval-policy";
 import { matchingExports } from "@/lib/ux/export-catalogue";
 import { isPreparedBrdExample } from "@/lib/workflow/prepared-example-identity";
 import { currentDemoSourceFilename } from "@/lib/ux/demo-source-files";
@@ -108,6 +109,7 @@ type ActionName =
   | "GENERATE_PRD"
   | "RUN_REVIEW"
   | "APPLY_REVISION"
+  | "REQUEST_HUMAN_REVIEW"
   | "SAVE_PRD"
   | "APPROVE_PRD"
   | "GENERATE_JIRA"
@@ -1644,6 +1646,7 @@ function actionLabel(action: ActionName) {
 }
 
 interface ReviewTarget {
+  approvalRequirements?: boolean;
   openDecision?: boolean;
   findingId?: string;
   requirementId?: string;
@@ -1823,14 +1826,22 @@ function SpecBuilderWorkspace() {
       setNotice(
         action === "SET_DOCUMENT_LANGUAGE"
           ? "The next BRD will be generated in the selected language."
-          : action === "APPLY_REVISION" &&
-              updatedProject.state === "HUMAN_REVIEW"
-            ? updatedProject.findings.some(
-                (finding) => finding.status === "Open",
-              )
-              ? "AI pass complete. Review the remaining owner decisions."
-              : `AI fixes applied. Review the updated ${artifactLabel}.`
-            : `${actionLabel(action)} completed.`,
+          : action === "REQUEST_HUMAN_REVIEW"
+            ? "Quality findings reviewed. The document is ready for human review; no approval was recorded."
+            : action === "OVERRIDE_BLOCKER" && updatedProject.hasPrd
+              ? "Quality decision recorded. Review any remaining requirements before approval."
+              : action === "APPLY_REVISION" &&
+                  (project.canonical?.workflowRuns.at(-1)?.revisionCount ??
+                    0) >= 2
+                ? "The remaining findings are ready for a human decision. No additional AI revision was run."
+                : action === "APPLY_REVISION" &&
+                    updatedProject.state === "HUMAN_REVIEW"
+                  ? updatedProject.findings.some(
+                      (finding) => finding.status === "Open",
+                    )
+                    ? "AI pass complete. Review the remaining owner decisions."
+                    : `AI fixes applied. Review the updated ${artifactLabel}.`
+                  : `${actionLabel(action)} completed.`,
       );
       if (
         action === "GENERATE_PRD" &&
@@ -2129,7 +2140,9 @@ function SpecBuilderWorkspace() {
       const result = { project };
       if (
         !project.hasQualityReport ||
-        project.workspace?.quality.status === "provisional"
+        project.workspace?.quality.status === "provisional" ||
+        (eligibleRevisionFindingIds(project.findings).length > 0 &&
+          project.state !== "REVISION_REQUIRED")
       ) {
         if (
           !(await runAction("RUN_REVIEW", { demoFixture: true }, (updated) => {
@@ -2261,19 +2274,21 @@ function SpecBuilderWorkspace() {
   }
 
   useEffect(() => {
-    const targetId = reviewTarget.blockerId
-      ? `intake-blocker-${reviewTarget.blockerId}`
-      : reviewTarget.findingId
-        ? `finding-${reviewTarget.findingId}`
-        : reviewTarget.requirementId
-          ? `requirement-${reviewTarget.requirementId}`
-          : reviewTarget.sectionId
-            ? `prd-section-${reviewTarget.sectionId}`
-            : reviewTarget.chunkId
-              ? `source-chunk-${reviewTarget.chunkId}`
-              : reviewTarget.stakeholderId
-                ? `stakeholder-${reviewTarget.stakeholderId}`
-                : null;
+    const targetId = reviewTarget.approvalRequirements
+      ? "quality-approval-requirements"
+      : reviewTarget.blockerId
+        ? `intake-blocker-${reviewTarget.blockerId}`
+        : reviewTarget.findingId
+          ? `finding-${reviewTarget.findingId}`
+          : reviewTarget.requirementId
+            ? `requirement-${reviewTarget.requirementId}`
+            : reviewTarget.sectionId
+              ? `prd-section-${reviewTarget.sectionId}`
+              : reviewTarget.chunkId
+                ? `source-chunk-${reviewTarget.chunkId}`
+                : reviewTarget.stakeholderId
+                  ? `stakeholder-${reviewTarget.stakeholderId}`
+                  : null;
     if (!targetId) return;
     requestAnimationFrame(() => {
       const target = document.getElementById(targetId);
@@ -2616,6 +2631,7 @@ function SpecBuilderWorkspace() {
             project={project}
             busy={Boolean(operation) || reviewAndFixBusy}
             onNavigate={navigate}
+            onEvidenceNavigate={navigateEvidence}
             onAction={runAction}
             onReviewAndFix={() => void reviewAndApplySafeCorrections()}
             onApprove={() => void openApproval()}
@@ -2704,6 +2720,7 @@ function WorkflowNextStep({
   busy,
   onAction,
   onNavigate,
+  onEvidenceNavigate,
   onReviewAndFix,
   onApprove,
 }: {
@@ -2711,6 +2728,7 @@ function WorkflowNextStep({
   busy: boolean;
   onAction: ScreenProps["onAction"];
   onNavigate: ScreenProps["onNavigate"];
+  onEvidenceNavigate: ScreenProps["onEvidenceNavigate"];
   onReviewAndFix: () => void;
   onApprove: () => void;
 }) {
@@ -2721,12 +2739,23 @@ function WorkflowNextStep({
   const modelUnavailable =
     project.liveModelMissingKey &&
     project.mode === "Live-model mode" &&
-    next.kind === "execute";
+    next.kind === "execute" &&
+    next.action !== "request-human-review" &&
+    next.id !== "route-human-review";
   const disabled = busy || next.kind === "wait" || modelUnavailable;
   async function follow() {
     if (disabled) return;
     if (next.kind === "execute") {
-      if (next.action === "run-review" || next.action === "revise-prd") {
+      if (next.action === "request-human-review") {
+        if (await onAction("REQUEST_HUMAN_REVIEW"))
+          onNavigate("quality-review");
+      } else if (next.id === "route-human-review") {
+        if (await onAction("APPLY_REVISION", { findingIds: next.findingIds }))
+          onNavigate("quality-review", {
+            findingId: next.findingIds?.[0],
+            openDecision: true,
+          });
+      } else if (next.action === "run-review" || next.action === "revise-prd") {
         if (project.demoShortcutsEnabled) onReviewAndFix();
         else if (
           await onAction(
@@ -2745,19 +2774,20 @@ function WorkflowNextStep({
       onApprove();
     } else {
       const target = next.target;
-      onNavigate(
-        next.view,
-        target?.id
-          ? {
-              ...(target.kind === "question" ? { questionId: target.id } : {}),
-              ...(target.kind === "finding" ? { findingId: target.id } : {}),
-              ...(target.kind === "source" ? { sourceId: target.id } : {}),
-              ...(target.kind === "stakeholder"
-                ? { stakeholderId: target.id }
-                : {}),
-            }
-          : {},
-      );
+      if (next.id === "review-human-finding" && target?.id) {
+        onNavigate("quality-review", {
+          findingId: target.id,
+          openDecision: true,
+        });
+      } else if (target && target.kind !== "quality") {
+        onEvidenceNavigate(target);
+      } else {
+        onNavigate(next.view, {
+          ...(next.id === "review-quality"
+            ? { approvalRequirements: true }
+            : {}),
+        });
+      }
     }
   }
   return (
@@ -6291,6 +6321,7 @@ function PrdWorkspaceScreen({
               return (
                 <section
                   id={"prd-section-" + section.id}
+                  tabIndex={-1}
                   className={`prd-document-section ${contentChanged ? "prd-document-section--changed" : ""}`}
                   key={section.id}
                 >
@@ -7041,16 +7072,25 @@ function QualityReviewScreen({
 }: ScreenProps) {
   const ui = useInterfaceText();
   const { language } = useInterfaceLanguage();
-  const [humanFinding, setHumanFinding] = useState<FindingItem | null>(() =>
-    reviewTarget.openDecision
+  const [selectedHumanFinding, setHumanFinding] = useState<FindingItem | null>(
+    null,
+  );
+  const [dismissedDecision, setDismissedDecision] =
+    useState<ReviewTarget | null>(null);
+  const humanFinding =
+    selectedHumanFinding ??
+    (reviewTarget.openDecision && dismissedDecision !== reviewTarget
       ? (project.findings.find(
           (finding) =>
             finding.id === reviewTarget.findingId &&
             finding.status === "Open" &&
             finding.humanJudgmentRequired,
         ) ?? null)
-      : null,
-  );
+      : null);
+  function closeHumanDecision() {
+    setHumanFinding(null);
+    setDismissedDecision(reviewTarget);
+  }
   const [severity, setSeverity] = useState("All severities");
   const [editingFindingId, setEditingFindingId] = useState<string | null>(null);
   const [findingDraft, setFindingDraft] = useState("");
@@ -7091,6 +7131,13 @@ function QualityReviewScreen({
         overall >= project.qualityThreshold &&
         uncitedRequirements.length === 0);
   const approved = project.approval === "Approved";
+  const approvalDecision = project.canonical
+    ? evaluatePrdApproval(project.canonical)
+    : null;
+  const approvalReasons =
+    approvalDecision && !approvalDecision.allowed
+      ? approvalDecision.reasons
+      : (project.workspace?.approvalBlockers.map((gap) => gap.detail) ?? []);
   const qualityActions =
     project.canonical && project.workspace ? (
       <QualityActions
@@ -7231,7 +7278,7 @@ function QualityReviewScreen({
       actorId: persona.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
       actorDisplayName: persona,
     });
-    if (saved) setHumanFinding(null);
+    if (saved) closeHumanDecision();
     return saved;
   }
 
@@ -7345,13 +7392,32 @@ function QualityReviewScreen({
           finding={humanFinding}
           demo={project.demoShortcutsEnabled}
           busy={busy === "OVERRIDE_BLOCKER"}
-          onCancel={() => setHumanFinding(null)}
+          onCancel={closeHumanDecision}
           onConfirm={(rationale) =>
             confirmHumanFinding(humanFinding, rationale)
           }
         />
       ) : null}
       {qualityActions}
+      {!approved && approvalReasons.length > 0 ? (
+        <Card
+          id="quality-approval-requirements"
+          data-testid="quality-approval-requirements"
+          tabIndex={-1}
+        >
+          <h2>{ui("What still prevents approval")}</h2>
+          <p>
+            {ui(
+              "Complete the listed requirements. Reopening this screen does not resolve them or repeat the review.",
+            )}
+          </p>
+          <ul>
+            {approvalReasons.map((reason) => (
+              <li key={reason}>{ui(reason)}</li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
       <Card
         className="quality-hero quality-hero--actions"
         data-testid="quality-scorecard"
@@ -7548,16 +7614,14 @@ function QualityReviewScreen({
             <Button
               data-testid="review-approval-requirements"
               onClick={() => {
-                const details = document.querySelector<HTMLDetailsElement>(
-                  ".quality-actions__explanation",
+                const requirements = document.getElementById(
+                  "quality-approval-requirements",
                 );
-                if (details) {
-                  details.open = true;
-                  details.scrollIntoView({
-                    behavior: "smooth",
-                    block: "start",
-                  });
-                }
+                requirements?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "center",
+                });
+                requirements?.focus({ preventScroll: true });
               }}
             >
               {ui(" Review approval requirements ")}

@@ -15,6 +15,8 @@ type NextActionId =
   | "review-document"
   | "apply-corrections"
   | "review-human-finding"
+  | "route-human-review"
+  | "prepare-human-review"
   | "review-quality"
   | "review-approval"
   | "view-exports"
@@ -37,7 +39,8 @@ export type NextWorkflowAction = Destination &
           | "analyze-readiness"
           | "generate-prd"
           | "run-review"
-          | "revise-prd";
+          | "revise-prd"
+          | "request-human-review";
         findingIds?: string[];
       }
     | { kind: "navigate" }
@@ -182,6 +185,17 @@ export function nextWorkflowAction(
   const findingIds = project.reviewFindings
     .filter(isEligibleForTargetedRevision)
     .map((finding) => finding.findingId);
+  // Older saved examples may contain fixable findings while already in human
+  // review. Reuse the normal review route to enter the revision state; a direct
+  // revision is not valid from HUMAN_REVIEW.
+  if (findingIds.length && state === "HUMAN_REVIEW")
+    return {
+      kind: "execute",
+      id: "review-document",
+      action: "run-review",
+      view: "quality-review",
+      stage: "quality",
+    };
   if (
     findingIds.length &&
     state === "REVISION_REQUIRED" &&
@@ -199,6 +213,40 @@ export function nextWorkflowAction(
   const humanFinding = project.reviewFindings.find(
     (finding) => finding.status === "Open" && finding.humanJudgmentRequired,
   );
+  // Recording the final finding does not itself update the workflow state.
+  // Enter the existing human-review state without rerunning a completed review
+  // or recording an approval.
+  if (
+    !humanFinding &&
+    !findingIds.length &&
+    (state === "REVISION_REQUIRED" ||
+      state === "FINAL_VALIDATION" ||
+      state === "BLOCKED")
+  )
+    return {
+      kind: "execute",
+      id: "prepare-human-review",
+      action: "request-human-review",
+      view: "quality-review",
+      stage: "quality",
+    };
+  // The existing revision endpoint turns an exhausted correction pass into an
+  // audited human handoff without calling the model. Merely opening the quality
+  // screen here leaves these findings in a state nobody can confirm.
+  if (
+    !humanFinding &&
+    findingIds.length &&
+    state === "REVISION_REQUIRED" &&
+    (run?.revisionCount ?? 0) >= 2
+  )
+    return {
+      kind: "execute",
+      id: "route-human-review",
+      action: "revise-prd",
+      findingIds,
+      view: "quality-review",
+      stage: "quality",
+    };
   if (!humanFinding && workspace.approvalReady)
     return {
       kind: "navigate",
@@ -206,6 +254,12 @@ export function nextWorkflowAction(
       view: "quality-review",
       stage: "approval",
     };
+  // A blocking missing citation or section must take precedence over optional
+  // quality recommendations. Prefer its concrete editor/decision destination.
+  const approvalTarget =
+    workspace.approvalBlockers.find((gap) => gap.target.kind !== "quality")
+      ?.target ?? workspace.approvalBlockers[0]?.target;
+  const qualityTarget = approvalTarget ?? workspace.quality.actions[0]?.target;
   return {
     kind: "navigate",
     id: humanFinding ? "review-human-finding" : "review-quality",
@@ -213,8 +267,8 @@ export function nextWorkflowAction(
     stage: "quality",
     ...(humanFinding
       ? { target: { kind: "finding" as const, id: humanFinding.findingId } }
-      : workspace.quality.actions[0]
-        ? { target: workspace.quality.actions[0].target }
+      : qualityTarget
+        ? { target: qualityTarget }
         : {}),
   };
 }
@@ -252,10 +306,34 @@ export function nextWorkflowActionLabel(
       "Review the human decision",
       "Revisar la decisión humana",
     ],
-    "review-quality": [
-      "Review quality findings",
-      "Revisar hallazgos de calidad",
+    "route-human-review": [
+      "Route remaining findings to human review",
+      "Pasar los hallazgos pendientes a revisión humana",
     ],
+    "prepare-human-review": [
+      "Continue to human review",
+      "Continuar a revisión humana",
+    ],
+    "review-quality":
+      action.target?.kind === "requirement"
+        ? [
+            `Review requirement ${action.target.id ?? ""}`,
+            `Revisar requisito ${action.target.id ?? ""}`,
+          ]
+        : action.target?.kind === "section"
+          ? [
+              "Complete the required section",
+              "Completar la sección obligatoria",
+            ]
+          : action.target?.kind === "finding"
+            ? [
+                `Review finding ${action.target.id ?? ""}`,
+                `Revisar hallazgo ${action.target.id ?? ""}`,
+              ]
+            : [
+                "Review approval requirements",
+                "Revisar condiciones de aprobación",
+              ],
     "review-approval": [
       `Review ${artifactLabel} for approval`,
       `Revisar ${artifactLabel} para aprobar`,

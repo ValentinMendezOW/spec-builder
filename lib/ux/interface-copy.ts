@@ -1129,6 +1129,23 @@ const spanish: Record<string, string> = {
     "Los hallazgos pendientes requieren una decisión humana",
   "The current draft is ready for App Owner / Product Owner sign-off":
     "El borrador está listo para la aprobación de App Owner o Product Owner",
+  "What still prevents approval": "Qué falta para aprobar",
+  "Complete the listed requirements. Reopening this screen does not resolve them or repeat the review.":
+    "Completa las condiciones indicadas. Volver a esta pantalla no las resuelve ni repite la revisión.",
+  "Quality findings reviewed. The document is ready for human review; no approval was recorded.":
+    "Hallazgos de calidad revisados. El documento está listo para revisión humana; no se ha registrado ninguna aprobación.",
+  "Quality decision recorded. Review any remaining requirements before approval.":
+    "Decisión de calidad registrada. Revisa las condiciones pendientes antes de aprobar.",
+  "The remaining findings are ready for a human decision. No additional AI revision was run.":
+    "Los hallazgos pendientes están listos para tu decisión. No se ejecutó otra corrección con IA.",
+  "The workflow must be in HUMAN_REVIEW or an explicitly overridden BLOCKED state.":
+    "El flujo debe pasar a revisión humana antes de aprobar esta versión.",
+  "Resolve every Critical intake blocker in a new review cycle before final sign-off. Permission to draft does not resolve those decisions.":
+    "Resuelve cada bloqueo crítico de definición en un nuevo ciclo de revisión antes de aprobar. El permiso para redactar no resuelve esas decisiones.",
+  "Review and reconcile the latest human intake decisions against this exact draft version before final sign-off.":
+    "Revisa y concilia las decisiones humanas más recientes con esta versión exacta del borrador antes de aprobar.",
+  "Apply the available AI remediation before approving this PRD version.":
+    "Aplica las correcciones disponibles del agente antes de aprobar esta versión del documento.",
   "Review the remaining approval requirements":
     "Revisa las condiciones de aprobación pendientes",
   "The AI checks are complete and the remaining human-owned decisions are recorded in the approval audit.":
@@ -1279,6 +1296,11 @@ export function interfaceText(language: UiLanguage, text: string): string {
   // Interpolation is limited to authored interface sentences. Captured names,
   // version IDs and entered words are retained verbatim.
   const patterns: Array<[RegExp, (...parts: string[]) => string]> = [
+    [
+      /^The Domain Quality Guide score must reach (\d+) before sign-off\.$/,
+      (score) =>
+        `La puntuación de la Guía de Calidad debe alcanzar ${score} antes de aprobar.`,
+    ],
     [
       /^Request validation failed\.( .+)$/,
       (details) => `La solicitud no supera la validación.${details}`,
@@ -1456,9 +1478,9 @@ export function interfaceText(language: UiLanguage, text: string): string {
         `Correcciones aplicadas. Revisa el ${artifact} actualizado.`,
     ],
     [
-      /^(Run Readiness|Answer Clarification|Generate BRD|Run Review|Apply Revision|Save BRD|Approve BRD|Generate Jira|Jira Dry Run|Override Blocker|Resolve Intake Blocker|Reset Demo|Start New Version|Set Document Language) (completed|failed)\.$/,
+      /^(Run Readiness|Answer Clarification|Generate BRD|Run Review|Apply Revision|Request Human Review|Save BRD|Approve BRD|Generate Jira|Jira Dry Run|Override Blocker|Resolve Intake Blocker|Reset Demo|Start New Version|Set Document Language) (completed|failed)\.$/,
       (action, outcome) =>
-        `${({ "Run Readiness": "Análisis de fuentes", "Answer Clarification": "Registro de respuesta", "Generate BRD": "Generación del BRD", "Run Review": "Revisión de calidad", "Apply Revision": "Aplicación de cambios", "Save BRD": "Guardado del BRD", "Approve BRD": "Aprobación del BRD", "Generate Jira": "Generación de Jira", "Jira Dry Run": "Simulación de Jira", "Override Blocker": "Autorización de borrador", "Resolve Intake Blocker": "Resolución del bloqueo", "Reset Demo": "Restablecimiento", "Start New Version": "Inicio de nueva versión", "Set Document Language": "Configuración del idioma del documento" } as Record<string, string>)[action]}: ${outcome === "completed" ? "completado" : "no se pudo completar"}.`,
+        `${({ "Run Readiness": "Análisis de fuentes", "Answer Clarification": "Registro de respuesta", "Generate BRD": "Generación del BRD", "Run Review": "Revisión de calidad", "Apply Revision": "Aplicación de cambios", "Request Human Review": "Paso a revisión humana", "Save BRD": "Guardado del BRD", "Approve BRD": "Aprobación del BRD", "Generate Jira": "Generación de Jira", "Jira Dry Run": "Simulación de Jira", "Override Blocker": "Autorización de borrador", "Resolve Intake Blocker": "Resolución del bloqueo", "Reset Demo": "Restablecimiento", "Start New Version": "Inicio de nueva versión", "Set Document Language": "Configuración del idioma del documento" } as Record<string, string>)[action]}: ${outcome === "completed" ? "completado" : "no se pudo completar"}.`,
     ],
 
     [

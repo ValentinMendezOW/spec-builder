@@ -125,6 +125,11 @@ for (const language of ["en", "es"] as const) {
     );
     await page.getByTestId("save-human-finding").click();
     await expect(decision).toHaveCount(0);
+    await expect(page.getByTestId("workflow-notice")).toContainText(
+      language === "es"
+        ? "Decisión de calidad registrada"
+        : "Quality decision recorded",
+    );
     expect(
       actions.find((action) => action.action === "OVERRIDE_BLOCKER")?.payload
         .rationale,

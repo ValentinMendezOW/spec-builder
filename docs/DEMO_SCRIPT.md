@@ -70,6 +70,8 @@ Use a saved version or archived intake context to show that historical evidence 
 
 Open **Quality review**. Point to the indicator and its maximum of three prioritized improvement actions. Follow one action to the affected requirement, section, question or finding, make an explicit reviewed change, and show the new immutable version.
 
+Use **Next step / Siguiente paso** to open the specific outstanding requirement, section or human-decision dialog. If a completed review is still at the revision stage, **Continue to human review / Continuar a revisión humana** records the existing workflow handoff without repeating the quality review. At the two-pass correction limit, the next step sends unresolved findings to human review without another model call. Cancelling a decision keeps it pending; the next-step button opens it again. Other approval conditions appear in **What still prevents approval / Qué falta para aprobar**. Navigation does not resolve findings, change evidence or approve the document.
+
 An initial or changed-version rating is provisional. Run the review before describing the score as reassessed. Open the concise scoring explanation to show actual criteria, equal contributions, zero-denominator treatment, missing evidence and independent blockers. A high score does not validate a bad citation or replace a person's sign-off.
 
 ## 5:00–6:00 — Named human sign-off
