@@ -86,7 +86,7 @@ test("the SDLC process is available even when no project can be loaded", async (
   await expect(page.getByTestId("nav-sdlc")).toHaveText("Proceso SDLC");
 });
 
-test("SDLC handoff exploration brings the selected panel into view in both languages and viewport sizes", async ({
+test("SDLC interview context is attributed and has no misleading action in both languages and viewport sizes", async ({
   page,
 }) => {
   const pageErrors: string[] = [];
@@ -99,7 +99,7 @@ test("SDLC handoff exploration brings the selected panel into view in both langu
   );
   await page.goto("/?project=demo&view=sdlc");
   const map = page.getByTestId("sdlc-process-map");
-  const detail = page.getByTestId("sdlc-stage-detail");
+  const context = page.getByTestId("sdlc-interview-context");
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     for (const locale of ["en", "es"] as const) {
@@ -117,13 +117,28 @@ test("SDLC handoff exploration brings the selected panel into view in both langu
         "aria-selected",
         "true",
       );
-      await page.getByTestId("sdlc-explore-handoff").click();
+      await context.scrollIntoViewIfNeeded();
+      await expect(context.getByRole("heading")).toHaveText(
+        locale === "es"
+          ? "Sala de diseño: contexto de la entrevista"
+          : "Sala de diseño: interview context",
+      );
+      await expect(context).toContainText("00:55:07–00:59:34");
+      await expect(context.getByRole("button")).toHaveCount(0);
+      await expect(context.getByRole("link")).toHaveCount(0);
+      await expect(page.getByTestId("sdlc-explore-handoff")).toHaveCount(0);
+      await expect(page.getByTestId("sdlc-stage-operations")).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      await page.getByTestId("sdlc-stage-operations").focus();
+      await page.keyboard.press("Home");
+      await page.keyboard.press("ArrowRight");
       await expect(page.getByTestId("sdlc-stage-analysis")).toHaveAttribute(
         "aria-selected",
         "true",
       );
-      await expect(detail).toBeFocused();
-      await expect(detail).toBeInViewport();
+      await expect(page.getByTestId("sdlc-stage-analysis")).toBeFocused();
       await expect
         .poll(() =>
           page.evaluate(

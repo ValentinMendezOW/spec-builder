@@ -193,8 +193,8 @@ export const processStages: ProcessStage[] = [
       {
         role: "QA Coach",
         contribution: copy(
-          "Supports test definition and discusses scope with Service Owner, App Owner and Product Owner.",
-          "Acompaña la definición de pruebas y revisa el alcance con Service Owner, App Owner y Product Owner.",
+          "When assigned, supports test definition and discusses scope with Service Owner, App Owner and Product Owner.",
+          "Cuando está asignado, acompaña la definición de pruebas y revisa el alcance con Service Owner, App Owner y Product Owner.",
         ),
       },
       {
@@ -313,8 +313,8 @@ export const processStages: ProcessStage[] = [
       {
         role: "Development Team / QA Coach",
         contribution: copy(
-          "The team executes tests; QA Coach supports quality. A test factory may participate where arranged.",
-          "El equipo ejecuta pruebas; QA Coach acompaña la calidad. Puede participar una fábrica de pruebas cuando se acuerde.",
+          "The team executes tests; QA Coach supports quality when assigned. A test factory may participate where arranged.",
+          "El equipo ejecuta pruebas; QA Coach acompaña la calidad cuando está asignado. Puede participar una fábrica de pruebas cuando se acuerde.",
         ),
       },
       {

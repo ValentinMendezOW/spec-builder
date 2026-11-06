@@ -14,7 +14,7 @@ The map separates:
 - **Current handoff:** users export approved requirements and import them as sources for test planning. There is no automatic synchronization, shared approval or cross-app agent integration.
 - **Human controls:** business, technical, risk, BEx and change decisions stay with the relevant people and bank processes. Application role labels do not establish attendance, authentication or an official RACI.
 
-The sala de diseño section references the interview-described concept across ideation, requirements and design. It explains the existing contribution, evidence and review features without claiming real-time coediting. EPP strategy/planning, historical C204 case/evidence documents and Xray test management remain distinct.
+The sala de diseño section records only the initiative described as under development in the 22 October interview (00:55:07–00:59:34). It does not present that workspace as a feature or connection of either PoC. The earlier “Explore the decision handoff” shortcut only selected stage 02; it was removed because its wording implied functionality that did not exist. EPP strategy/planning, historical C204 case/evidence documents and Xray test management remain distinct.
 
 ## Implementation
 
@@ -40,3 +40,9 @@ The new browser checks cover EN/ES, keyboard stage selection, page reload, no-pr
 Spec Builder's database-backed verification used an isolated migrated/seeded SQLite database and a single Vitest worker, avoiding concurrent changes to the existing shared demo fixture. No assertions were disabled. Model calls were disabled in the production demo browser servers. No Render deployment was performed; the repositories remain ready for the owner's manual deployment.
 
 The previous release commits are `77e0cba` in Spec Builder and `92e5146` in Test Plan Generator. This change is isolated from canonical data and has no database migration, so its dedicated commit can be reverted without altering stored projects.
+
+## Wording correction: interview context and real actions
+
+The sala de diseño block is a static account of the 22 October interview, with a timestamp and an explicit distinction from implemented PoC functionality. It has no action button. The document handoff heading now describes a manual artifact transfer, and participant descriptions state that staffing depends on the initiative; QA Coach is qualified as “when assigned,” consistent with Testing interview paragraphs 2418–2423. The Spec Builder action uses “Continue with BRD/PRD” because its existing destination depends on whether a draft exists. No integration, assignment, approval or workflow behavior was added.
+
+Validation for this correction: `pnpm verify` passed in both repositories (697 tests in Spec Builder; 702 in Test Plan Generator, plus lint, typecheck, evaluation and production build). The three focused SDLC browser tests passed against each production build, including both interface languages, keyboard navigation, mobile layout and the absence of misleading actions in the interview context. The full browser suites were not repeated for this copy and control-removal correction.

@@ -185,6 +185,19 @@ for (const product of products) {
             ? "No hay sincronización automática"
             : "There is no automatic synchronization",
         );
+        expect(html).toContain(
+          locale === "es"
+            ? "Sala de diseño: contexto de la entrevista"
+            : "Sala de diseño: interview context",
+        );
+        expect(html).toContain("00:55:07–00:59:34");
+        expect(html).toContain(
+          locale === "es"
+            ? "ninguna de las PoC implementa una sala ni está conectada a ella"
+            : "neither PoC implements or connects to that workspace",
+        );
+        expect(html).not.toContain("sdlc-explore-handoff");
+        expect(html).not.toContain("The sala de diseño connection");
         expect(onNavigate).not.toHaveBeenCalled();
         expect({
           stages: processStages,

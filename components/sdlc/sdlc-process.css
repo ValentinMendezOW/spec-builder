@@ -144,7 +144,6 @@
   margin-top: 10px;
 }
 .sdlc-map__detail {
-  scroll-margin-top: calc(var(--bbva-header-height) + var(--bbva-space-4));
   border: 1px solid var(--bbva-border-strong);
   background: var(--bbva-surface);
 }
@@ -223,6 +222,9 @@
 }
 .sdlc-map__people dl {
   margin: 0;
+}
+.sdlc-map__people > .sdlc-map__small {
+  margin: 12px 0;
 }
 .sdlc-map__people dl > div {
   padding: 12px 0;
@@ -307,10 +309,6 @@
   font-size: 13px;
 }
 .sdlc-map__collaboration {
-  display: flex;
-  gap: 20px;
-  justify-content: space-between;
-  align-items: center;
   padding: 24px;
   background: var(--bbva-surface);
   border: 1px solid var(--bbva-border);
@@ -318,7 +316,6 @@
 .sdlc-map__collaboration p {
   font-size: 13px;
 }
-.sdlc-map__collaboration button,
 .sdlc-map__actions button {
   border: 1px solid var(--bbva-action);
   color: var(--bbva-action);
@@ -328,10 +325,6 @@
   min-height: 40px;
   font-size: 12px;
   font-weight: var(--bbva-weight-medium);
-}
-.sdlc-map__collaboration button {
-  flex-shrink: 0;
-  max-width: 230px;
 }
 .sdlc-map__actions > div {
   display: flex;
@@ -393,13 +386,6 @@
   }
   .sdlc-map__detail-header {
     flex-wrap: wrap;
-  }
-  .sdlc-map__collaboration {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .sdlc-map__collaboration button {
-    max-width: none;
   }
   .sdlc-map__actions > div {
     display: grid;

@@ -27,7 +27,6 @@ export function SdlcProcessMap({
   const [focusProduct, setFocusProduct] = useState(product);
   const [stageId, setStageId] = useState(() => initialProcessStage(product));
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const detail = useRef<HTMLElement | null>(null);
   const id = useId();
   const t = (en: string, es: string) => (locale === "es" ? es : en);
   const selectedIndex = Math.max(
@@ -55,7 +54,10 @@ export function SdlcProcessMap({
           },
           {
             target: "draft",
-            label: t(`Open ${documentLabel}`, `Abre el ${documentLabel}`),
+            label: t(
+              `Continue with ${documentLabel}`,
+              `Continúa con el ${documentLabel}`,
+            ),
           },
           {
             target: "exports",
@@ -222,7 +224,6 @@ export function SdlcProcessMap({
       </div>
 
       <section
-        ref={detail}
         id={`${id}-detail`}
         role="tabpanel"
         aria-labelledby={`${id}-tab-${selected.id}`}
@@ -317,6 +318,12 @@ export function SdlcProcessMap({
           </div>
           <aside className="sdlc-map__people">
             <h3>{t("Who contributes", "Quién participa")}</h3>
+            <p className="sdlc-map__small">
+              {t(
+                "Roles described in the supplied materials; participation depends on the initiative.",
+                "Roles descritos en los materiales compartidos; su participación depende de la iniciativa.",
+              )}
+            </p>
             <dl>
               {selected.people.map((person) => (
                 <div key={person.role}>
@@ -365,7 +372,10 @@ export function SdlcProcessMap({
 
       <section className="sdlc-map__handoff" aria-labelledby={`${id}-handoff`}>
         <h2 id={`${id}-handoff`}>
-          {t("How the two PoCs connect", "Cómo se conectan las dos PoC")}
+          {t(
+            "Document handoff between the PoCs",
+            "Traspaso documental entre las PoC",
+          )}
         </h2>
         <div className="sdlc-map__handoff-grid">
           <article>
@@ -431,48 +441,29 @@ export function SdlcProcessMap({
 
       <section
         className="sdlc-map__collaboration"
+        data-testid="sdlc-interview-context"
         aria-labelledby={`${id}-collaboration`}
       >
         <div>
           <h2 id={`${id}-collaboration`}>
             {t(
-              "The sala de diseño connection",
-              "La conexión con la sala de diseño",
+              "Sala de diseño: interview context",
+              "Sala de diseño: contexto de la entrevista",
             )}
           </h2>
           <p>
             {t(
-              "The interviews describe an evolving workspace spanning ideation, requirements and design: bring participants, documents and open decisions together. In these PoCs, this is reflected in registered contributions, evidence, questions and review history. Real-time co-editing and a shared agent platform are not implemented.",
-              "Las entrevistas describen un espacio en evolución entre ideación, requerimientos y diseño: reunir participantes, documentos y decisiones pendientes. En estas PoC se refleja en aportaciones registradas, evidencias, preguntas e historial de revisión. La coedición en tiempo real y una plataforma compartida de agentes no están implementadas.",
+              "The 22 October interview described a workspace under development for ideation, requirements evaluation and design, bringing together participants, documents and agents. This section records that interview context; neither PoC implements or connects to that workspace.",
+              "La entrevista del 22 de octubre describió un espacio en desarrollo para ideación, evaluación de requerimientos y diseño, con participantes, documentos y agentes. Esta sección recoge ese contexto de la entrevista; ninguna de las PoC implementa una sala ni está conectada a ella.",
             )}
           </p>
           <p className="sdlc-map__small">
             {t(
-              "Source: AI Projects v2 interview, 22 October 2026, paragraphs 1622–1644 in the consolidated transcripts.",
-              "Fuente: entrevista AI Projects v2, 22 de octubre de 2026, párrafos 1622–1644 de las transcripciones consolidadas.",
+              "Source: consolidated transcripts / AI Projects v2, 22 October 2026, 00:55:07–00:59:34 (paragraphs 1622–1636).",
+              "Fuente: transcripciones consolidadas / AI Projects v2, 22 de octubre de 2026, 00:55:07–00:59:34 (párrafos 1622–1636).",
             )}
           </p>
         </div>
-        <button
-          type="button"
-          data-testid="sdlc-explore-handoff"
-          onClick={() => {
-            setStageId("analysis");
-            requestAnimationFrame(() => {
-              detail.current?.focus({ preventScroll: true });
-              detail.current?.scrollIntoView({
-                behavior: "auto",
-                block: "start",
-              });
-            });
-          }}
-        >
-          {t(
-            "Explore the decision handoff",
-            "Explora el traspaso de decisiones",
-          )}{" "}
-          →
-        </button>
       </section>
 
       <nav
