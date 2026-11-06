@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import type { Requirement } from "@/lib/schemas";
 
 for (const language of ["en", "es"] as const) {
   test(`presentation in ${language} uses an isolated example and returns to the complete editable workspace`, async ({
@@ -73,10 +74,24 @@ for (const language of ["en", "es"] as const) {
         })
         .locator(":scope > .prd-editor__head"),
     ).toContainText(language === "es" ? "/ Borrador /" : "/ Draft /");
+    // The prepared operations requirement now has its two literal sources;
+    // only the lifecycle and channel decisions remain unresolved.
+    const requirements = prepared.prd.requirements as Requirement[];
+    expect(
+      requirements
+        .filter((requirement) => requirement.status === "Unresolved")
+        .map((requirement) => requirement.requirementId),
+    ).toEqual(["REQ-DAT-002", "REQ-FUN-003"]);
+    const operations = requirements.find(
+      (requirement) => requirement.requirementId === "REQ-FUN-004",
+    )!;
+    expect(operations.status).toBe("Proposed");
+    expect(operations.inference).toBe(false);
+    expect(operations.sourceReferences).toHaveLength(2);
     await expect(page.getByTestId("review-draft-conflicts")).toHaveText(
       language === "es"
-        ? "Revisar 3 conflictos pendientes"
-        : "Review 3 unresolved conflicts",
+        ? "Revisar 2 conflictos pendientes"
+        : "Review 2 unresolved conflicts",
     );
     const opposite = language === "es" ? "en" : "es";
     await page.getByTestId("interface-language").selectOption(opposite);

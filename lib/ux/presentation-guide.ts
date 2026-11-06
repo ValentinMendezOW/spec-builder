@@ -71,8 +71,8 @@ export function presentationStops(language: UiLanguage, artifact: string) {
       view: "exports",
       title: t("The functional handover", "El traspaso funcional"),
       note: t(
-        "Show the Analysis Document in DOCX and PDF. Downloads require approval of this exact version; an unapproved example correctly keeps them locked.",
-        "Muestra el Documento de Análisis en DOCX y PDF. Las descargas requieren aprobar esta versión exacta; un ejemplo sin aprobación las mantiene bloqueadas.",
+        "Open the Analysis Document preview and select a section: document control, functional use cases or requirements. The preview is available without approval. DOCX and PDF downloads contain this same content and require review and explicit approval of this exact version.",
+        "Abre la vista previa del Documento de Análisis y selecciona una sección: control documental, casos de uso funcionales o requerimientos. La vista previa está disponible sin aprobación. Las descargas DOCX y PDF contienen este mismo contenido y requieren revisión y aprobación explícita de esta versión exacta.",
       ),
     },
   ] satisfies Array<{ view: PresentationView; title: string; note: string }>;

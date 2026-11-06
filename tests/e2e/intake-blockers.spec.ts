@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
+import { composeAnalysisDocument } from "@/lib/exports/analysis-document";
 
 import { createDemoProject } from "@/fixtures/demo-project";
 import {
@@ -99,6 +100,9 @@ for (const withDraft of [false, true]) {
           },
         },
       }),
+    );
+    await page.route(`**${url}/analysis-preview`, (route) =>
+      route.fulfill({ json: { data: composeAnalysisDocument(project) } }),
     );
     await page.route(`**${url}/actions`, (route) => {
       const action = route.request().postDataJSON() as (typeof actions)[number];

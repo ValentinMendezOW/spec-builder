@@ -317,7 +317,7 @@ test("complete demo journey produces a signed-off BRD package", async ({
     );
     await page.getByTestId("save-human-finding").click();
     await expect(page.getByTestId("workflow-notice")).toContainText(
-      "Override Blocker completed",
+      "Quality decision recorded. Review any remaining requirements before approval.",
     );
     await expect(heroConfirmation).toHaveCount(0);
   } else if ((await findingConfirmation.count()) > 0) {
@@ -331,7 +331,7 @@ test("complete demo journey produces a signed-off BRD package", async ({
     );
     await page.getByTestId("save-human-finding").click();
     await expect(page.getByTestId("workflow-notice")).toContainText(
-      "Override Blocker completed",
+      "Quality decision recorded. Review any remaining requirements before approval.",
     );
     await expect(findingConfirmation).toHaveCount(0);
   }

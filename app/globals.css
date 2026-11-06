@@ -4162,6 +4162,104 @@ p {
   font-size: 8px;
 }
 
+.export-row--analysis {
+  grid-template-columns: 45px minmax(0, 1fr) auto auto;
+}
+.analysis-preview {
+  margin-bottom: 20px;
+  padding: 18px;
+}
+.analysis-preview > summary {
+  cursor: pointer;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: var(--bbva-weight-medium);
+}
+.analysis-preview__notice {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.analysis-preview__layout {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+  border: 1px solid var(--line);
+}
+.analysis-preview nav {
+  padding: 8px;
+  background: var(--canvas);
+  border-right: 1px solid var(--line);
+}
+.analysis-preview nav button {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.analysis-preview nav button[aria-current="true"] {
+  border-left-color: var(--bbva-action);
+  background: var(--bbva-info-bg);
+  color: var(--bbva-action);
+  font-weight: var(--bbva-weight-medium);
+}
+.analysis-preview article {
+  min-width: 0;
+  max-height: 650px;
+  overflow: auto;
+  padding: 24px;
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.analysis-preview article p {
+  white-space: pre-wrap;
+}
+.analysis-preview article blockquote {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--line-strong);
+  background: var(--canvas);
+}
+.analysis-preview table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.analysis-preview th,
+.analysis-preview td {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-wrap;
+}
+.analysis-preview th {
+  width: 30%;
+  background: var(--canvas);
+}
+@media (max-width: 760px) {
+  .analysis-preview__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .analysis-preview nav {
+    max-height: 210px;
+    overflow: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .analysis-preview article {
+    padding: 16px;
+  }
+  .export-row.export-row--analysis {
+    grid-template-columns: 45px minmax(0, 1fr);
+  }
+}
+
 .metric-card--large {
   min-height: 112px;
 }

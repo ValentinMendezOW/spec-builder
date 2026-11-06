@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createDemoProject } from "@/fixtures/demo-project";
 import { createSpanishDemoBrd } from "@/fixtures/demo-brd-spanish";
+import { prepareAnalysisExampleDocument } from "@/fixtures/prepared-analysis-journeys";
 import { CanonicalProjectSchema, type CanonicalProject } from "@/lib/schemas";
 import { calculateQualityReport } from "@/lib/validation";
 import {
@@ -21,6 +22,7 @@ export function createPreparedBrdExample(
 ): CanonicalProject {
   const project = createDemoProject();
   if (language === "es") project.prd = createSpanishDemoBrd();
+  project.prd = prepareAnalysisExampleDocument(project.prd!, project.sources);
   const token = randomUUID();
   const projectId = options.projectId ?? `${prefix}${token}`;
   if (!projectId.startsWith(prefix))
@@ -72,6 +74,24 @@ export function createPreparedBrdExample(
       ? "BRD de ejemplo / Alta Digital PyME"
       : "Example BRD / Alta Digital PyME";
   copy.metadata.outputLanguage = language === "es" ? "Spanish" : "English";
+  copy.metadata.businessDomain =
+    language === "es"
+      ? "Alta de cuentas PyME entre canales en México"
+      : "Cross-channel small-business account onboarding in Mexico";
+  copy.metadata.targetRelease =
+    language === "es" ? "Piloto - noviembre de 2026" : "Pilot - November 2026";
+  copy.metadata.targetAudience =
+    language === "es"
+      ? [
+          "Personas físicas con actividad empresarial",
+          "Representantes legales",
+          "Operaciones autorizadas",
+        ]
+      : [
+          "Sole proprietors",
+          "Legal representatives",
+          "Authorized operations staff",
+        ];
   copy.metadata.createdAt = now;
   copy.metadata.updatedAt = now;
   copy.prd!.createdAt = now;
@@ -139,6 +159,17 @@ export function createPreparedBrdExample(
   copy.reviewFindings = copy.reviewFindings.map((finding) =>
     demoReviewFindingInLanguage(finding, copy.metadata.outputLanguage),
   );
+  const reminderFinding = copy.reviewFindings.find(
+    (finding) => finding.findingId === "finding-unsupported-notification",
+  );
+  if (reminderFinding) {
+    reminderFinding.affectedRequirementIds = [];
+    reminderFinding.evidence = [
+      language === "es"
+        ? "El recordatorio opcional permanece como una pregunta abierta para el Product Owner; no forma parte de los requerimientos propuestos."
+        : "The optional reminder remains an open Product Owner question; it is not part of the proposed requirements.",
+    ];
+  }
   copy.qualityReport = calculateQualityReport(copy, copy.reviewFindings);
   return CanonicalProjectSchema.parse(copy);
 }

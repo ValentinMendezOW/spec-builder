@@ -4,8 +4,9 @@ import { interfaceText } from "@/lib/ux/interface-copy";
 
 /** One deterministic content stream feeds both downloadable representations. */
 export interface AnalysisBlock {
-  kind: "title" | "heading" | "subheading" | "paragraph" | "quote";
+  kind: "title" | "heading" | "subheading" | "paragraph" | "quote" | "record";
   text: string;
+  rows?: Array<{ label: string; value: string }>;
 }
 
 export interface AnalysisDocument {
@@ -40,6 +41,17 @@ export function composeAnalysisDocument(
     spanish: string,
     value: string | null | undefined,
   ) => add("paragraph", `${t(en, spanish)}: ${value?.trim() || absent}`);
+  const record = (rows: Array<[string, string, string | null | undefined]>) => {
+    const values = rows.map(([en, spanish, value]) => ({
+      label: t(en, spanish),
+      value: value?.trim() || absent,
+    }));
+    blocks.push({
+      kind: "record",
+      rows: values,
+      text: values.map(({ label, value }) => `${label}: ${value}`).join("\n"),
+    });
+  };
   const state = (value: string) => {
     if (!es) return value;
     const labels: Record<string, string> = {
@@ -156,6 +168,14 @@ export function composeAnalysisDocument(
   };
   const title = t("Analysis Document", "Documento de Análisis");
   add("title", title);
+  if (project.metadata.demoMode)
+    add(
+      "paragraph",
+      t(
+        "Demo example / Synthetic content for presentation. This is not a real bank initiative or an official analysis template.",
+        "Ejemplo de demo / Contenido ficticio para la presentación. No es una iniciativa real del banco ni una plantilla oficial de análisis.",
+      ),
+    );
   add(
     "paragraph",
     t(
@@ -165,35 +185,36 @@ export function composeAnalysisDocument(
   );
   add(
     "heading",
-    t("Project and source version", "Proyecto y versión de origen"),
+    t(
+      "Document control and source version",
+      "Control del documento y versión de origen",
+    ),
   );
-  field("Project", "Proyecto", project.metadata.name);
-  field("Project ID", "ID del proyecto", project.metadata.projectId);
-  field("Product", "Producto", project.metadata.product);
-  field(
-    "Business domain",
-    "Dominio de negocio",
-    project.metadata.businessDomain,
-  );
-  field(
-    `Source ${artifactLabel}`,
-    `${artifactLabel} de origen`,
-    `${prd.documentId} / ${prd.version}`,
-  );
-  field("Document language", "Idioma documental", state(prd.language));
-  field(
-    "Source document status",
-    "Estado del documento de origen",
-    state(prd.status),
-  );
-  field("Updated", "Actualizado", prd.updatedAt);
-  field(
-    "Business owner",
-    "Responsable de negocio",
-    project.metadata.businessOwner,
-  );
-  field("Product Owner", "Product Owner", project.metadata.productOwner);
-  field("Target release", "Entrega prevista", project.metadata.targetRelease);
+  record([
+    ["Project", "Proyecto", project.metadata.name],
+    ["Project ID", "ID del proyecto", project.metadata.projectId],
+    ["Product", "Producto", project.metadata.product],
+    ["Business domain", "Dominio de negocio", project.metadata.businessDomain],
+    [
+      `Source ${artifactLabel}`,
+      `${artifactLabel} de origen`,
+      `${prd.documentId} / ${prd.version}`,
+    ],
+    ["Document language", "Idioma documental", state(prd.language)],
+    [
+      "Source document status",
+      "Estado del documento de origen",
+      state(prd.status),
+    ],
+    ["Updated", "Actualizado", prd.updatedAt],
+    [
+      "Business owner",
+      "Responsable de negocio",
+      project.metadata.businessOwner,
+    ],
+    ["Product Owner", "Product Owner", project.metadata.productOwner],
+    ["Target release", "Entrega prevista", project.metadata.targetRelease],
+  ]);
   if (prd.approval) {
     field(
       "Recorded human approval",
@@ -218,6 +239,7 @@ export function composeAnalysisDocument(
     "heading",
     t("Business problem and objectives", "Problema de negocio y objetivos"),
   );
+  sections(["executive-summary"]);
   if (project.metadata.notes)
     field(
       "Original project input",
@@ -306,12 +328,21 @@ export function composeAnalysisDocument(
   );
   for (const journey of prd.userJourneys) {
     add("subheading", `${journey.journeyId} / ${journey.name}`);
-    field("Actor", "Actor", journey.actor);
-    field("Trigger", "Disparador", journey.trigger);
-    journey.steps.forEach((step, index) =>
-      add("paragraph", `${index + 1}. ${step}`),
-    );
-    field("Outcome", "Resultado", journey.outcome);
+    record([
+      [
+        "Functional use case",
+        "Caso de uso funcional",
+        `${journey.journeyId} / ${journey.name}`,
+      ],
+      ["Actor", "Actor", journey.actor],
+      ["Trigger", "Disparador", journey.trigger],
+      [
+        "Recorded flow",
+        "Flujo registrado",
+        journey.steps.map((step, index) => `${index + 1}. ${step}`).join("\n"),
+      ],
+      ["Expected outcome", "Resultado esperado", journey.outcome],
+    ]);
     references(journey.sourceReferences);
   }
   if (!prd.userJourneys.length)
@@ -328,6 +359,21 @@ export function composeAnalysisDocument(
     t("Business rules and exceptions", "Reglas de negocio y excepciones"),
   );
   sections(["business-rules"]);
+
+  add(
+    "heading",
+    t(
+      "Information common to functional use cases",
+      "Información común a los casos de uso funcionales",
+    ),
+  );
+  sections([
+    "service-requirements",
+    "non-functional-requirements",
+    "data-requirements",
+    "security-privacy-regulatory-controls",
+    "security-and-compliance",
+  ]);
 
   add(
     "heading",
@@ -736,6 +782,7 @@ export function composeAnalysisDocument(
       ),
     );
   }
+  let chapter = 0;
   return {
     title,
     language: prd.language,
@@ -743,7 +790,11 @@ export function composeAnalysisDocument(
     documentId: prd.documentId,
     version: prd.version,
     updatedAt: prd.updatedAt,
-    blocks,
+    blocks: blocks.map((block) =>
+      block.kind === "heading"
+        ? { ...block, text: `${++chapter}. ${block.text}` }
+        : block,
+    ),
   };
 }
 

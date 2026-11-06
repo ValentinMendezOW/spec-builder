@@ -9,6 +9,9 @@ const PAGE_HEIGHT = 792;
 const MARGIN = 54;
 const BODY_BOTTOM = 66;
 const BLACK = rgb(0, 0, 0);
+const INK = rgb(7 / 255, 14 / 255, 70 / 255);
+const BORDER = rgb(202 / 255, 209 / 255, 216 / 255);
+const SURFACE = rgb(247 / 255, 248 / 255, 248 / 255);
 let fonts: Promise<Buffer[]> | undefined;
 
 function loadFonts() {
@@ -94,6 +97,22 @@ export async function analysisToPdf(
     y = PAGE_HEIGHT - MARGIN;
   };
   newPage();
+  const recordHeight = (
+    rows: NonNullable<AnalysisDocument["blocks"][number]["rows"]>,
+  ) => {
+    const width = PAGE_WIDTH - 2 * MARGIN;
+    return rows.reduce(
+      (height, { label, value }) =>
+        height +
+        14 +
+        13.5 *
+          Math.max(
+            wrap(`${label}:`, bold, 10, width * 0.25 - 14).length,
+            wrap(value, regular, 10, width * 0.75 - 14).length,
+          ),
+      0,
+    );
+  };
   const layout = analysis.blocks.map((block) => {
     const font = ["title", "heading", "subheading"].includes(block.kind)
       ? bold
@@ -121,6 +140,93 @@ export async function analysisToPdf(
   });
   for (const [index, item] of layout.entries()) {
     const { block, font, size, lineHeight, indent, lines, before } = item;
+    if (block.kind === "record" && block.rows?.length) {
+      const height = recordHeight(block.rows);
+      if (
+        height <= PAGE_HEIGHT - MARGIN - BODY_BOTTOM &&
+        y - height < BODY_BOTTOM
+      )
+        newPage();
+      const width = PAGE_WIDTH - 2 * MARGIN;
+      const labelWidth = width * 0.25;
+      const padding = 7;
+      const recordSize = 10;
+      const recordLineHeight = 13.5;
+      for (const { label, value } of block.rows) {
+        checkCharacters(label, bold);
+        checkCharacters(value, regular);
+        const labelLines = wrap(
+          `${label}:`,
+          bold,
+          recordSize,
+          labelWidth - 2 * padding,
+        );
+        const valueLines = wrap(
+          value,
+          regular,
+          recordSize,
+          width - labelWidth - 2 * padding,
+        );
+        const count = Math.max(labelLines.length, valueLines.length);
+        let offset = 0;
+        while (offset < count) {
+          const remaining = count - offset;
+          if (
+            y - (Math.min(remaining, 2) * recordLineHeight + 2 * padding) <
+            BODY_BOTTOM
+          )
+            newPage();
+          const fitting = Math.max(
+            1,
+            Math.floor((y - BODY_BOTTOM - 2 * padding) / recordLineHeight),
+          );
+          const taken = Math.min(remaining, fitting);
+          const height = taken * recordLineHeight + 2 * padding;
+          page!.drawRectangle({
+            x: MARGIN,
+            y: y - height,
+            width: labelWidth,
+            height,
+            color: SURFACE,
+          });
+          page!.drawRectangle({
+            x: MARGIN,
+            y: y - height,
+            width,
+            height,
+            borderColor: BORDER,
+            borderWidth: 0.5,
+          });
+          page!.drawLine({
+            start: { x: MARGIN + labelWidth, y },
+            end: { x: MARGIN + labelWidth, y: y - height },
+            color: BORDER,
+            thickness: 0.5,
+          });
+          for (const [column, columnLines] of [
+            labelLines,
+            valueLines,
+          ].entries()) {
+            columnLines
+              .slice(offset, offset + taken)
+              .forEach((line, lineIndex) => {
+                if (line)
+                  page!.drawText(line, {
+                    x: MARGIN + padding + (column ? labelWidth : 0),
+                    y: y - padding - (lineIndex + 1) * recordLineHeight,
+                    size: recordSize,
+                    font: column ? regular : bold,
+                    color: column ? BLACK : INK,
+                  });
+              });
+          }
+          y -= height;
+          offset += taken;
+        }
+      }
+      y -= 12;
+      continue;
+    }
     // Include intervening subheadings and spacing; a fixed reserve can still
     // orphan the parent heading when the next subheading moves to another page.
     const isHeading = ["title", "heading", "subheading"].includes(block.kind);
@@ -129,6 +235,12 @@ export async function analysisToPdf(
     if (isHeading) {
       for (const next of layout.slice(index + 1)) {
         if (next.block.kind === "heading" || next.block.kind === "title") break;
+        if (next.block.kind === "record" && next.block.rows?.length) {
+          const height = recordHeight(next.block.rows);
+          keepAfter +=
+            Math.min(height, PAGE_HEIGHT - MARGIN - BODY_BOTTOM - 60) + 12;
+          break;
+        }
         const isSubheading = next.block.kind === "subheading";
         const count = isSubheading
           ? next.lines.length

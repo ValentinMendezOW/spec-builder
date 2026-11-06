@@ -5,6 +5,8 @@ import {
 } from "@/lib/bbva-roles";
 import { createHash, randomUUID } from "node:crypto";
 import { createDemoProject } from "@/fixtures/demo-project";
+import { prepareAnalysisExampleDocument } from "@/fixtures/prepared-analysis-journeys";
+import { isPreparedBrdExample } from "@/lib/workflow/prepared-example-identity";
 import {
   createSpanishDemoBrd,
   SPANISH_DEMO_CHANNEL_REVISION,
@@ -343,6 +345,61 @@ function rebaseDemoPrdSources(
   project: CanonicalProject,
   prd: PRDDocument,
 ): void {
+  if (isPreparedBrdExample(project)) {
+    // A prepared example can start another version with rebased or removed
+    // sources. Retain only exact, unambiguous literal matches in this cycle.
+    for (const artifact of [
+      ...prd.sections,
+      ...prd.objectives,
+      ...prd.userJourneys,
+      ...prd.dependencies,
+      ...prd.decisions,
+      ...prd.requirements,
+    ]) {
+      artifact.sourceReferences = artifact.sourceReferences.flatMap(
+        (reference) => {
+          if (!reference.shortEvidenceSnippet.trim()) return [];
+          const matches = project.sources
+            .filter((source) => source.included)
+            .flatMap((source) =>
+              source.chunks
+                .filter(
+                  (chunk) =>
+                    chunk.text.includes(reference.shortEvidenceSnippet) &&
+                    (!reference.sectionHeading ||
+                      chunk.sectionHeading === reference.sectionHeading),
+                )
+                .map((chunk) => ({ source, chunk })),
+            );
+          const exact = matches.find(
+            ({ source, chunk }) =>
+              source.documentId === reference.documentId &&
+              chunk.chunkId === reference.chunkId,
+          );
+          const match =
+            exact ?? (matches.length === 1 ? matches[0] : undefined);
+          return match
+            ? [
+                {
+                  ...reference,
+                  documentId: match.source.documentId,
+                  chunkId: match.chunk.chunkId,
+                  pageNumber: match.chunk.pageNumber,
+                  sectionHeading: match.chunk.sectionHeading,
+                  sourceAuthority: match.source.authority,
+                },
+              ]
+            : [];
+        },
+      );
+    }
+    for (const requirement of prd.requirements)
+      if (!requirement.sourceReferences.length) requirement.inference = true;
+    prd.sourceAppendix = project.sources
+      .filter((source) => source.included)
+      .map((source) => source.documentId);
+    return;
+  }
   const source = project.sources.find(
     (candidate) => candidate.included && candidate.chunks.length > 0,
   );
@@ -394,7 +451,10 @@ function generatePrd(project: CanonicalProject, input: DemoActionInput): void {
         : createDemoProject().prd
       : null;
   if (input.prd) project.prd = structuredClone(input.prd);
-  else if (seededDemoPrd) project.prd = structuredClone(seededDemoPrd);
+  else if (seededDemoPrd)
+    project.prd = isPreparedBrdExample(project)
+      ? prepareAnalysisExampleDocument(seededDemoPrd, project.sources)
+      : structuredClone(seededDemoPrd);
   if (!project.prd)
     throw new Error("The deterministic demo PRD fixture is unavailable.");
   if (input.prd || seededDemoPrd) {
@@ -911,6 +971,8 @@ function approvePrd(project: CanonicalProject, input: DemoActionInput): void {
     `${approval.actorDisplayName} explicitly signed off ${artifactLabel} version ${approvedVersion}.`,
     "Human",
     approval.actorId,
+    null,
+    input.correlationId,
   );
 }
 

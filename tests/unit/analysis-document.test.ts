@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
 import mammoth from "mammoth";
 import pdfParse from "pdf-parse/lib/pdf-parse.js";
 import type PdfParse from "pdf-parse";
@@ -17,6 +18,7 @@ import { generateCanonicalExports } from "@/lib/exports/export-bundle";
 import { runDemoAction } from "@/lib/workflow/run-demo-action";
 import { startNewVersion } from "@/lib/workflow/start-new-version";
 import type { CanonicalProject } from "@/lib/schemas";
+import { createPreparedBrdExample } from "@/lib/workflow/prepared-brd-example";
 
 function approved(): CanonicalProject {
   let project = createDemoProject();
@@ -89,6 +91,51 @@ afterEach(() => {
 });
 
 describe("canonical functional analysis document", () => {
+  it.each(["en", "es"] as const)(
+    "structures the %s prepared analysis as document control and evidence-backed use case records",
+    (language) => {
+      const project = createPreparedBrdExample(language);
+      const before = structuredClone(project);
+      const document = composeAnalysisDocument(project);
+      const records = document.blocks.filter(
+        (block) => block.kind === "record",
+      );
+      expect(records).toHaveLength(4);
+      expect(
+        records[0]!.rows?.find(
+          (row) => row.value === project.metadata.projectId,
+        ),
+      ).toBeDefined();
+      for (const journey of project.prd!.userJourneys)
+        expect(
+          records.some(
+            (record) =>
+              record.text.includes(journey.journeyId) &&
+              record.text.includes(journey.outcome),
+          ),
+        ).toBe(true);
+      const text = analysisDocumentText(document);
+      expect(text).toContain(
+        language === "es" ? "Ejemplo de demo" : "Demo example",
+      );
+      expect(text).toContain(
+        language === "es" ? "1. Control del documento" : "1. Document control",
+      );
+      for (const sectionId of [
+        "executive-summary",
+        "service-requirements",
+        "data-requirements",
+        "security-privacy-regulatory-controls",
+      ])
+        expect(text).toContain(
+          project.prd!.sections.find(
+            (section) => section.sectionId === sectionId,
+          )!.content,
+        );
+      expect(project).toEqual(before);
+    },
+  );
+
   it("keeps a section heading with its subheading and first body lines at a page boundary", async () => {
     const document = composeAnalysisDocument(createDemoProject());
     document.blocks = [
@@ -102,21 +149,30 @@ describe("canonical functional analysis document", () => {
       { kind: "paragraph", text: "Second body line" },
       { kind: "paragraph", text: "Third body line" },
     ];
-    const pages: string[][] = [];
-    const parse = pdfParse as typeof PdfParse;
-    await parse(Buffer.from(await analysisToPdf(document)), {
-      pagerender: async (page: {
-        getTextContent: () => Promise<{
-          items: Array<{ str: string; transform: number[] }>;
-        }>;
-      }) => {
+    // The bundled old PDF.js parser rejects this valid compact PDF when first
+    // initialized inside Vitest's transformed runtime. Parse the original bytes
+    // in Node, retaining the same per-page assertions (no PDF normalization).
+    const pages: string[][] = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [
+          "-e",
+          `
+      const parse = require('pdf-parse/lib/pdf-parse.js');
+      const input = require('node:fs').readFileSync(0);
+      const pages = [];
+      parse(input, { pagerender: async page => {
         const text = (await page.getTextContent()).items
-          .filter((item) => (item.transform[5] ?? 0) > 50)
-          .map((item) => item.str);
+          .filter(item => (item.transform[5] ?? 0) > 50).map(item => item.str);
         pages.push(text);
-        return text.join("\n");
-      },
-    });
+        return text.join('\\n');
+      }}).then(() => process.stdout.write(JSON.stringify(pages)))
+        .catch(error => { process.stderr.write(String(error)); process.exit(1); });
+    `,
+        ],
+        { input: Buffer.from(await analysisToPdf(document)), encoding: "utf8" },
+      ),
+    );
     const scopePage = pages.find((page) =>
       page.includes("Scope and exclusions"),
     );

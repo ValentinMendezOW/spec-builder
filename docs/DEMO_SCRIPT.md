@@ -1,5 +1,7 @@
 # Guided BRD demo
 
+For a client presentation, start with the [output-first walkthrough](output-first-walkthrough.md). It shows the actual Analysis Document preview before explaining the BRD workflow. The generation rehearsal below is a separate path; the prepared example does not start approved.
+
 ## Fast offline path: initial sources to ready for approval
 
 Use this path to demonstrate generation, rather than opening an already prepared draft. Copy `.env.example` to your private `.env`: it now explicitly sets `DEMO_MODE=true` and leaves `OPENAI_API_KEY` empty. Start the server with the literal value `true`. Demo shortcuts are unavailable when the server has `DEMO_MODE=false`, even if an existing prepared example itself uses deterministic content. They cannot be enabled by a browser flag, a selected role or a saved project's mode.
@@ -30,7 +32,7 @@ Use the six numbered stops: business need, evidence, outstanding decisions, edit
 
 To demonstrate early ideation, choose **Show prefilled setup / Mostrar configuración prellenada**. The existing six-step form starts with the editable synthetic example when no saved setup exists. Existing saved inputs are preserved; use the form's fill-empty action if needed. This is the full setup flow, not a second questionnaire. It requires no typing to show the prepared fields, and does not silently confirm the example's business facts.
 
-For tomorrow's short walkthrough, use the prepared example and show the approval gate honestly. If you need to demonstrate actual downloads, complete a named human review and approval during rehearsal in that isolated example and keep it available in a second tab; use the same version for the presentation. Never replace that gate with a simulated completed state. Live generation is optional and variable, and should not be the critical path of the timed demonstration.
+For a short walkthrough, use the prepared example and its Analysis Document preview. In Exports, the preview has a section index and displays the same content used by DOCX and PDF, including document-control and functional-use-case tables. It is available before approval. The named download controls remain locked until a named human reviews and approves that exact version. To demonstrate downloads, rehearse that separate approval flow and keep the reviewed copy open in a second tab. Live generation is optional and should not be the critical path of a timed demonstration.
 
 For a Spanish presentation, the new example contains the authored Spanish BRD. Historical agent questions can retain their original English wording: select **Traducir al español** on the question you show, then **Ver original** or **Ver traducción** to compare. In English the controls are **Translate to English**, **Show original** and **Show translation**. These are labelled reading translations; sources and human responses remain original. Rehearse the selected question because offline translation supports the curated fixture, not arbitrary new text.
 

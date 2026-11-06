@@ -9,6 +9,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/components/icons";
+import { AnalysisDocumentPreview } from "@/components/AnalysisDocumentPreview";
 import { DemoResetDialog } from "@/components/DemoResetDialog";
 import { HumanFindingDecision } from "@/components/HumanFindingDecision";
 import {
@@ -8461,7 +8462,10 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
       </div>
       <div className="export-list" data-testid="exports-list">
         {visible.map((item) => (
-          <Card className="export-row" key={item.kind}>
+          <Card
+            className={`export-row${item.kind.startsWith("analysis-") ? " export-row--analysis" : ""}`}
+            key={item.kind}
+          >
             <span
               className={`export-format export-format--${item.format.toLowerCase()}`}
             >
@@ -8481,7 +8485,11 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
             </div>
             {project.currentExportApproval.allowed ? (
               <a
-                className="icon-button"
+                className={
+                  item.kind.startsWith("analysis-")
+                    ? "button button--secondary"
+                    : "icon-button"
+                }
                 aria-label={`${ui("Download")} ${item.title}${item.kind.startsWith("analysis-") ? ` ${item.format}` : ""}`}
                 href={`/api/projects/${encodeURIComponent(project.id)}/exports/${item.kind}`}
                 aria-disabled={
@@ -8500,21 +8508,39 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
                 download
               >
                 <Icon name="download" size={18} />
+                {item.kind.startsWith("analysis-")
+                  ? `${ui("Download")} ${item.format}`
+                  : null}
               </a>
             ) : (
               <button
-                className="icon-button"
+                className={
+                  item.kind.startsWith("analysis-")
+                    ? "button button--secondary"
+                    : "icon-button"
+                }
                 type="button"
                 disabled
                 aria-label={`${ui("Download")} ${item.title}${item.kind.startsWith("analysis-") ? ` ${item.format}` : ""}`}
                 title={ui(project.currentExportApproval.reason)}
               >
                 <Icon name="lock" size={18} />
+                {item.kind.startsWith("analysis-")
+                  ? `${ui("Download")} ${item.format}`
+                  : null}
               </button>
             )}
           </Card>
         ))}
       </div>
+      {project.canonical?.prd &&
+      visible.some((item) => item.kind.startsWith("analysis-")) ? (
+        <AnalysisDocumentPreview
+          key={`${project.id}-${project.version}-${project.canonical.metadata.updatedAt}`}
+          projectId={project.id}
+          language={language}
+        />
+      ) : null}
       {!visible.length ? (
         <EmptyState icon="search" title={ui("No exports found")}>
           {ui(" Try a broader search term. ")}
