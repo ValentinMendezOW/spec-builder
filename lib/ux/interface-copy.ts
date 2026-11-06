@@ -3,6 +3,7 @@ import type { UiLanguage } from "@/lib/ux/language";
 
 /** Only explicitly authored interface strings are translated; evidence is never translated. */
 const spanish: Record<string, string> = {
+  "SDLC process": "Proceso SDLC",
   "Current workflow": "Flujo actual",
   "The current questions or sources do not match the curated demo example. Review them individually or reset the demonstration.":
     "Las preguntas o fuentes actuales no coinciden con el ejemplo de demo. Revísalas por separado o restablece la demostración.",

@@ -36,6 +36,8 @@ import { GuidedOnboarding } from "@/components/GuidedOnboarding";
 import { SourcesTraceability } from "@/components/SourcesTraceability";
 import { QualityActions } from "@/components/QualityActions";
 import { WorkflowProgress } from "@/components/WorkflowProgress";
+import { SdlcProcessMap } from "@/components/sdlc/SdlcProcessMap";
+import { sdlcWorkspaceDestination } from "@/lib/ux/sdlc-navigation";
 import {
   workspaceStageDestination,
   workspaceStageSelection,
@@ -88,6 +90,7 @@ import { comparePrdVersions } from "@/lib/validation/version-changes";
 
 type View =
   | "dashboard"
+  | "sdlc"
   | "project-setup"
   | "sources"
   | "traceability"
@@ -335,6 +338,7 @@ const navigation: Array<{
   section?: string;
 }> = [
   { id: "dashboard", label: "Dashboard", icon: "dashboard" },
+  { id: "sdlc", label: "SDLC process", icon: "layers" },
   {
     id: "project-setup",
     label: "Project setup",
@@ -1707,11 +1711,14 @@ function SpecBuilderWorkspace() {
     const requestedView = new URLSearchParams(window.location.search).get(
       "view",
     );
+    // Read the client URL after hydration, independently of project loading.
+    const initialNavigationFrame = requestAnimationFrame(() => {
+      if (!cancelled && navigation.some((item) => item.id === requestedView))
+        setActiveView(requestedView as View);
+    });
     requestProject(requestedProject)
       .then((body) => {
         if (cancelled) return;
-        if (navigation.some((item) => item.id === requestedView))
-          setActiveView(requestedView as View);
         setSelectedWorkspaceStage(
           new URLSearchParams(window.location.search).get("stage"),
         );
@@ -1731,6 +1738,7 @@ function SpecBuilderWorkspace() {
       });
     return () => {
       cancelled = true;
+      cancelAnimationFrame(initialNavigationFrame);
     };
   }, []);
 
@@ -2344,7 +2352,7 @@ function SpecBuilderWorkspace() {
           }
         />
 
-        {!presentation.enabled ? (
+        {!presentation.enabled && activeView !== "sdlc" ? (
           <WorkflowJourney
             activeView={activeView}
             selectedStep={selectedWorkflowStep}
@@ -2378,7 +2386,22 @@ function SpecBuilderWorkspace() {
         )}
 
         <main id="workspace-main" className="workspace-main" tabIndex={-1}>
-          {loading ? (
+          {activeView === "sdlc" ? (
+            <div className="screen">
+              <SdlcProcessMap
+                product="spec-builder"
+                locale={language}
+                documentLabel={artifactLabel}
+                onNavigate={(target) => {
+                  const destination = sdlcWorkspaceDestination(
+                    target,
+                    project.hasPrd,
+                  );
+                  if (destination) navigate(destination);
+                }}
+              />
+            </div>
+          ) : loading ? (
             <WorkspaceSkeleton />
           ) : (
             <>
@@ -2585,7 +2608,10 @@ function SpecBuilderWorkspace() {
           )}
         </main>
 
-        {!loading && project.canonical && project.workspace ? (
+        {activeView !== "sdlc" &&
+        !loading &&
+        project.canonical &&
+        project.workspace ? (
           <WorkflowNextStep
             project={project}
             busy={Boolean(operation) || reviewAndFixBusy}

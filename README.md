@@ -1,5 +1,7 @@
 # SpecBuilder
 
+See the [interactive SDLC process map](docs/sdlc-process-map.md) for each PoC’s place, BBVA participants and the requirements-to-testing handoff. Open it from **SDLC process / Proceso SDLC** in the sidebar.
+
 SpecBuilder is an AI-assisted, multi-pass requirements workflow that converts source documents, workshop notes, existing tickets, and approved standards into a review-ready Business Requirements Document (BRD). The active pilot scope includes guided intake, source-grounded drafting, a Domain Quality Guide review, requirement traceability, targeted AI remediation, versioning, and mandatory human sign-off.
 
 The existing PRD and Jira backlog implementation is preserved for future demos but hidden by default. Set `NEXT_PUBLIC_ENABLE_DOWNSTREAM_DELIVERY=true` before building to restore that forward-looking experience.
