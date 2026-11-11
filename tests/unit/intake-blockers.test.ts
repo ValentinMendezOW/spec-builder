@@ -12,6 +12,7 @@ import { evaluatePrdApproval } from "@/lib/workflow/approval-policy";
 import { evaluateCanonicalExportApproval } from "@/lib/workflow/export-approval";
 import { intakeReconciliationFindings } from "@/lib/validation/intake-reconciliation";
 import { validateCanonicalProject } from "@/lib/validation/deterministic-validator";
+import { WorkspaceStateSchema } from "@/lib/ux/workspace-schema";
 import {
   hasCurrentIntakeDraftOverride,
   intakeDraftAllowed,
@@ -508,6 +509,12 @@ describe("specific human intake blocker decisions", () => {
     });
     expect(validateCanonicalProject(updated)).toContainEqual(finding);
     expect(evaluatePrdApproval(updated).allowed).toBe(false);
+    const reconciliationReason =
+      "Review and reconcile the latest human intake decisions against this exact draft version before final sign-off.";
+    expect(
+      WorkspaceStateSchema.parse(publicProject(updated).workspace)
+        .approvalBlockers,
+    ).toContainEqual(expect.objectContaining({ detail: reconciliationReason }));
     expect(evaluateCanonicalExportApproval(updated).allowed).toBe(false);
     expect(JSON.stringify(draft)).toBe(before);
     const reviewed = structuredClone(updated);
@@ -530,6 +537,12 @@ describe("specific human intake blocker decisions", () => {
     expect(intakeReconciliationFindings(reviewed)[0]!.status).toBe(
       "Overridden",
     );
+    expect(
+      WorkspaceStateSchema.parse(publicProject(reviewed).workspace)
+        .approvalBlockers,
+    ).not.toContainEqual(
+      expect.objectContaining({ detail: reconciliationReason }),
+    );
     const foreignApproval = structuredClone(reviewed);
     foreignApproval.approvals.at(-1)!.projectId = "foreign-project";
     expect(intakeReconciliationFindings(foreignApproval)[0]!.status).toBe(
@@ -544,6 +557,10 @@ describe("specific human intake blocker decisions", () => {
       finding!.findingId,
     );
     expect(intakeReconciliationFindings(reviewed)[0]!.status).toBe("Open");
+    expect(
+      WorkspaceStateSchema.parse(publicProject(reviewed).workspace)
+        .approvalBlockers,
+    ).toContainEqual(expect.objectContaining({ detail: reconciliationReason }));
     expect(evaluateCanonicalExportApproval(reviewed).allowed).toBe(false);
   });
 

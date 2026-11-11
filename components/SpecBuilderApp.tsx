@@ -23,7 +23,6 @@ import {
   nextWorkflowAction,
   nextWorkflowActionLabel,
 } from "@/lib/workflow/next-action";
-import { evaluatePrdApproval } from "@/lib/workflow/approval-policy";
 import { matchingExports } from "@/lib/ux/export-catalogue";
 import { isPreparedBrdExample } from "@/lib/workflow/prepared-example-identity";
 import { currentDemoSourceFilename } from "@/lib/ux/demo-source-files";
@@ -6912,13 +6911,8 @@ function QualityReviewScreen({
         overall >= project.qualityThreshold &&
         uncitedRequirements.length === 0);
   const approved = project.approval === "Approved";
-  const approvalDecision = project.canonical
-    ? evaluatePrdApproval(project.canonical)
-    : null;
   const approvalReasons =
-    approvalDecision && !approvalDecision.allowed
-      ? approvalDecision.reasons
-      : (project.workspace?.approvalBlockers.map((gap) => gap.detail) ?? []);
+    project.workspace?.approvalBlockers.map((gap) => gap.detail) ?? [];
   const qualityActions =
     project.canonical && project.workspace ? (
       <QualityActions
