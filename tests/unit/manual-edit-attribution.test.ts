@@ -89,7 +89,8 @@ describe("manual BRD edit actor attribution", () => {
     expect(data.auditEvents.at(-1)).toMatchObject({
       actorType: "Human",
       actorId: actor.actorId,
-      metadata: { actorDisplayName: actor.actorDisplayName },
+      actorDisplayName: actor.actorDisplayName,
+      identityKind: "local-declared",
     });
     expect(data.workflowRuns.at(-1)?.transitions.at(-1)).toMatchObject({
       previousState: "HUMAN_REVIEW",
@@ -106,14 +107,15 @@ describe("manual BRD edit actor attribution", () => {
     expect(project.prdVersions.at(-1)?.actor).not.toBe(actor.actorDisplayName);
   });
 
-  it("uses Product Owner when a live legacy edit supplies no display name", async () => {
+  it("records an unknown author when a legacy edit supplies no display name", async () => {
     const response = await editPrd(request(requirementEdit()), context());
     expect(response.status).toBe(200);
     const { data } = (await response.json()) as { data: CanonicalProject };
-    expect(data.prdVersions.at(-1)?.actor).toBe("Product Owner");
+    expect(data.prdVersions.at(-1)?.actor).toBe("Not recorded");
     expect(data.auditEvents.at(-1)).toMatchObject({
-      actorId: "local-user",
-      metadata: { actorDisplayName: "Product Owner" },
+      actorId: "unrecorded",
+      actorDisplayName: null,
+      identityKind: "unknown",
     });
     expect(data.prdVersions.at(-1)?.actor).not.toContain("Demo");
   });

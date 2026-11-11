@@ -92,9 +92,15 @@ export type DemoActionInput = {
 };
 
 function nextTimestamp(project: CanonicalProject): string {
-  const last =
-    project.auditEvents.at(-1)?.timestamp ?? project.metadata.updatedAt;
-  const lastTime = Date.parse(last);
+  // Decision journal timestamps use the real server clock. Imported/demo
+  // version timestamps can be later, so the final array entry is not necessarily
+  // the latest workflow date. Preserve ordering against the actual snapshot.
+  const lastTime = [
+    project.metadata.updatedAt,
+    ...(project.prd ? [project.prd.updatedAt] : []),
+    ...project.auditEvents.map((event) => event.timestamp),
+    ...project.prdVersions.map((version) => version.timestamp),
+  ].reduce((latest, value) => Math.max(latest, Date.parse(value)), 0);
   if (!project.metadata.demoMode) {
     return new Date(Math.max(Date.now(), lastTime + 1)).toISOString();
   }
@@ -888,8 +894,8 @@ function approvePrd(project: CanonicalProject, input: DemoActionInput): void {
   const timestamp = nextTimestamp(project);
   const configuredReviewer = configuredBrdReviewer(project);
   const actorDisplayName =
-    (!downstreamDeliveryEnabled ? configuredReviewer : undefined) ??
     input.actorDisplayName ??
+    (!downstreamDeliveryEnabled ? configuredReviewer : undefined) ??
     "Demo Product Owner";
   const approvedVersion = approvedVersionFor(project.prd.version);
   const approval: Approval = {

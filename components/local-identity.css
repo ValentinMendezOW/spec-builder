@@ -1,0 +1,34 @@
+.local-author-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 80;
+  width: min(310px, calc(100vw - 32px));
+  max-height: min(680px, calc(100dvh - 100px));
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--bbva-radius-control);
+  background: var(--bbva-surface);
+}
+.local-author-popover .persona-popover {
+  position: static;
+  width: 100%;
+  border: 0;
+}
+.local-author-editor {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--line-strong);
+}
+.local-author-editor input {
+  width: 100%;
+  min-width: 0;
+}
+.local-author-editor label {
+  font-weight: var(--bbva-weight-medium);
+}
+.local-author-editor small {
+  color: var(--bbva-muted);
+  line-height: 1.5;
+}

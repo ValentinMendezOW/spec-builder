@@ -1,3 +1,4 @@
+import { projectWorkspace } from "@/lib/ux/workspace";
 import { mkdir, readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
@@ -50,6 +51,11 @@ test("complete demo journey produces a signed-off BRD package", async ({
     },
   );
   await page.goto("/");
+  await page.getByTestId("persona-selector").click();
+  await page.locator("#local-author-name").fill("Mariana López");
+  await page
+    .getByRole("menuitemradio", { name: "App Owner", exact: true })
+    .click();
   const retiredClientLabel = String.fromCharCode(66, 66, 86, 65);
   await expect(page.locator("body")).not.toContainText(retiredClientLabel);
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
@@ -269,10 +275,7 @@ test("complete demo journey produces a signed-off BRD package", async ({
     fullPage: true,
   });
 
-  await page
-    .locator(".workflow-journey")
-    .getByRole("button", { name: /Draft & review/ })
-    .click();
+  await page.getByTestId("nav-quality-review").click();
   await page.getByTestId("run-quality-review").click();
   await expect(page.getByTestId("workflow-notice")).toContainText(
     "Run Review completed",
@@ -418,7 +421,7 @@ test("complete demo journey produces a signed-off BRD package", async ({
   expect(signedProject.prd.version).toBe("1.0-approved");
   expect(signedProject.prd.approval).toMatchObject({
     actorType: "Human",
-    actorDisplayName: "Mariana Lopez, Domain SME",
+    actorDisplayName: "Mariana López",
   });
 
   await page.getByTestId("nav-run-history").click();
@@ -653,6 +656,16 @@ test("complete demo journey produces a signed-off BRD package", async ({
 test("draft authorization starts generation while critical blockers remain open", async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "specbuilder.local-identity.v1",
+      JSON.stringify({
+        id: "local-draft-reviewer",
+        name: "Ana Rivera",
+        role: "App Owner",
+      }),
+    );
+  });
   const decision =
     "The data owner must confirm whether consent evidence is retained for five or seven years.";
   const project = (state: string, withPrd = false) => ({
@@ -719,7 +732,8 @@ test("draft authorization starts generation while critical blockers remain open"
     };
     actions.push(request.action);
     if (request.action === "OVERRIDE_BLOCKER") {
-      expect(request.payload?.actorId).toBe("app-owner");
+      expect(request.payload?.actorId).toBe("local-draft-reviewer");
+      expect(request.payload?.actorDisplayName).toBe("Ana Rivera");
       expect(request.payload?.actorRole).toBe("App Owner");
       expect(request.payload?.rationale).toContain("approved BRD drafting");
       await route.fulfill({
@@ -819,51 +833,38 @@ for (const viewport of [
       await route.continue();
     });
     await page.route(/\/api\/projects\/demo$/, (route) =>
-      route.fulfill({ json: { data: project } }),
+      route.fulfill({
+        json: { data: { ...project, workspace: projectWorkspace(project) } },
+      }),
     );
     await page.goto("/");
     await expect(page.getByTestId("dashboard-screen")).toBeVisible();
 
-    const journey = page.getByRole("navigation", { name: "BRD workflow" });
-    const step = (name: string) =>
-      journey.getByRole("button", { name, exact: true });
-    async function expectSelected(name: string) {
-      await expect(step(name)).toHaveAttribute("aria-current", "page");
-      await expect(step(name)).toHaveClass(/workflow-journey__step--active/);
+    const journey = page.getByTestId("persisted-workflow-progress");
+    const progress = journey.getByRole("progressbar");
+    const savedProgress = await progress.getAttribute("value");
+    await page.getByTestId("workflow-gaps").locator(":scope > summary").click();
+    const step = (stage: string) =>
+      page.getByTestId(`workspace-stage-${stage}`);
+    async function expectSelected(stage: string) {
+      await expect(step(stage)).toHaveAttribute("aria-current", "page");
       await expect(journey.locator('[aria-current="page"]')).toHaveCount(1);
-      await expect(
-        journey.locator(".workflow-journey__step--active"),
-      ).toHaveCount(1);
-      const colors = await journey.evaluate((nav) => {
-        const selected = nav.querySelector('[aria-current="page"]')!;
-        const other = [...nav.querySelectorAll("button")].find(
-          (button) => button !== selected && !button.disabled,
-        )!;
-        return {
-          selected: getComputedStyle(selected).backgroundColor,
-          other: getComputedStyle(other).backgroundColor,
-        };
-      });
-      expect(colors.selected).not.toBe(colors.other);
+      await expect(progress).toHaveAttribute("value", savedProgress!);
     }
     async function navigateSidebar(testId: string) {
-      if (viewport.name === "mobile") {
+      if (viewport.name === "mobile")
         await page.getByRole("button", { name: "Open navigation" }).click();
-      }
       await page.getByTestId(testId).click();
     }
-
-    await expectSelected("Approve BRD");
-    await step("Ask questions").click();
+    await expectSelected("quality");
+    await step("discovery").click();
     await expect(page.getByTestId("readiness-screen")).toBeVisible();
-    await expectSelected("Ask questions");
-    await step("Answer & decide").focus();
-    await step("Answer & decide").press("Enter");
-    await expect(page.getByTestId("readiness-screen")).toBeVisible();
-    await expectSelected("Answer & decide");
-    await step("Ask questions").click();
-    await expectSelected("Ask questions");
-
+    await expectSelected("discovery");
+    await step("drafting").press("Enter");
+    await expect(page.getByTestId("prd-workspace-screen")).toBeVisible();
+    await expectSelected("drafting");
+    await step("discovery").click();
+    await page.getByTestId("workflow-gaps").locator(":scope > summary").click();
     const readiness = page.getByTestId("readiness-screen");
     await page.evaluate(() => document.fonts.ready);
     const sections = [
@@ -893,45 +894,36 @@ for (const viewport of [
       fullPage: true,
     });
 
-    await step("Draft & review").click();
+    await page.getByTestId("workflow-gaps").locator(":scope > summary").click();
+    await step("quality").click();
     await expect(page.getByTestId("quality-review-screen")).toBeVisible();
-    await expectSelected("Draft & review");
-    await step("Approve BRD").click();
+    await expectSelected("quality");
+    await step("approval").click();
     await expect(page.getByTestId("quality-review-screen")).toBeVisible();
-    await expectSelected("Approve BRD");
-    await step("Draft & review").click();
-    await expectSelected("Draft & review");
-
+    await expectSelected("approval");
     await navigateSidebar("nav-readiness");
-    await expectSelected("Answer & decide");
+    await expectSelected("discovery");
     await navigateSidebar("nav-sources");
-    await expectSelected("Add sources");
+    await expectSelected("discovery");
     await navigateSidebar("nav-prd-workspace");
-    await expectSelected("Draft & review");
+    await expectSelected("drafting");
     await navigateSidebar("nav-run-history");
     await expect(page.getByTestId("run-history-screen")).toBeVisible();
-    await expect(journey.locator('[aria-current="page"]')).toHaveCount(0);
-    await expect(
-      journey.locator(".workflow-journey__step--active"),
-    ).toHaveCount(0);
+    await expectSelected("quality");
     await navigateSidebar("nav-settings");
     await expect(page.getByTestId("settings-screen")).toBeVisible();
-    await expect(journey.locator('[aria-current="page"]')).toHaveCount(0);
+    await expectSelected("quality");
     await navigateSidebar("nav-dashboard");
-    await expectSelected("Approve BRD");
-
+    await expectSelected("quality");
     project = createDemoStarterProject();
     await page.reload();
     await expect(page.getByTestId("dashboard-screen")).toBeVisible();
-    await expectSelected("Add sources");
-    for (const name of [
-      "Ask questions",
-      "Answer & decide",
-      "Draft & review",
-      "Approve BRD",
-    ]) {
-      await expect(step(name)).toBeDisabled();
-      await expect(step(name)).not.toHaveAttribute("aria-current", "page");
+    await expect(progress).toHaveAttribute("value", "0");
+    await page.getByTestId("workflow-gaps").locator(":scope > summary").click();
+    await expect(step("discovery")).toHaveAttribute("aria-current", "page");
+    for (const stage of ["drafting", "quality", "approval", "export"]) {
+      await expect(step(stage)).toHaveAttribute("data-status", "upcoming");
+      await expect(step(stage)).not.toHaveAttribute("aria-current", "page");
     }
     expect(attemptedWrites).toEqual([]);
   });

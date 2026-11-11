@@ -7,9 +7,6 @@ import {
   normalizeProject,
   qualityMetricPercent,
   reviewedCitationRepairs,
-  workflowStage,
-  workflowStepDestination,
-  workflowStepSelection,
 } from "@/components/SpecBuilderApp";
 
 describe("SpecBuilder quality normalization", () => {
@@ -271,55 +268,6 @@ describe("SpecBuilder quality normalization", () => {
     expect(agentExecutionStatus(project, "review")).toBe("Completed");
     expect(agentExecutionStatus(project, "revision")).toBe("Not needed");
     expect(agentExecutionStatus(project, "jira")).toBe("Ready");
-  });
-
-  it("ends the active journey at BRD sign-off and keeps future destinations dormant", () => {
-    expect(workflowStage("DRAFT_INTAKE")).toBe(0);
-    expect(workflowStage("SOURCES_INGESTED")).toBe(1);
-    expect(workflowStage("BLOCKED")).toBe(3);
-    expect(
-      workflowStage("BLOCKED", {
-        hasPrd: true,
-        approval: "Approved",
-        jiraCount: 7,
-      }),
-    ).toBe(5);
-    expect(workflowStage("REVISION_REQUIRED")).toBe(4);
-    expect(workflowStage("HUMAN_REVIEW")).toBe(5);
-    expect(workflowStage("JIRA_DRY_RUN")).toBe(5);
-    expect(workflowStepDestination(4, false)).toBe("readiness");
-    expect(workflowStepDestination(4, true)).toBe("quality-review");
-    expect(workflowStepDestination(5, true)).toBe("quality-review");
-    expect(workflowStepDestination(6, true)).toBe("prd-workspace");
-  });
-
-  it("retains the exact selected step when workflow buttons share a destination", () => {
-    expect(workflowStepDestination(2, true)).toBe("readiness");
-    expect(workflowStepDestination(3, true)).toBe("readiness");
-    expect(workflowStepSelection("readiness", 5, true, 2)).toBe(2);
-    expect(workflowStepSelection("readiness", 5, true, 3)).toBe(3);
-    expect(workflowStepDestination(4, true)).toBe("quality-review");
-    expect(workflowStepDestination(5, true)).toBe("quality-review");
-    expect(workflowStepSelection("quality-review", 5, true, 4)).toBe(4);
-    expect(workflowStepSelection("quality-review", 5, true, 5)).toBe(5);
-    expect(workflowStepSelection("readiness", 4, false, 4)).toBe(4);
-  });
-
-  it("derives sidebar selection from the view and rejects stale or disabled step selections", () => {
-    expect(workflowStepSelection("dashboard", 4, true)).toBe(4);
-    expect(workflowStepSelection("project-setup", 5, true, 3)).toBe(0);
-    expect(workflowStepSelection("sources", 5, true, 2)).toBe(1);
-    expect(workflowStepSelection("readiness", 2, false)).toBe(2);
-    expect(workflowStepSelection("readiness", 3, false)).toBe(3);
-    expect(workflowStepSelection("readiness", 5, true, 4)).toBe(3);
-    expect(workflowStepSelection("prd-workspace", 5, true, 2)).toBe(4);
-    expect(workflowStepSelection("quality-review", 4, true, 5)).toBe(4);
-    expect(workflowStepSelection("quality-review", 5, true, 2)).toBe(5);
-    expect(workflowStepSelection("readiness", 1, false, 3)).toBeNull();
-    expect(workflowStepSelection("quality-review", 3, false, 5)).toBeNull();
-    expect(workflowStepSelection("settings", 5, true, 4)).toBeNull();
-    expect(workflowStepSelection("run-history", 5, true, 3)).toBeNull();
-    expect(workflowStepSelection("readiness", 5, true, 6)).toBe(3);
   });
 
   it("presents the compatibility PRD object as a BRD with ordered section content", () => {

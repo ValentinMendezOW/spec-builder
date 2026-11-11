@@ -51,23 +51,25 @@ test("ready means ready to draft; browsing phases and localized analysis exports
   });
   await readOnlyProject(page, () => project);
   await page.goto("/?project=demo&view=dashboard");
-  const phases = page.getByTestId("experience-phases");
-  const phaseButtons = phases.locator(".experience-phases__choices > button");
-  await expect(phaseButtons.nth(0)).toHaveAttribute("data-current", "true");
-  await expect(phaseButtons.nth(0)).toContainText("Ready to draft");
-  await expect(phaseButtons.nth(0)).toHaveAttribute("aria-current", "location");
+  const phases = page.getByTestId("persisted-workflow-progress");
+  await expect(phases.getByRole("progressbar")).toHaveAttribute("value", "1");
+  await expect(phases).toContainText("Step 2 of 5 / Drafting");
+  await page.getByTestId("workflow-gaps").locator(":scope > summary").click();
   const stages = page
     .getByTestId("persisted-workflow-progress")
     .locator("ol button");
   await expect(stages.nth(0)).toHaveAttribute("data-status", "complete");
   await expect(stages.nth(1)).toHaveAttribute("data-status", "current");
   await expect(stages.nth(3)).toHaveAttribute("data-status", "upcoming");
-  await phaseButtons.nth(1).click();
+  await page.getByTestId("workspace-stage-drafting").click();
   await expect(page.getByTestId("readiness-screen")).toBeVisible();
   await expect(page.getByTestId("generate-prd")).toBeEnabled();
   await page.getByTestId("nav-exports").click();
-  await expect(phaseButtons.nth(1)).toHaveAttribute("aria-current", "location");
-  await expect(phaseButtons.nth(0)).toHaveAttribute("data-current", "true");
+  await expect(page.getByTestId("workspace-stage-export")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(phases).toHaveAttribute("data-current-stage", "drafting");
   const list = page.getByTestId("exports-list");
   await page
     .getByRole("textbox", { name: "Find an export" })
@@ -97,11 +99,11 @@ test("ready means ready to draft; browsing phases and localized analysis exports
     list.getByRole("heading", { name: "Documento de Análisis", exact: true }),
   ).toHaveCount(2);
   await expect(list).not.toContainText("Analysis Document");
-  await expect(phases).toContainText("Preparado para redactar");
-  await expect(phases).not.toContainText("Ready to draft");
+  await expect(phases).toContainText("Paso 2 de 5 / Redacción");
+  await expect(phases).not.toContainText("Step 2 of 5 / Drafting");
   await page.reload();
   await expect(page.getByTestId("interface-language")).toHaveValue("es");
-  await expect(phases).toContainText("Preparado para redactar");
+  await expect(phases).toContainText("Paso 2 de 5 / Redacción");
   await page.getByTestId("interface-language").selectOption("en");
   await page
     .getByRole("textbox", { name: "Find an export" })
@@ -151,14 +153,17 @@ test("gap links open the recorded participant and source while keeping current a
   });
   await readOnlyProject(page, () => project);
   await page.goto("/?project=demo&view=dashboard");
-  const phaseButtons = page
-    .getByTestId("experience-phases")
-    .locator(".experience-phases__choices > button");
-  await phaseButtons.nth(0).click();
-  await expect(phaseButtons.nth(0)).toHaveAttribute("aria-current", "location");
-  await expect(phaseButtons.nth(1)).toHaveAttribute("data-current", "true");
+  await page.getByTestId("workflow-gaps").locator(":scope > summary").click();
+  await page.getByTestId("workspace-stage-discovery").click();
+  await expect(page.getByTestId("workspace-stage-discovery")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByTestId("persisted-workflow-progress")).toHaveAttribute(
+    "data-current-stage",
+    "quality",
+  );
   const gaps = page.getByTestId("workflow-gaps");
-  await gaps.locator("summary").click();
   const entry = gaps.locator("li").filter({
     has: page.getByRole("button", { name: question.question, exact: true }),
   });
@@ -198,13 +203,10 @@ for (const hasDocument of [false, true]) {
     project.workflowRuns.at(-1)!.state = "FAILED";
     await readOnlyProject(page, () => project);
     await page.goto("/?project=demo&view=dashboard");
-    const phases = page.getByTestId("experience-phases");
-    await expect(
-      phases
-        .locator(".experience-phases__choices > button")
-        .nth(hasDocument ? 1 : 0),
-    ).toHaveAttribute("data-current", "true");
-    await expect(phases).toContainText("Run failed / saved work preserved");
+    const phases = page.getByTestId("persisted-workflow-progress");
+    await expect(phases).toContainText(
+      "The operation stopped. Your saved work is preserved.",
+    );
     await expect(
       page.getByTestId("persisted-workflow-progress"),
     ).toHaveAttribute(
@@ -218,7 +220,7 @@ for (const hasDocument of [false, true]) {
     ).toHaveAttribute("data-status", "blocked");
     await page.getByTestId("interface-language").selectOption("es");
     await expect(phases).toContainText(
-      "Ejecución fallida / trabajo guardado conservado",
+      "La operación se detuvo. Tu trabajo guardado se conserva.",
     );
   });
 }
@@ -256,10 +258,9 @@ test("new-version action returns to ideation and the phase layouts remain usable
     .getByRole("button", { name: "Start new version", exact: true })
     .click();
   await expect(page.getByTestId("sources-screen")).toBeVisible();
-  const phases = page.getByTestId("experience-phases");
-  await expect(
-    phases.locator(".experience-phases__choices > button").nth(0),
-  ).toHaveAttribute("data-current", "true");
+  const phases = page.getByTestId("persisted-workflow-progress");
+  await expect(phases).toHaveAttribute("data-current-stage", "discovery");
+  await expect(phases.getByRole("progressbar")).toHaveAttribute("value", "0");
   expect(actions).toEqual(["START_NEW_VERSION"]);
   expect(project.prd).toBeNull();
   expect(project.prdVersions).toEqual(before.prdVersions);
@@ -298,4 +299,56 @@ test("new-version action returns to ideation and the phase layouts remain usable
       });
     }
   }
+});
+
+test("completed stages reach 100 percent only after explicitly preparing the approved exports", async ({
+  page,
+}) => {
+  let project = runDemoAction(readyProject(), "generate-prd");
+  project = runDemoAction(project, "run-validation");
+  project = runDemoAction(project, "run-review");
+  if (project.workflowRuns.at(-1)?.state === "REVISION_REQUIRED")
+    project = runDemoAction(project, "revise-prd");
+  project.reviewFindings.forEach((finding) => {
+    finding.status = "Overridden";
+  });
+  project = runDemoAction(project, "approve-prd", {
+    actorId: "progress-reviewer",
+    actorDisplayName: "Progress reviewer",
+  });
+  const actions: string[] = [];
+  await readOnlyProject(page, () => project);
+  await page.route(/\/api\/projects\/[^/]+\/actions$/, (route) => {
+    const input = route.request().postDataJSON();
+    actions.push(input.action);
+    expect(input.action).toBe("EXPORT");
+    project = runDemoAction(project, "export");
+    return route.fulfill({
+      json: {
+        data: {
+          ...project,
+          workspace: projectWorkspace(project),
+          currentExportApproval: evaluateCanonicalExportApproval(project),
+        },
+      },
+    });
+  });
+  await page.goto("/?project=demo&view=dashboard");
+  const progress = page.getByTestId("persisted-workflow-progress");
+  await expect(progress.getByRole("progressbar")).toHaveAttribute("value", "4");
+  await expect(page.getByTestId("workflow-next-step")).toHaveText(
+    "Next step: Prepare approved export files",
+  );
+  await page.getByTestId("nav-exports").click();
+  await expect(progress.getByRole("progressbar")).toHaveAttribute("value", "4");
+  expect(actions).toEqual([]);
+  await page.getByTestId("workflow-next-step").click();
+  await expect(progress.getByRole("progressbar")).toHaveAttribute("value", "5");
+  await expect(progress).toContainText("100%");
+  expect(actions).toEqual(["EXPORT"]);
+  await page.getByTestId("nav-dashboard").click();
+  await expect(progress.getByRole("progressbar")).toHaveAttribute("value", "5");
+  await page.reload();
+  await expect(progress.getByRole("progressbar")).toHaveAttribute("value", "5");
+  expect(actions).toEqual(["EXPORT"]);
 });

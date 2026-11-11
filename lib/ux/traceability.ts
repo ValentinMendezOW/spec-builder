@@ -1,3 +1,4 @@
+import { isActorRole } from "@/lib/bbva-roles";
 import type {
   CanonicalProject,
   PRDDocument,
@@ -5,6 +6,10 @@ import type {
   SourceDocument,
   SourceReference,
 } from "@/lib/schemas";
+import {
+  recordedActorName,
+  recordedVersionActor,
+} from "@/lib/ux/decision-history";
 import { validateSourceReference } from "@/lib/validation/source-reference";
 
 export type InterfaceLanguage = "en" | "es";
@@ -212,7 +217,7 @@ export function requirementQualityCriteria(
 export type InspectableAuditRecord = {
   id: string;
   kind: "event" | "version" | "feedback" | "answer" | "approval";
-  actor: string;
+  actor: string | null;
   timestamp: string;
   version: string | null;
   description: string;
@@ -228,7 +233,7 @@ export function inspectableAudit(
     (event) => ({
       id: event.eventId,
       kind: "event",
-      actor: event.actorId,
+      actor: recordedActorName(event),
       timestamp: event.timestamp,
       version: event.relatedArtifactVersion,
       description: event.reason,
@@ -246,7 +251,7 @@ export function inspectableAudit(
     records.push({
       id: version.versionId,
       kind: "version",
-      actor: version.actor,
+      actor: recordedVersionActor(project.auditEvents, version),
       timestamp: version.timestamp,
       version: version.version,
       description: version.changeReason,
@@ -300,7 +305,7 @@ export function inspectableAudit(
     records.push({
       id: answer.answerId,
       kind: "answer",
-      actor: answer.answeredBy,
+      actor: isActorRole(answer.answeredBy) ? null : answer.answeredBy,
       timestamp: answer.answeredAt,
       version: versions.size ? [...versions].join(", ") : null,
       description: answer.response,

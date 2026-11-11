@@ -5,6 +5,17 @@ test("BBVA roles keep their proper names across EN / ES / reload / navigation", 
   page,
 }) => {
   await page.goto("/?view=project-setup");
+  await page.getByTestId("persona-selector").click();
+  await page.locator("#local-author-name").fill("Mariana López");
+  await page
+    .getByRole("menuitemradio", { name: "App Owner", exact: true })
+    .click();
+  const identityBefore = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("specbuilder.local-identity.v1")!),
+  );
+  expect(identityBefore.name).toBe("Mariana López");
+  expect(identityBefore.role).toBe("App Owner");
+  expect(identityBefore.id).toMatch(/^local-/);
   for (const locale of ["en", "es", "en"]) {
     await page.getByTestId("interface-language").selectOption(locale);
     await page.getByTestId("persona-selector").click();
@@ -22,13 +33,19 @@ test("BBVA roles keep their proper names across EN / ES / reload / navigation", 
       .getByRole("menuitemradio", { name: "Scrum Master", exact: true })
       .click();
     await expect(page.getByTestId("persona-selector")).toHaveText(
-      "Scrum Master",
+      "Mariana López / Scrum Master",
     );
   }
   await page.getByTestId("interface-language").selectOption("es");
   await page.reload();
   await expect(page.getByTestId("interface-language")).toHaveValue("es");
-  await expect(page.getByTestId("persona-selector")).toHaveText("App Owner");
+  await expect(page.getByTestId("persona-selector")).toHaveText(
+    "Mariana López / Scrum Master",
+  );
+  const identityAfter = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("specbuilder.local-identity.v1")!),
+  );
+  expect(identityAfter).toEqual({ ...identityBefore, role: "Scrum Master" });
   await page.getByTestId("nav-settings").click();
   for (const role of BBVA_ROLES)
     await expect(

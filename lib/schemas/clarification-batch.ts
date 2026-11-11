@@ -42,6 +42,7 @@ export const ClarificationBatchSuggestionSchema =
   });
 export const ClarificationBatchSuggestionResultSchema = z
   .object({
+    proposalEventId: z.string().min(1).max(160).optional(),
     inputFingerprint: fingerprint,
     suggestions: z
       .array(ClarificationBatchSuggestionSchema)
@@ -60,6 +61,7 @@ export type ClarificationBatchSuggestionResult = z.infer<
 
 export const ClarificationBatchApplySchema = z
   .object({
+    proposalEventId: z.string().min(1).max(160).optional(),
     inputFingerprint: fingerprint,
     answers: z
       .array(

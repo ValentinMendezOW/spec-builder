@@ -1,3 +1,10 @@
+import { generateCanonicalExports } from "@/lib/exports";
+import { payloadActor, type DecisionActor } from "@/lib/api/request-actor";
+import {
+  isRecordedMutation,
+  mutationFingerprint,
+  recordActionDecision,
+} from "@/lib/workflow/action-decisions";
 import { canResolveReviewBlocker, isActorRole } from "@/lib/bbva-roles";
 import { ActorRoleSchema } from "@/lib/schemas";
 import { randomUUID } from "node:crypto";
@@ -100,6 +107,7 @@ const requirementAliases: Record<string, string> = {
 };
 
 export type ProjectActionOptions = {
+  actor?: DecisionActor;
   demoMode?: boolean;
   modelProvider?: ModelProvider;
   correlationId?: string;
@@ -886,6 +894,43 @@ async function executeProjectActionUnlocked(
     );
   }
   let current = await getProject(identifier);
+  if (mapped === "manual-edit") PrdEditPayloadSchema.parse(payload);
+  const before = structuredClone(current);
+  const actor = options.actor ?? payloadActor(payload);
+  const requestId = options.correlationId ?? `corr-${randomUUID()}`;
+  const fingerprint = mutationFingerprint(mapped, payload, actor);
+  if (isRecordedMutation(before, requestId, fingerprint, mapped)) return before;
+  options = { ...options, correlationId: requestId };
+  const originalPayload = payload;
+  payload = { ...payload };
+  delete payload.proposalEventId;
+  // Inject only fields supported by each established payload contract.
+  if (
+    [
+      "manual-edit",
+      "override",
+      "answer-clarification",
+      "resolve-intake-blocker",
+      "approve-prd",
+    ].includes(mapped)
+  ) {
+    payload = {
+      ...payload,
+      actorId: actor.actorId ?? "unrecorded",
+      actorDisplayName: actor.actorDisplayName ?? "Not recorded",
+    };
+    if (["override", "approve-prd"].includes(mapped) && actor.actorRole)
+      payload.actorRole = actor.actorRole;
+  } else if (
+    ["start-version", "set-document-language", "record-feedback"].includes(
+      mapped,
+    )
+  ) {
+    payload = {
+      ...payload,
+      actorDisplayName: actor.actorDisplayName ?? "Not recorded",
+    };
+  }
   const initialAuditCount = current.auditEvents.length;
   const demoMode = isPreparedBrdExample(current) || configuredDemoMode;
   const responseLanguage =
@@ -911,9 +956,20 @@ async function executeProjectActionUnlocked(
     } catch (error) {
       if (error instanceof LiveModelCallError) {
         recordModelFailure(current, error, options.correlationId);
+        current = recordActionDecision(
+          before,
+          current,
+          mapped,
+          payload,
+          requestId,
+          actor,
+          fingerprint,
+        );
+        current.auditEvents.at(-1)!.metadata.requestOutcome = "failed";
         await persistProjectSnapshot(
           current,
           identifier === "demo" ? "demo" : undefined,
+          { before },
         );
       }
       throw error;
@@ -924,8 +980,17 @@ async function executeProjectActionUnlocked(
       )
     )
       return persistProjectSnapshot(
-        current,
+        recordActionDecision(
+          before,
+          current,
+          mapped,
+          payload,
+          requestId,
+          actor,
+          fingerprint,
+        ),
         identifier === "demo" ? "demo" : undefined,
+        { before },
       );
   }
   let next: CanonicalProject;
@@ -986,6 +1051,8 @@ async function executeProjectActionUnlocked(
     }
     if (mapped === "run-review")
       current = prepareForQualityReview(current, options.correlationId);
+    if (mapped === "export")
+      await generateCanonicalExports(current, new Date().toISOString());
     const actionInput: DemoActionInput = {
       questionId:
         typeof payload.questionId === "string" ? payload.questionId : undefined,
@@ -1036,9 +1103,20 @@ async function executeProjectActionUnlocked(
       } catch (error) {
         if (error instanceof LiveModelCallError) {
           recordModelFailure(current, error, options.correlationId);
+          current = recordActionDecision(
+            before,
+            current,
+            mapped,
+            payload,
+            requestId,
+            actor,
+            fingerprint,
+          );
+          current.auditEvents.at(-1)!.metadata.requestOutcome = "failed";
           await persistProjectSnapshot(
             CanonicalProjectSchema.parse(current),
             identifier === "demo" ? "demo" : undefined,
+            { before },
           );
         }
         throw error;
@@ -1053,9 +1131,19 @@ async function executeProjectActionUnlocked(
       event.metadata = { ...event.metadata, demoFixture: true };
     }
   }
+  next = recordActionDecision(
+    before,
+    next,
+    mapped,
+    { ...payload, proposalEventId: originalPayload.proposalEventId },
+    requestId,
+    actor,
+    fingerprint,
+  );
   return persistProjectSnapshot(
     next,
     identifier === "demo" ? "demo" : undefined,
+    { before },
   );
 }
 

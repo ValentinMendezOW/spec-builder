@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { AgentTranslation } from "@/components/AgentTranslation";
+import { DecisionsTimeline } from "@/components/DecisionsTimeline";
 import { deterministicReviewFindingInLanguage } from "@/lib/workflow/operation-narrative-language";
 
 import type {
@@ -461,10 +462,12 @@ export function SourcesTraceability({
   canonicalProject,
   language,
   onNavigate,
+  initialDecisionVersionId,
 }: {
   canonicalProject: CanonicalProject;
   language: InterfaceLanguage;
   onNavigate?: (target: TraceabilityTarget) => void;
+  initialDecisionVersionId?: string;
 }) {
   const [selectedVersionId, setSelectedVersionId] = useState("current");
   const [auditLimit, setAuditLimit] = useState(15);
@@ -628,6 +631,9 @@ export function SourcesTraceability({
         </button>
         <button type="button" onClick={() => reveal("group", "quality")}>
           {local(language, "Quality Guide", "Guía de Calidad")}
+        </button>
+        <button type="button" onClick={() => reveal("group", "decisions")}>
+          {local(language, "Decisions", "Decisiones")}
         </button>
         <button type="button" onClick={() => reveal("group", "audit")}>
           {local(language, "Audit trail", "Registro de auditoría")}
@@ -1259,6 +1265,14 @@ export function SourcesTraceability({
         ) : null}
       </details>
 
+      <DecisionsTimeline
+        key={`${canonicalProject.metadata.projectId}-${initialDecisionVersionId ?? "all"}`}
+        project={canonicalProject}
+        language={language}
+        initialVersionId={initialDecisionVersionId}
+        onNavigate={onNavigate}
+      />
+
       <details
         className="trace-connections"
         id={itemId("group", "audit")}
@@ -1295,8 +1309,9 @@ export function SourcesTraceability({
               <details>
                 <summary>
                   <span>
-                    {entry.actor} /{" "}
-                    {new Date(entry.timestamp).toLocaleString(language)}
+                    {entry.actor ??
+                      local(language, "Not recorded", "No registrado")}{" "}
+                    / {new Date(entry.timestamp).toLocaleString(language)}
                   </span>
                   <small>
                     {entry.version

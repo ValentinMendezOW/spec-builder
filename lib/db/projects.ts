@@ -3,6 +3,10 @@ import type { Prisma } from "@prisma/client";
 import { CanonicalProjectSchema, type CanonicalProject } from "@/lib/schemas";
 import { calculateQualityReport } from "@/lib/validation";
 import { prisma } from "./client";
+import {
+  decisionSnapshot,
+  decisionSnapshotReference,
+} from "@/lib/workflow/decision-trace";
 
 function asJson(value: unknown): Prisma.InputJsonValue {
   return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
@@ -26,13 +30,71 @@ function projectSlug(project: CanonicalProject, requested?: string): string {
 export async function persistProjectSnapshot(
   raw: CanonicalProject,
   requestedSlug?: string,
+  options: { before?: CanonicalProject } = {},
 ): Promise<CanonicalProject> {
-  const project = CanonicalProjectSchema.parse(raw);
+  let project = CanonicalProjectSchema.parse(raw);
   const projectId = project.metadata.projectId;
   const latestRun = project.workflowRuns.at(-1);
   const state = latestRun?.state ?? "DRAFT_INTAKE";
 
   await prisma.$transaction(async (tx) => {
+    const existing = await tx.project.findUnique({ where: { id: projectId } });
+    const saved = existing
+      ? CanonicalProjectSchema.parse(existing.snapshot)
+      : null;
+    const savedEvents = new Map(
+      saved?.auditEvents.map((event) => [event.eventId, event]) ?? [],
+    );
+    const freshDecisions = project.auditEvents.filter(
+      (event) => event.decision && !savedEvents.has(event.eventId),
+    );
+    if (options.before || freshDecisions.length) {
+      // Retry of an already committed request returns the latest project rather
+      // than overwriting subsequent edits with the retried response snapshot.
+      const submittedDecisions = project.auditEvents.filter(
+        (event) => event.decision,
+      );
+      if (
+        saved &&
+        !freshDecisions.length &&
+        submittedDecisions.some(
+          (event) =>
+            event.decision?.afterSnapshot.sha256 ===
+              decisionSnapshotReference(project).sha256 &&
+            savedEvents.has(event.eventId),
+        )
+      ) {
+        project = saved;
+        return;
+      }
+      if (saved && options.before) {
+        const beforeIds = options.before.auditEvents.map(
+          (event) => event.eventId,
+        );
+        const savedIds = saved.auditEvents.map((event) => event.eventId);
+        if (
+          options.before.metadata.updatedAt !== saved.metadata.updatedAt ||
+          JSON.stringify(beforeIds) !== JSON.stringify(savedIds)
+        )
+          throw Object.assign(
+            new Error(
+              "This project changed while the decision was being recorded. Reload it before retrying.",
+            ),
+            { code: "CONFLICT" },
+          );
+      }
+      // A new decision cannot erase or rewrite a historical event.
+      for (const [eventId, prior] of savedEvents) {
+        const candidate = project.auditEvents.find(
+          (event) => event.eventId === eventId,
+        );
+        if (!candidate || JSON.stringify(candidate) !== JSON.stringify(prior))
+          throw Object.assign(
+            new Error("Recorded audit history is immutable."),
+            { code: "CONFLICT" },
+          );
+      }
+    }
     await tx.project.upsert({
       where: { id: projectId },
       create: {
@@ -50,6 +112,46 @@ export async function persistProjectSnapshot(
         isDemo: project.metadata.demoMode,
       },
     });
+
+    const before = options.before ?? saved;
+    for (const event of freshDecisions) {
+      if (!before)
+        throw new Error("A decision requires its canonical before snapshot.");
+      for (const [snapshot, reference] of [
+        [before, event.decision!.beforeSnapshot],
+        [project, event.decision!.afterSnapshot],
+      ] as const) {
+        const actual = decisionSnapshotReference(snapshot);
+        if (
+          actual.snapshotId !== reference.snapshotId ||
+          actual.sha256 !== reference.sha256
+        )
+          throw new Error(
+            "The decision snapshot does not match its recorded hash.",
+          );
+        await tx.artifactVersion.upsert({
+          where: { id: reference.snapshotId },
+          create: {
+            id: reference.snapshotId,
+            projectId,
+            artifactType: "PROJECT_SNAPSHOT",
+            version: reference.sha256,
+            status: snapshot.prd?.status ?? "Draft",
+            canonicalJson: JSON.stringify(decisionSnapshot(snapshot)),
+            contentSha256: reference.sha256,
+            actorType: event.actorType,
+            actorId: event.actorId,
+            actorDisplayName: event.actorDisplayName ?? null,
+            actorRole: event.actorRole ?? null,
+            identityKind: event.identityKind ?? "unknown",
+            changeReason:
+              "Canonical snapshot referenced by a recorded decision.",
+            createdAt: new Date(event.timestamp),
+          },
+          update: {},
+        });
+      }
+    }
 
     for (const source of project.sources) {
       await tx.sourceDocument.upsert({
@@ -192,6 +294,10 @@ export async function persistProjectSnapshot(
     }
 
     for (const version of project.prdVersions) {
+      const attribution = project.auditEvents.findLast(
+        (event) =>
+          event.relatedArtifactVersion === version.version && event.decision,
+      );
       await tx.artifactVersion.upsert({
         where: { id: version.versionId },
         create: {
@@ -205,7 +311,13 @@ export async function persistProjectSnapshot(
           canonicalJson: JSON.stringify(version.snapshot),
           contentSha256: sha256(version.snapshot),
           actorType: version.model ? "Model" : "Human",
-          actorDisplayName: version.actor,
+          actorId: version.model ?? attribution?.actorId ?? null,
+          actorDisplayName:
+            version.model ?? attribution?.actorDisplayName ?? null,
+          actorRole: version.model ? null : (attribution?.actorRole ?? null),
+          identityKind: version.model
+            ? "model"
+            : (attribution?.identityKind ?? "unknown"),
           changeReason: version.changeReason,
           promptVersion: version.promptVersion,
           model: version.model,
@@ -216,6 +328,13 @@ export async function persistProjectSnapshot(
     }
 
     for (const approval of project.approvals) {
+      const attribution = project.auditEvents.findLast(
+        (event) =>
+          event.actorType === "Human" &&
+          event.actorId === approval.actorId &&
+          event.decision &&
+          ["approval", "finding-decision"].includes(event.decision.kind),
+      );
       const artifactVersionId =
         approval.artifactType === "PRD"
           ? project.prdVersions.find(
@@ -241,6 +360,8 @@ export async function persistProjectSnapshot(
           actorType: approval.actorType,
           actorId: approval.actorId,
           actorDisplayName: approval.actorDisplayName,
+          actorRole: approval.persona,
+          identityKind: attribution?.identityKind ?? "unknown",
           decisionReason: approval.rationale,
           createdAt: new Date(approval.approvedAt),
         },
@@ -271,7 +392,9 @@ export async function persistProjectSnapshot(
             newState: transition.newState,
             actorType: transition.actorType,
             actorId: transition.actorId,
-            actorDisplayName: transition.actorId,
+            actorDisplayName: transition.actorDisplayName ?? null,
+            actorRole: transition.actorRole ?? null,
+            identityKind: transition.identityKind ?? "unknown",
             reason: transition.reason,
             artifactVersionId,
             modelCallId,
@@ -300,12 +423,22 @@ export async function persistProjectSnapshot(
           id: event.eventId,
           projectId,
           runId: event.runId,
-          eventType: "WORKFLOW_TRANSITION",
+          eventType: event.decision ? "DECISION" : "WORKFLOW_TRANSITION",
           previousState: event.previousState,
           newState: event.newState,
           actorType: event.actorType,
           actorId: event.actorId,
-          actorDisplayName: event.actorId,
+          actorDisplayName: event.actorDisplayName ?? null,
+          actorRole: event.actorRole ?? null,
+          identityKind: event.identityKind ?? "unknown",
+          decisionKind: event.decision?.kind ?? null,
+          stage: event.decision?.stage ?? null,
+          documentVersion: event.decision?.documentVersion ?? null,
+          decisionJson: event.decision ? JSON.stringify(event.decision) : null,
+          beforeSnapshotId: event.decision?.beforeSnapshot.snapshotId ?? null,
+          afterSnapshotId: event.decision?.afterSnapshot.snapshotId ?? null,
+          supersedesEventId: event.decision?.supersedesEventId ?? null,
+          requestKey: event.decision ? event.eventId : null,
           reason: event.reason,
           relatedArtifactVersionId,
           modelCallId,
@@ -318,6 +451,40 @@ export async function persistProjectSnapshot(
     }
   });
   return project;
+}
+
+/** Project-scoped reads prevent a snapshot ID from exposing another project. */
+export async function getDecisionSnapshot(
+  projectId: string,
+  snapshotId: string,
+): Promise<CanonicalProject> {
+  const reference = await prisma.auditEvent.findFirst({
+    where: {
+      projectId,
+      OR: [{ beforeSnapshotId: snapshotId }, { afterSnapshotId: snapshotId }],
+    },
+    select: { id: true },
+  });
+  if (!reference)
+    throw Object.assign(new Error("The decision snapshot was not found."), {
+      code: "NOT_FOUND",
+    });
+  const record = await prisma.artifactVersion.findFirst({
+    where: { id: snapshotId, projectId, artifactType: "PROJECT_SNAPSHOT" },
+  });
+  if (!record)
+    throw Object.assign(new Error("The decision snapshot was not found."), {
+      code: "NOT_FOUND",
+    });
+  const snapshot = CanonicalProjectSchema.parse(
+    JSON.parse(record.canonicalJson),
+  );
+  if (
+    createHash("sha256").update(record.canonicalJson).digest("hex") !==
+    record.contentSha256
+  )
+    throw new Error("The decision snapshot failed its integrity check.");
+  return snapshot;
 }
 
 export async function getProject(

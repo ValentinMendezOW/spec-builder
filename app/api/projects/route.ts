@@ -1,3 +1,4 @@
+import { requestActor, payloadActor } from "@/lib/api/request-actor";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createDemoProject } from "@/fixtures/demo-project";
@@ -69,6 +70,7 @@ export async function POST(request: Request) {
   try {
     assertTrustedJsonMutation(request);
     const input = CreateProjectSchema.parse(await request.json());
+    const actor = requestActor(request) ?? payloadActor({});
     const { onboarding, ...metadataInput } = input;
     const context = onboarding ? onboardingContext(onboarding) : null;
     const now = new Date().toISOString();
@@ -146,7 +148,10 @@ export async function POST(request: Request) {
         newState: demoMode ? "SOURCES_INGESTED" : "DRAFT_INTAKE",
         timestamp: now,
         actorType: "Human",
-        actorId: "local-user",
+        actorId: actor.actorId ?? "unrecorded",
+        actorDisplayName: actor.actorDisplayName,
+        actorRole: actor.actorRole,
+        identityKind: actor.identityKind,
         reason: demoMode
           ? "Created a requirements project with the Alta Digital PyME source pack."
           : "Created a requirements project.",

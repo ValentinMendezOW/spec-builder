@@ -556,6 +556,11 @@ export const WorkflowTransitionSchema = z
     timestamp: isoDateTime,
     actorType: z.enum(["Human", "System", "Model"]),
     actorId: text.max(200),
+    actorDisplayName: text.max(200).nullable().optional(),
+    actorRole: ActorRoleSchema.nullable().optional(),
+    identityKind: z
+      .enum(["authenticated", "local-declared", "system", "model", "unknown"])
+      .optional(),
     reason: text.max(2_000),
     relatedArtifactVersion: nullableText,
     modelCallId: id.nullable(),
@@ -575,6 +580,97 @@ export const WorkflowRunSchema = z
   })
   .strict();
 
+export const DecisionKindSchema = z.enum([
+  "clarification-answer",
+  "clarification-defer",
+  "conflict-resolution",
+  "draft-authorization",
+  "scope-change",
+  "source-change",
+  "requirement-edit",
+  "proposal",
+  "proposal-acceptance",
+  "finding-decision",
+  "approval",
+  "new-version",
+  "project-created",
+  "document-language",
+  "stakeholder-input",
+  "feedback",
+  "reset",
+  "workflow-operation",
+]);
+export const DecisionStageSchema = z.enum([
+  "discovery",
+  "drafting",
+  "quality",
+  "approval",
+  "export",
+]);
+export const DecisionItemSchema = z
+  .object({
+    kind: z.enum([
+      "project",
+      "document",
+      "source",
+      "question",
+      "blocker",
+      "stakeholder",
+      "feedback",
+      "section",
+      "requirement",
+      "finding",
+      "approval",
+      "version",
+    ]),
+    id,
+  })
+  .strict();
+export const DecisionSnapshotReferenceSchema = z
+  .object({
+    snapshotId: id,
+    sha256: z.string().regex(/^[a-f0-9]{64}$/),
+  })
+  .strict();
+/** References only: literal source text remains in controlled canonical snapshots. */
+export const DecisionTraceSchema = z
+  .object({
+    kind: DecisionKindSchema,
+    summary: text.max(1_000),
+    rationale: text.max(4_000),
+    stage: DecisionStageSchema,
+    documentVersion: nullableText,
+    items: z.array(DecisionItemSchema).max(500),
+    evidence: z
+      .array(
+        z
+          .object({
+            documentId: id,
+            chunkId: id.nullable(),
+            sourceChecksum: z.string().max(128).nullable(),
+          })
+          .strict(),
+      )
+      .max(500),
+    beforeSnapshot: DecisionSnapshotReferenceSchema,
+    afterSnapshot: DecisionSnapshotReferenceSchema,
+    supersedesEventId: id.nullable(),
+    proposalEventId: id.nullable(),
+    proposedContent: z
+      .array(
+        z
+          .object({
+            questionId: id,
+            text: text.max(8_000),
+            basis: text.max(1_000),
+          })
+          .strict(),
+      )
+      .max(100)
+      .optional(),
+  })
+  .strict();
+
 export const AuditEventSchema = z
   .object({
     eventId: id,
@@ -585,6 +681,11 @@ export const AuditEventSchema = z
     timestamp: isoDateTime,
     actorType: z.enum(["Human", "System", "Model"]),
     actorId: text.max(200),
+    actorDisplayName: text.max(200).nullable().optional(),
+    actorRole: ActorRoleSchema.nullable().optional(),
+    identityKind: z
+      .enum(["authenticated", "local-declared", "system", "model", "unknown"])
+      .optional(),
     reason: text.max(2_000),
     relatedArtifactVersion: nullableText,
     modelCallId: id.nullable(),
@@ -593,6 +694,7 @@ export const AuditEventSchema = z
       z.string(),
       z.union([z.string(), z.number(), z.boolean(), z.null()]),
     ),
+    decision: DecisionTraceSchema.optional(),
   })
   .strict();
 
@@ -802,6 +904,9 @@ export type WorkflowState = z.infer<typeof WorkflowStateSchema>;
 export type WorkflowTransition = z.infer<typeof WorkflowTransitionSchema>;
 export type WorkflowRun = z.infer<typeof WorkflowRunSchema>;
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
+export type DecisionKind = z.infer<typeof DecisionKindSchema>;
+export type DecisionStage = z.infer<typeof DecisionStageSchema>;
+export type DecisionTrace = z.infer<typeof DecisionTraceSchema>;
 export type ReadinessAnalysis = z.infer<typeof ReadinessAnalysisSchema>;
 export type QualityMetric = z.infer<typeof QualityMetricSchema>;
 export type QualityReport = z.infer<typeof QualityReportSchema>;

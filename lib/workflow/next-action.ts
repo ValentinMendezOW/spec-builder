@@ -19,6 +19,7 @@ type NextActionId =
   | "prepare-human-review"
   | "review-quality"
   | "review-approval"
+  | "prepare-exports"
   | "view-exports"
   | "recover-discovery"
   | "recover-draft"
@@ -40,7 +41,8 @@ export type NextWorkflowAction = Destination &
           | "generate-prd"
           | "run-review"
           | "revise-prd"
-          | "request-human-review";
+          | "request-human-review"
+          | "export";
         findingIds?: string[];
       }
     | { kind: "navigate" }
@@ -89,6 +91,21 @@ export function nextWorkflowAction(
       id: hasDocument ? "recover-draft" : "recover-discovery",
       view: hasDocument ? "quality-review" : "readiness",
       stage: hasDocument ? "quality" : "discovery",
+    };
+
+  if (
+    workspace.exportDecision.allowed &&
+    !workspace.stages.some(
+      (stage) => stage.id === "export" && stage.status === "complete",
+    ) &&
+    ["APPROVED", "JIRA_DRY_RUN", "JIRA_PUBLISHED"].includes(state)
+  )
+    return {
+      kind: "execute",
+      id: "prepare-exports",
+      action: "export",
+      view: "exports",
+      stage: "export",
     };
 
   if (workspace.exportDecision.allowed)
@@ -337,6 +354,10 @@ export function nextWorkflowActionLabel(
     "review-approval": [
       `Review ${artifactLabel} for approval`,
       `Revisar ${artifactLabel} para aprobar`,
+    ],
+    "prepare-exports": [
+      "Prepare approved export files",
+      "Preparar archivos de la versión aprobada",
     ],
     "view-exports": ["View approved exports", "Ver exportaciones aprobadas"],
     "recover-discovery": [

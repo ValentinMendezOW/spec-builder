@@ -135,7 +135,12 @@ for (const language of ["en", "es"] as const) {
         .rationale,
     ).toBe(proposedRationale);
 
-    const approvalButton = page.getByTestId("approve-brd-header");
+    const approvalButton = page.getByTestId("workflow-next-step");
+    await expect(approvalButton).toContainText(
+      language === "es"
+        ? "Revisar BRD para aprobar"
+        : "Review BRD for approval",
+    );
     await expect(approvalButton).toBeEnabled();
     await page.screenshot({
       path: `artifacts/demo-fast-${language}-ready.png`,

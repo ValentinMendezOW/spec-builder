@@ -307,12 +307,16 @@ describe.sequential("source ingestion and persisted workflow", () => {
       {
         rationale,
         actorId: "business-analyst",
-        actorDisplayName: "Business Analyst",
+        actorDisplayName: "Elena Ruiz",
+        actorRole: "App Owner",
       },
       { demoMode: true, correlationId: "corr-readiness-approval-test" },
     );
     const transition = approved.workflowRuns.at(-1)?.transitions.at(-1);
-    const auditEvent = approved.auditEvents.at(-1);
+    const auditEvent = approved.auditEvents.findLast(
+      (event) =>
+        event.metadata.overrideId === approved.intakeDraftOverride?.overrideId,
+    );
 
     expect(approved.workflowRuns.at(-1)?.state).toBe("READY_TO_GENERATE");
     expect(approved.prd).toBeNull();
@@ -326,7 +330,7 @@ describe.sequential("source ingestion and persisted workflow", () => {
     expect(approved.intakeDraftOverride).toMatchObject({
       rationale,
       actorId: "business-analyst",
-      actorDisplayName: "Business Analyst",
+      actorDisplayName: "Elena Ruiz",
       blockerIds: approved.intakeBlockers.map((blocker) => blocker.blockerId),
       inputFingerprint: approved.intakeBlockers[0]!.inputFingerprint,
     });
@@ -354,11 +358,20 @@ describe.sequential("source ingestion and persisted workflow", () => {
       "final sign-off and export remain gated",
     );
     expect(auditEvent?.metadata).toMatchObject({
-      actorDisplayName: "Business Analyst",
+      actorDisplayName: "Elena Ruiz",
       overrideId: approved.intakeDraftOverride!.overrideId,
       blockerCount: 1,
     });
     expect(JSON.stringify(auditEvent)).not.toContain(rationale);
+    expect(approved.auditEvents.at(-1)).toMatchObject({
+      actorDisplayName: "Elena Ruiz",
+      actorRole: "App Owner",
+      identityKind: "local-declared",
+      decision: { kind: "draft-authorization", rationale },
+    });
+    expect(JSON.stringify(approved.auditEvents.at(-1)!.metadata)).not.toContain(
+      rationale,
+    );
   });
 
   it("allows explicit confirmation of a non-Critical human-owned finding", async () => {
@@ -387,7 +400,8 @@ describe.sequential("source ingestion and persisted workflow", () => {
         rationale:
           "The named reviewer accepts this documented decision for the demo draft.",
         actorId: "business-analyst",
-        actorDisplayName: "Business Analyst",
+        actorDisplayName: "Elena Ruiz",
+        actorRole: "App Owner",
       },
       { demoMode: true },
     );
@@ -401,7 +415,7 @@ describe.sequential("source ingestion and persisted workflow", () => {
       expect.objectContaining({
         artifactId: finding.findingId,
         actorType: "Human",
-        actorDisplayName: "Business Analyst",
+        actorDisplayName: "Elena Ruiz",
         status: "Overridden",
       }),
     );

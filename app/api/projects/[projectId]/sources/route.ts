@@ -1,3 +1,13 @@
+import {
+  requestActor,
+  payloadActor,
+  type DecisionActor,
+} from "@/lib/api/request-actor";
+import { recordProjectDecision } from "@/lib/workflow/decision-trace";
+import {
+  isRecordedMutation,
+  mutationFingerprint,
+} from "@/lib/workflow/action-decisions";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { z } from "zod";
@@ -141,8 +151,20 @@ async function addSources(
   identifier: string,
   extracted: IngestedSource[],
   id: string,
+  actor: DecisionActor,
 ): Promise<CanonicalProject> {
-  const project = structuredClone(await getProject(identifier));
+  const before = await getProject(identifier);
+  const fingerprint = mutationFingerprint(
+    "source-change",
+    extracted.map((source) => ({
+      checksum: source.checksum,
+      sourceType: source.sourceType,
+      authority: source.authority,
+    })),
+    actor,
+  );
+  if (isRecordedMutation(before, id, fingerprint)) return before;
+  let project = structuredClone(before);
   const currentState = project.workflowRuns.at(-1)?.state;
   if (currentState !== "DRAFT_INTAKE" && currentState !== "SOURCES_INGESTED") {
     throw Object.assign(
@@ -191,9 +213,31 @@ async function addSources(
     });
   }
   project.metadata.updatedAt = timestamp;
+  const added = project.sources.filter(
+    (source) =>
+      !before.sources.some((entry) => entry.documentId === source.documentId),
+  );
+  project = recordProjectDecision(before, project, {
+    kind: "source-change",
+    summary: "Added source material to the current intake.",
+    rationale:
+      "Source inclusion requested; source authority and content remain subject to review.",
+    correlationId: id,
+    actor,
+    items: added.map((source) => ({
+      kind: "source" as const,
+      id: source.documentId,
+    })),
+    evidence: added.map((source) => ({
+      documentId: source.documentId,
+      sourceChecksum: source.checksum,
+    })),
+  });
+  project.auditEvents.at(-1)!.metadata.requestFingerprint = fingerprint;
   return persistProjectSnapshot(
     CanonicalProjectSchema.parse(project),
     identifier === "demo" ? "demo" : undefined,
+    { before },
   );
 }
 
@@ -259,7 +303,12 @@ export async function POST(request: Request, context: Context) {
     return ok(
       publicProject(
         await withProjectMutationLock(projectId, () =>
-          addSources(projectId, extracted, id),
+          addSources(
+            projectId,
+            extracted,
+            id,
+            requestActor(request) ?? payloadActor({}),
+          ),
         ),
       ),
       id,

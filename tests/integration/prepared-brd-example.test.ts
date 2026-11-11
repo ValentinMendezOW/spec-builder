@@ -43,21 +43,25 @@ describe.sequential("prepared BRD workspace API", () => {
         ),
       );
       expect(genericRequirement!.sourceReferences).toEqual([]);
+      let requestSequence = 0;
+      let lastCorrelation = "";
       const requestAction = (
         action: string,
         payload: Record<string, unknown> = {},
-      ) =>
-        projectAction(
+      ) => {
+        lastCorrelation = `prepared-${language}-${action}-${++requestSequence}`;
+        return projectAction(
           new Request(`http://localhost/api/projects/${projectId}/actions`, {
             method: "POST",
             headers: {
               "content-type": "application/json",
-              "x-correlation-id": `prepared-${language}-${action}`,
+              "x-correlation-id": lastCorrelation,
             },
             body: JSON.stringify({ action, payload }),
           }),
           { params: Promise.resolve({ projectId }) },
         );
+      };
       const act = async (
         action: string,
         payload: Record<string, unknown> = {},
@@ -160,7 +164,7 @@ describe.sequential("prepared BRD workspace API", () => {
       expect(project.prd!.approval!.rationale).toBe(approval.approvalRationale);
       expect(
         project.auditEvents.some(
-          (event) => event.correlationId === `prepared-${language}-APPROVE_PRD`,
+          (event) => event.correlationId === lastCorrelation,
         ),
       ).toBe(true);
       expect(project.modelUsage).toEqual([]);

@@ -466,7 +466,10 @@ export function projectWorkspace(project: CanonicalProject): WorkspaceState {
   const exported = project.auditEvents.some(
     (event) =>
       event.newState === "EXPORTED" &&
-      event.relatedArtifactVersion === prd?.version,
+      event.runId === project.workflowRuns.at(-1)?.runId &&
+      event.relatedArtifactVersion === prd?.version &&
+      Boolean(currentVersion) &&
+      Date.parse(event.timestamp) >= Date.parse(currentVersion!.timestamp),
   );
   const generating = state === "GENERATING";
   const currentStage: WorkspaceState["currentStage"] = !prd
@@ -542,6 +545,13 @@ export function projectWorkspace(project: CanonicalProject): WorkspaceState {
   );
   return WorkspaceStateSchema.parse({
     stages,
+    progress: {
+      completedStages: stages.filter((stage) => stage.status === "complete")
+        .length,
+      totalStages: 5,
+      percent:
+        stages.filter((stage) => stage.status === "complete").length * 20,
+    },
     currentStage,
     nextAction,
     documentCompleteness: completeness(

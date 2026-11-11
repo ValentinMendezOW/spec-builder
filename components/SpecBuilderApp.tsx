@@ -1,5 +1,12 @@
 "use client";
 
+import "@/components/local-identity.css";
+import {
+  attributedFetch as fetch,
+  getLocalIdentity,
+  saveLocalIdentity,
+} from "@/lib/ux/local-identity";
+
 import {
   CURRENT_ACTOR_ROLES,
   canSignOffRequirements,
@@ -38,14 +45,11 @@ import { GuidedOnboarding } from "@/components/GuidedOnboarding";
 import { SourcesTraceability } from "@/components/SourcesTraceability";
 import { QualityActions } from "@/components/QualityActions";
 import { WorkflowProgress } from "@/components/WorkflowProgress";
-import { SdlcProcessMap } from "@/components/sdlc/SdlcProcessMap";
-import { sdlcWorkspaceDestination } from "@/lib/ux/sdlc-navigation";
 import {
   workspaceStageDestination,
   workspaceStageSelection,
   type WorkspaceStage,
 } from "@/lib/ux/workspace-navigation";
-import { ExperiencePhases } from "@/components/ExperiencePhases";
 import {
   PresentationGuide,
   usePresentationGuide,
@@ -92,7 +96,6 @@ import { comparePrdVersions } from "@/lib/validation/version-changes";
 
 type View =
   | "dashboard"
-  | "sdlc"
   | "project-setup"
   | "sources"
   | "traceability"
@@ -113,6 +116,7 @@ type ActionName =
   | "REQUEST_HUMAN_REVIEW"
   | "SAVE_PRD"
   | "APPROVE_PRD"
+  | "EXPORT"
   | "GENERATE_JIRA"
   | "JIRA_DRY_RUN"
   | "OVERRIDE_BLOCKER"
@@ -341,7 +345,6 @@ const navigation: Array<{
   section?: string;
 }> = [
   { id: "dashboard", label: "Dashboard", icon: "dashboard" },
-  { id: "sdlc", label: "SDLC process", icon: "layers" },
   {
     id: "project-setup",
     label: "Project setup",
@@ -1657,6 +1660,7 @@ interface ReviewTarget {
   chunkId?: string;
   stakeholderId?: string;
   blockerId?: string;
+  decisionVersionId?: string;
 }
 
 type Operation =
@@ -1684,9 +1688,6 @@ function SpecBuilderWorkspace() {
   const { language } = useInterfaceLanguage();
   const presentation = usePresentationGuide();
   const [activeView, setActiveView] = useState<View>("dashboard");
-  const [selectedWorkflowStep, setSelectedWorkflowStep] = useState<
-    number | null
-  >(null);
   const [selectedWorkspaceStage, setSelectedWorkspaceStage] = useState<
     string | null
   >(null);
@@ -1697,7 +1698,34 @@ function SpecBuilderWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [correlationId, setCorrelationId] = useState<string | null>(null);
-  const [persona, setPersona] = useState("App Owner");
+  const [persona, setPersonaState] = useState("App Owner");
+  const [authorName, setAuthorName] = useState("");
+  const setPersona = (role: string) => {
+    setPersonaState(role);
+    if (isActorRole(role)) saveLocalIdentity({ role });
+  };
+  useEffect(() => {
+    const identity = getLocalIdentity();
+    const frame = requestAnimationFrame(() => {
+      setAuthorName(identity.name ?? "");
+      if (identity.role) setPersonaState(identity.role);
+      else saveLocalIdentity({ role: "App Owner" });
+    });
+    const syncIdentity = () => {
+      const updated = getLocalIdentity();
+      setAuthorName(updated.name ?? "");
+      if (updated.role) setPersonaState(updated.role);
+    };
+    window.addEventListener("storage", syncIdentity);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("storage", syncIdentity);
+    };
+  }, []);
+  const updateAuthorName = (name: string) => {
+    setAuthorName(name);
+    saveLocalIdentity({ name: name.trim() || null });
+  };
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
@@ -1779,11 +1807,8 @@ function SpecBuilderWorkspace() {
       ].includes(action)
         ? {
             ...payload,
-            actorId: persona.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
-            actorDisplayName:
-              typeof payload.actorDisplayName === "string"
-                ? payload.actorDisplayName
-                : persona,
+            actorId: getLocalIdentity().id,
+            actorDisplayName: getLocalIdentity().name ?? "Not recorded",
             ...(["APPROVE_PRD", "OVERRIDE_BLOCKER"].includes(action)
               ? { actorRole: persona }
               : {}),
@@ -1940,8 +1965,8 @@ function SpecBuilderWorkspace() {
           },
           body: JSON.stringify({
             ...input,
-            actorId: persona.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
-            actorDisplayName: persona,
+            actorId: getLocalIdentity().id,
+            actorDisplayName: getLocalIdentity().name ?? "Not recorded",
           }),
         },
       );
@@ -2187,12 +2212,10 @@ function SpecBuilderWorkspace() {
   function navigate(
     view: View,
     target: ReviewTarget = {},
-    workflowStep: number | null = null,
     workspaceStage: WorkspaceStage | null = null,
   ) {
     setReviewTarget(target);
     setActiveView(view);
-    setSelectedWorkflowStep(workflowStep);
     setSelectedWorkspaceStage(workspaceStage);
     setSidebarOpen(false);
     const location = new URL(window.location.href);
@@ -2352,8 +2375,8 @@ function SpecBuilderWorkspace() {
           persona={persona}
           loading={loading}
           busy={Boolean(operation) || reviewAndFixBusy}
-          approvalLoading={operation === "OPEN_APPROVAL"}
-          onApprove={() => void openApproval()}
+          authorName={authorName}
+          onAuthorName={updateAuthorName}
           onResetDemo={() => setResetOpen(true)}
           onMenu={() => setSidebarOpen(true)}
           onNew={() => navigate("project-setup")}
@@ -2367,15 +2390,6 @@ function SpecBuilderWorkspace() {
             })
           }
         />
-
-        {!presentation.enabled && activeView !== "sdlc" ? (
-          <WorkflowJourney
-            activeView={activeView}
-            selectedStep={selectedWorkflowStep}
-            project={project}
-            onNavigate={(view, step) => navigate(view, {}, step)}
-          />
-        ) : null}
 
         {(error || notice) && (
           <div
@@ -2402,25 +2416,44 @@ function SpecBuilderWorkspace() {
         )}
 
         <main id="workspace-main" className="workspace-main" tabIndex={-1}>
-          {activeView === "sdlc" ? (
-            <div className="screen">
-              <SdlcProcessMap
-                product="spec-builder"
-                locale={language}
-                documentLabel={artifactLabel}
-                onNavigate={(target) => {
-                  const destination = sdlcWorkspaceDestination(
-                    target,
-                    project.hasPrd,
-                  );
-                  if (destination) navigate(destination);
-                }}
-              />
-            </div>
-          ) : loading ? (
+          {loading ? (
             <WorkspaceSkeleton />
           ) : (
             <>
+              {project.workspace && project.canonical ? (
+                <WorkflowProgress
+                  workspace={project.workspace}
+                  selectedStage={workspaceStageSelection(
+                    activeView,
+                    project.workspace.currentStage,
+                    selectedWorkspaceStage,
+                  )}
+                  project={project.canonical}
+                  language={language}
+                  busy={Boolean(operation) || reviewAndFixBusy}
+                  onNavigate={navigateEvidence}
+                  onStage={(stage) =>
+                    navigate(
+                      workspaceStageDestination(stage, project.hasPrd),
+                      {},
+                      stage,
+                    )
+                  }
+                  action={
+                    <WorkflowNextStep
+                      project={project}
+                      busy={Boolean(operation) || reviewAndFixBusy}
+                      onNavigate={navigate}
+                      onEvidenceNavigate={navigateEvidence}
+                      onAction={runAction}
+                      onReviewAndFix={() =>
+                        void reviewAndApplySafeCorrections()
+                      }
+                      onApprove={() => void openApproval()}
+                    />
+                  }
+                />
+              ) : null}
               {presentation.enabled ? (
                 <PresentationGuide
                   language={language}
@@ -2439,25 +2472,7 @@ function SpecBuilderWorkspace() {
                     presentation.update({ ...presentation, enabled: false })
                   }
                 />
-              ) : (
-                <ExperiencePhases
-                  state={project.state}
-                  hasDocument={project.hasPrd}
-                  selectedView={activeView}
-                  workspace={project.workspace}
-                  operation={operation}
-                  language={language}
-                  onNavigate={(phase) =>
-                    navigate(
-                      phase === "definition"
-                        ? "readiness"
-                        : project.hasPrd
-                          ? "prd-workspace"
-                          : "readiness",
-                    )
-                  }
-                />
-              )}
+              ) : null}
               {activeView !== "project-setup" && !presentation.enabled ? (
                 <div
                   className="saved-content-language"
@@ -2481,7 +2496,8 @@ function SpecBuilderWorkspace() {
                         onChange={(event) =>
                           void runAction("SET_DOCUMENT_LANGUAGE", {
                             outputLanguage: event.target.value,
-                            actorDisplayName: persona,
+                            actorDisplayName:
+                              getLocalIdentity().name ?? "Not recorded",
                           })
                         }
                       >
@@ -2521,30 +2537,6 @@ function SpecBuilderWorkspace() {
                   ) : null}
                 </div>
               ) : null}
-              {project.workspace &&
-                activeView !== "project-setup" &&
-                !presentation.enabled && (
-                  <WorkflowProgress
-                    workspace={project.workspace}
-                    selectedStage={workspaceStageSelection(
-                      activeView,
-                      project.workspace.currentStage,
-                      selectedWorkspaceStage,
-                    )}
-                    project={project.canonical ?? undefined}
-                    language={language}
-                    onNavigate={navigateEvidence}
-                    onStage={(stage) =>
-                      navigate(
-                        workspaceStageDestination(stage, project.hasPrd),
-                        {},
-                        null,
-                        stage,
-                      )
-                    }
-                    onExport={() => navigate("exports")}
-                  />
-                )}
               {project.liveModelMissingKey &&
               project.mode === "Live-model mode" &&
               ["dashboard", "settings"].includes(activeView) ? (
@@ -2588,6 +2580,7 @@ function SpecBuilderWorkspace() {
               {activeView === "traceability" && project.canonical && (
                 <SourcesTraceability
                   canonicalProject={project.canonical}
+                  initialDecisionVersionId={reviewTarget.decisionVersionId}
                   language={language}
                   onNavigate={navigateEvidence}
                 />
@@ -2628,20 +2621,6 @@ function SpecBuilderWorkspace() {
           )}
         </main>
 
-        {activeView !== "sdlc" &&
-        !loading &&
-        project.canonical &&
-        project.workspace ? (
-          <WorkflowNextStep
-            project={project}
-            busy={Boolean(operation) || reviewAndFixBusy}
-            onNavigate={navigate}
-            onEvidenceNavigate={navigateEvidence}
-            onAction={runAction}
-            onReviewAndFix={() => void reviewAndApplySafeCorrections()}
-            onApprove={() => void openApproval()}
-          />
-        ) : null}
         <footer className="workspace-footer">
           <span>
             <span className="status-dot status-dot--success" />{" "}
@@ -2694,7 +2673,7 @@ function SpecBuilderWorkspace() {
           onConfirm={(input) =>
             runAction("START_NEW_VERSION", {
               ...input,
-              actorDisplayName: persona,
+              actorDisplayName: getLocalIdentity().name ?? "Not recorded",
             })
           }
         />
@@ -2708,10 +2687,8 @@ function SpecBuilderWorkspace() {
             void runAction("APPROVE_PRD", {
               version: project.version,
               confirmed: true,
-              actorId: project.reviewer
-                .toLowerCase()
-                .replaceAll(/[^a-z0-9]+/g, "-"),
-              actorDisplayName: project.reviewer,
+              actorId: getLocalIdentity().id,
+              actorDisplayName: getLocalIdentity().name ?? "Not recorded",
             })
           }
         />
@@ -2746,12 +2723,15 @@ function WorkflowNextStep({
     project.mode === "Live-model mode" &&
     next.kind === "execute" &&
     next.action !== "request-human-review" &&
+    next.action !== "export" &&
     next.id !== "route-human-review";
   const disabled = busy || next.kind === "wait" || modelUnavailable;
   async function follow() {
     if (disabled) return;
     if (next.kind === "execute") {
-      if (next.action === "request-human-review") {
+      if (next.action === "export") {
+        if (await onAction("EXPORT")) onNavigate("exports");
+      } else if (next.action === "request-human-review") {
         if (await onAction("REQUEST_HUMAN_REVIEW"))
           onNavigate("quality-review");
       } else if (next.id === "route-human-review") {
@@ -2796,14 +2776,12 @@ function WorkflowNextStep({
     }
   }
   return (
-    <div className="workflow-next-step" data-testid="workflow-next-step-bar">
-      <span>
-        {project.demoShortcutsEnabled
-          ? ui("Demo example")
-          : ui("Current workflow")}
-      </span>
+    <div
+      className="workflow-next-step-action"
+      data-testid="workflow-next-step-bar"
+    >
       <Button
-        variant={next.id === "review-approval" ? "secondary" : "primary"}
+        variant="primary"
         icon="arrow-right"
         busy={busy}
         disabled={disabled}
@@ -2926,8 +2904,8 @@ function Sidebar({
 }
 
 function Topbar({
-  approvalLoading,
-  onApprove,
+  authorName,
+  onAuthorName,
   onResetDemo,
   project,
   persona,
@@ -2950,8 +2928,8 @@ function Topbar({
   onPersona: (value: string) => void;
   presentationEnabled: boolean;
   onPresentation: () => void;
-  approvalLoading: boolean;
-  onApprove: () => void;
+  authorName: string;
+  onAuthorName: (name: string) => void;
   onResetDemo: () => void;
 }) {
   const ui = useInterfaceText();
@@ -3004,32 +2982,57 @@ function Topbar({
               data-testid="persona-selector"
             >
               <Icon name="user" size={16} />
-              <span>{ui(persona)}</span>
+              <span>
+                {authorName ? `${authorName} / ${persona}` : ui(persona)}
+              </span>
               <Icon name="chevron-down" size={14} />
             </summary>
-            <div
-              className="persona-popover"
-              role="menu"
-              aria-label={ui("Acting role")}
-            >
-              {personas.map((item) => (
-                <button
-                  className={`persona-option ${item === persona ? "persona-option--active" : ""}`}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={item === persona}
-                  key={item}
-                  onClick={(event) => {
-                    onPersona(item);
-                    event.currentTarget
-                      .closest("details")
-                      ?.removeAttribute("open");
-                  }}
-                >
-                  {item === persona ? <Icon name="check" size={14} /> : null}
-                  {ui(item)}
-                </button>
-              ))}
+            <div className="local-author-popover">
+              <div className="local-author-editor">
+                <label htmlFor="local-author-name">
+                  {language === "es"
+                    ? "Tu nombre para el historial"
+                    : "Your name in history"}
+                </label>
+                <input
+                  id="local-author-name"
+                  maxLength={200}
+                  value={authorName}
+                  onChange={(event) => onAuthorName(event.target.value)}
+                  placeholder={
+                    language === "es" ? "No registrado" : "Not recorded"
+                  }
+                />
+                <small>
+                  {language === "es"
+                    ? "Identidad local declarada; no acredita autenticación. El rol no identifica a la persona."
+                    : "Locally declared identity; not authenticated. A role does not identify a person."}
+                </small>
+              </div>
+              <div
+                className="persona-popover"
+                role="menu"
+                aria-label={ui("Acting role")}
+              >
+                {personas.map((item) => (
+                  <button
+                    className={`persona-option ${item === persona ? "persona-option--active" : ""}`}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={item === persona}
+                    key={item}
+                    onClick={(event) => {
+                      onPersona(item);
+                      event.currentTarget
+                        .closest("details")
+                        ?.removeAttribute("open");
+                    }}
+                  >
+                    {item === persona ? <Icon name="check" size={14} /> : null}
+                    {ui(item)}
+                  </button>
+                ))}
+              </div>
             </div>
           </details>
           <DemoSessionMenu disabled={busy} locale={language} />
@@ -3062,23 +3065,6 @@ function Topbar({
               {ui("Reset demonstration")}
             </Button>
           ) : null}
-          {project.workspace?.approvalReady &&
-          !project.findings.some(
-            (finding) =>
-              finding.status === "Open" && finding.humanJudgmentRequired,
-          ) &&
-          project.approval !== "Approved" ? (
-            <Button
-              variant="primary"
-              icon="check"
-              disabled={busy || loading}
-              busy={approvalLoading}
-              onClick={onApprove}
-              data-testid="approve-brd-header"
-            >
-              {ui("Approve")} {artifactLabel}
-            </Button>
-          ) : null}
           <Button
             className="presentation-toggle"
             icon="layers"
@@ -3108,7 +3094,7 @@ function Topbar({
           </Button>
           <Button
             className="create-prd-button"
-            variant={project.workspace?.approvalReady ? "secondary" : "primary"}
+            variant="secondary"
             icon="plus"
             onClick={onNew}
             data-testid="create-prd"
@@ -3122,174 +3108,6 @@ function Topbar({
         </div>
       </div>
     </>
-  );
-}
-
-const journeySteps: Array<{
-  label: string;
-  actor: "AI" | "Human";
-}> = [
-  { label: "Set up", actor: "Human" },
-  { label: "Add sources", actor: "Human" },
-  { label: "Ask questions", actor: "AI" },
-  { label: "Answer & decide", actor: "Human" },
-  { label: "Draft & review", actor: "AI" },
-  { label: `Approve ${artifactLabel}`, actor: "Human" },
-  ...(downstreamDeliveryEnabled
-    ? ([{ label: "Epics & stories", actor: "AI" }] as const)
-    : []),
-];
-
-export function workflowStage(
-  state: string,
-  context?: {
-    hasPrd?: boolean;
-    approval?: string;
-    jiraCount?: number;
-  },
-): number {
-  if (
-    ["APPROVED", "EXPORTED", "JIRA_DRY_RUN", "JIRA_PUBLISHED"].includes(state)
-  )
-    return downstreamDeliveryEnabled ? 6 : 5;
-  if (state === "HUMAN_REVIEW") return 5;
-  if (
-    [
-      "READY_TO_GENERATE",
-      "GENERATING",
-      "GENERATED",
-      "DETERMINISTIC_VALIDATION",
-      "MODEL_REVIEW",
-      "REVISION_REQUIRED",
-      "REVISING",
-      "FINAL_VALIDATION",
-    ].includes(state)
-  )
-    return 4;
-  if (state === "BLOCKED") {
-    if (context?.approval === "Approved" || (context?.jiraCount ?? 0) > 0)
-      return downstreamDeliveryEnabled ? 6 : 5;
-    return context?.hasPrd ? 4 : 3;
-  }
-  if (state === "FAILED") return context?.hasPrd ? 4 : 3;
-  if (state === "CLARIFICATION_REQUIRED") return 3;
-  if (state === "READINESS_ANALYZED") return 2;
-  if (state === "SOURCES_INGESTED") return 1;
-  return 0;
-}
-
-export function workflowStepDestination(index: number, hasPrd: boolean): View {
-  if (index === 0) return "project-setup";
-  if (index === 1) return "sources";
-  if (index === 2 || index === 3) return "readiness";
-  if (index === 4) return hasPrd ? "quality-review" : "readiness";
-  if (index === 5) return "quality-review";
-  return downstreamDeliveryEnabled ? "jira-backlog" : "prd-workspace";
-}
-
-export function workflowStepSelection(
-  view: View,
-  current: number,
-  hasPrd: boolean,
-  preferredStep: number | null = null,
-): number | null {
-  if (
-    preferredStep !== null &&
-    journeySteps[preferredStep] &&
-    preferredStep <= current &&
-    workflowStepDestination(preferredStep, hasPrd) === view
-  )
-    return preferredStep;
-
-  const step =
-    view === "project-setup"
-      ? 0
-      : view === "sources"
-        ? 1
-        : view === "readiness"
-          ? current <= 2
-            ? 2
-            : 3
-          : view === "prd-workspace"
-            ? 4
-            : view === "quality-review"
-              ? current >= 5
-                ? 5
-                : 4
-              : view === "jira-backlog" && downstreamDeliveryEnabled
-                ? 6
-                : view === "dashboard"
-                  ? current
-                  : null;
-  return step !== null && step <= current ? step : null;
-}
-
-function WorkflowJourney({
-  activeView,
-  selectedStep,
-  project,
-  onNavigate,
-}: {
-  activeView: View;
-  selectedStep: number | null;
-  project: DemoProject;
-  onNavigate: (view: View, step: number) => void;
-}) {
-  const ui = useInterfaceText();
-  const current = workflowStage(project.state, {
-    hasPrd: project.hasPrd,
-    approval: project.approval,
-    jiraCount: project.jira.length,
-  });
-  const selected = workflowStepSelection(
-    activeView,
-    current,
-    project.hasPrd,
-    selectedStep,
-  );
-  return (
-    <nav
-      className="workflow-journey workflow-journey--phases"
-      aria-label={ui(`${artifactLabel} workflow`)}
-    >
-      {(["definition", "requirements"] as const).map((phase) => (
-        <div className="workflow-journey__phase" key={phase}>
-          <span>
-            {ui(
-              phase === "definition"
-                ? "Ideation & definition"
-                : "Requirements generation & review",
-            )}
-          </span>
-          <div>
-            {journeySteps.map((step, index) =>
-              (index < 4 ? "definition" : "requirements") !== phase ? null : (
-                <button
-                  type="button"
-                  className={`workflow-journey__step ${index < current ? "workflow-journey__step--done" : ""} ${index === selected ? "workflow-journey__step--active" : ""}`}
-                  aria-current={index === selected ? "page" : undefined}
-                  disabled={index > current}
-                  title={
-                    index > current
-                      ? ui("Complete the current workflow step first.")
-                      : ui(`Open ${step.label}`)
-                  }
-                  onClick={() =>
-                    onNavigate(
-                      workflowStepDestination(index, project.hasPrd),
-                      index,
-                    )
-                  }
-                  key={`${step.actor}-${step.label}`}
-                >
-                  {ui(step.label)}
-                </button>
-              ),
-            )}
-          </div>
-        </div>
-      ))}
-    </nav>
   );
 }
 
@@ -3528,7 +3346,13 @@ function ApprovalDialog({
             {ui(" open findings ")}
           </span>
           <span>
-            <Icon name="user" size={16} /> {displayMetadata(project.reviewer)}
+            <Icon name="user" size={16} /> {ui("Configured reviewer")}:{" "}
+            {displayMetadata(project.reviewer)}
+          </span>
+          <span>
+            {ui("Recorded author")}:{" "}
+            {getLocalIdentity().name ?? ui("Not recorded")} /{" "}
+            {getLocalIdentity().role ?? ui("Not recorded")}
           </span>
           <span>
             <Icon name="shield" size={16} /> {ui(" Quality score")}{" "}
@@ -3799,28 +3623,6 @@ function DashboardScreen({
   const [reviewQueue, setReviewQueue] = useState<
     "requirements" | "findings" | null
   >(null);
-  const dashboardStage = workflowStage(project.state, {
-    hasPrd: project.hasPrd,
-    approval: project.approval,
-    jiraCount: project.jira.length,
-  });
-  const completion = project.workspace
-    ? Math.round(
-        (project.workspace.stages.filter((stage) => stage.status === "complete")
-          .length /
-          project.workspace.stages.length) *
-          100,
-      )
-    : Math.round((dashboardStage / (journeySteps.length - 1)) * 100);
-  const dashboardStages = [
-    "Setup",
-    "Sources",
-    "Agent questions",
-    "Human answers",
-    `${artifactLabel} & review`,
-    "Requirements owner sign-off",
-    ...(downstreamDeliveryEnabled ? ["Epics & stories"] : []),
-  ];
   const chunkCount = project.sources.reduce(
     (total, source) => total + source.chunks,
     0,
@@ -3935,36 +3737,6 @@ function DashboardScreen({
                 : ui("Local workspace / Human approval required")}
             </small>
           </div>
-        </div>
-        <div className="hero-progress">
-          <div className="hero-progress__label">
-            <span>{ui("Workflow progress")}</span>
-            <strong>{completion}%</strong>
-          </div>
-          <ProgressBar value={completion} label={ui("Workflow progress")} />
-          <ol className="stage-strip" aria-label={ui("Workflow stages")}>
-            {dashboardStages.map((stage, index) => (
-              <li
-                className={
-                  index < dashboardStage
-                    ? "stage-strip__done"
-                    : index === dashboardStage
-                      ? "stage-strip__active"
-                      : undefined
-                }
-                key={stage}
-              >
-                <span>
-                  {index < dashboardStage ? (
-                    <Icon name="check" size={12} />
-                  ) : (
-                    index + 1
-                  )}
-                </span>
-                {ui(stage)}
-              </li>
-            ))}
-          </ol>
         </div>
       </Card>
 
@@ -4433,7 +4205,7 @@ function SourcesScreen({
               </Button>
             ) : null}
             <Button
-              variant="primary"
+              variant="secondary"
               icon="sparkle"
               busy={busy === "RUN_READINESS"}
               onClick={() => void continueToDiscovery()}
@@ -4997,6 +4769,7 @@ function ReadinessScreen({
       | "Not applicable"
       | "Continue with assumption" = "Answered",
     question = activeQuestion,
+    proposalEventId?: string,
   ) {
     if (!question || !response.trim()) return false;
     const saved = await onAction("ANSWER_CLARIFICATION", {
@@ -5004,8 +4777,9 @@ function ReadinessScreen({
       ...(demoPrefill?.questionId === question.id ? { demoFixture: true } : {}),
       answer: response.trim(),
       disposition,
-      actorId: persona.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
-      actorDisplayName: persona,
+      ...(proposalEventId ? { proposalEventId } : {}),
+      actorId: getLocalIdentity().id,
+      actorDisplayName: getLocalIdentity().name ?? "Not recorded",
     });
     if (saved) setSelectedQuestionId(null);
     return saved;
@@ -5041,6 +4815,8 @@ function ReadinessScreen({
     if (!text) throw new Error("The AI agent returned an empty suggestion.");
     return {
       text,
+      proposalEventId:
+        readString(suggestion, ["proposalEventId"], "") || undefined,
       basis:
         rawBasis === "Source-backed"
           ? ("Source-backed" as const)
@@ -5061,8 +4837,8 @@ function ReadinessScreen({
     if (
       !(await onAction("OVERRIDE_BLOCKER", {
         rationale,
-        actorId: persona.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
-        actorDisplayName: persona,
+        actorId: getLocalIdentity().id,
+        actorDisplayName: getLocalIdentity().name ?? "Not recorded",
       }))
     )
       return;
@@ -5517,8 +5293,8 @@ function ReadinessScreen({
             sources={project.sources}
             disabled={Boolean(busy) || project.hasPrd}
             onSuggest={() => requestAiSuggestion(currentQuestion)}
-            onSend={(text, disposition) =>
-              sendAnswer(text, disposition, currentQuestion)
+            onSend={(text, disposition, proposalEventId) =>
+              sendAnswer(text, disposition, currentQuestion, proposalEventId)
             }
           />
         ) : null}
@@ -5574,8 +5350,8 @@ function ReadinessScreen({
         onSave={(input) =>
           onAction("RESOLVE_INTAKE_BLOCKER", {
             ...input,
-            actorId: persona.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
-            actorDisplayName: persona,
+            actorId: getLocalIdentity().id,
+            actorDisplayName: getLocalIdentity().name ?? "Not recorded",
           })
         }
         onStartNewVersion={onStartNewVersion}
@@ -5854,7 +5630,6 @@ function PrdWorkspaceScreen({
   onAction,
   onNavigate,
   onSaveRecord,
-  persona,
   reviewTarget,
   onStartNewVersion,
 }: ScreenProps) {
@@ -6129,7 +5904,7 @@ function PrdWorkspaceScreen({
           key={currentVersion.versionId}
           versionId={currentVersion.versionId}
           sectionId={null}
-          actorDisplayName={persona}
+          actorDisplayName={getLocalIdentity().name ?? "Not recorded"}
           feedback={project.draftFeedback}
           disabled={Boolean(busy)}
           onSave={(input) => onSaveRecord("feedback", input)}
@@ -6554,7 +6329,9 @@ function PrdWorkspaceScreen({
                       key={`${currentVersion.versionId}-${section.id}`}
                       versionId={currentVersion.versionId}
                       sectionId={section.id}
-                      actorDisplayName={persona}
+                      actorDisplayName={
+                        getLocalIdentity().name ?? "Not recorded"
+                      }
                       feedback={project.draftFeedback}
                       disabled={Boolean(busy)}
                       onSave={(input) => onSaveRecord("feedback", input)}
@@ -7069,7 +6846,6 @@ function QualityReviewScreen({
   operationError,
   project,
   busy,
-  persona,
   onAction,
   onApprove,
   onNavigate,
@@ -7280,8 +7056,8 @@ function QualityReviewScreen({
     const saved = await onAction("OVERRIDE_BLOCKER", {
       findingId: finding.id,
       rationale,
-      actorId: persona.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-"),
-      actorDisplayName: persona,
+      actorId: getLocalIdentity().id,
+      actorDisplayName: getLocalIdentity().name ?? "Not recorded",
     });
     if (saved) closeHumanDecision();
     return saved;
@@ -8567,7 +8343,12 @@ function ExportsScreen({ project, onNavigate }: ScreenProps) {
   );
 }
 
-function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
+function RunHistoryScreen({
+  project,
+  busy,
+  onStartNewVersion,
+  onNavigate,
+}: ScreenProps) {
   const ui = useInterfaceText();
   const [run, setRun] = useState<RunItem | null>(project.runs[0] ?? null);
   const tokenTotal = project.runs.reduce(
@@ -8703,6 +8484,10 @@ function RunHistoryScreen({ project, busy, onStartNewVersion }: ScreenProps) {
         versions={project.prdVersions}
         feedback={project.draftFeedback}
         archives={project.intakeArchives}
+        auditEvents={project.canonical?.auditEvents}
+        onInspectDecisions={(versionId) =>
+          onNavigate("traceability", { decisionVersionId: versionId })
+        }
       />
 
       <div className="observability-grid">

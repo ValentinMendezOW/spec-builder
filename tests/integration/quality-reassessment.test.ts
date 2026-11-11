@@ -230,6 +230,17 @@ describe.sequential("quality reassessment of saved drafts", () => {
     expect(reviewed.prd).toEqual(project.prd);
     expect(reviewed.prdVersions).toEqual(project.prdVersions);
     expect(reviewed.approvals).toEqual([]);
+    const reviewEvent = reviewed.auditEvents.findLast(
+      (event) => event.newState === "MODEL_REVIEW",
+    );
+    const reviewedVersion = reviewed.prdVersions.findLast(
+      (version) => version.version === reviewed.prd!.version,
+    )!;
+    // A real-clock decision entry can follow future-dated demo events in the
+    // journal. The actual review must still be dated after its saved version.
+    expect(Date.parse(reviewEvent!.timestamp)).toBeGreaterThanOrEqual(
+      Date.parse(reviewedVersion.timestamp),
+    );
     expect(projectWorkspace(reviewed).quality.status).toBe("reviewed");
   });
 

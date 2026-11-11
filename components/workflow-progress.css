@@ -1,6 +1,6 @@
 .workflow-progress-summary {
-  margin: 0 0 28px;
-  padding: 20px 24px;
+  margin: 0 0 18px;
+  padding: 14px 18px;
   border: 1px solid var(--border, var(--bbva-border-strong));
   border-radius: var(--bbva-radius-panel);
   background: var(--bbva-surface);
@@ -10,7 +10,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 20px;
 }
 .workflow-progress-summary ol {
   display: flex;
@@ -224,81 +224,6 @@
   border-radius: var(--bbva-radius-control);
   background: var(--bbva-surface);
 }
-.experience-phases {
-  margin-bottom: 18px;
-}
-.experience-phases__choices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border: 1px solid var(--bbva-border);
-  background: var(--bbva-surface);
-}
-.experience-phases__choices > button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 15px;
-  border: 0;
-  border-left: 3px solid transparent;
-  background: transparent;
-  color: var(--bbva-muted);
-  text-align: left;
-  min-width: 0;
-}
-.experience-phases__choices > button + button {
-  border-inline-start: 1px solid var(--bbva-border);
-}
-.experience-phases__choices > button[data-current="true"] {
-  background: var(--bbva-info-bg);
-  color: var(--bbva-navy);
-}
-.experience-phases__choices > button[aria-current="location"] {
-  box-shadow: inset 3px 0 var(--bbva-action);
-}
-.experience-phases__choices small {
-  display: block;
-  font-size: 11px;
-  margin-top: 4px;
-}
-.experience-phases__number {
-  font-size: 18px;
-  font-weight: var(--bbva-weight-medium);
-}
-.experience-phases__selected {
-  margin-left: auto;
-  font-size: 10px;
-  color: var(--bbva-action);
-}
-.experience-phases > p {
-  margin: 7px 0 0;
-  font-size: 11px;
-  color: var(--bbva-muted);
-}
-.workflow-journey.workflow-journey--phases {
-  align-items: stretch;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-.workflow-journey__phase {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.workflow-journey__phase > span {
-  display: block;
-  color: var(--bbva-muted);
-  font-size: 10px;
-  padding: 0 6px 4px;
-}
-.workflow-journey__phase > div {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.experience-phases :focus-visible,
-.saved-content-language :focus-visible {
-  outline: 3px solid var(--bbva-focus);
-  outline-offset: 2px;
-}
 .generation-boundary {
   margin: 0;
   padding: 16px 20px;
@@ -318,13 +243,6 @@
   font-size: 16px;
 }
 @media (max-width: 700px) {
-  .experience-phases__choices {
-    grid-template-columns: 1fr;
-  }
-  .experience-phases__choices > button + button {
-    border-inline-start: 0;
-    border-top: 1px solid var(--bbva-border);
-  }
   .generation-boundary {
     align-items: stretch;
     flex-direction: column;
@@ -399,4 +317,67 @@
 .clarification-batch :focus-visible {
   outline: 3px solid var(--bbva-focus);
   outline-offset: 3px;
+}
+
+.workflow-progress-summary__meter {
+  display: grid;
+  gap: 8px;
+  flex: 1 1 280px;
+  min-width: 0;
+  font-size: 14px;
+}
+.workflow-progress-summary progress {
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  border: 0;
+  background: var(--bbva-border);
+  accent-color: var(--bbva-action);
+}
+.workflow-progress-summary progress::-webkit-progress-bar {
+  background: var(--bbva-border);
+}
+.workflow-progress-summary progress::-webkit-progress-value {
+  background: var(--bbva-action);
+}
+.workflow-progress-summary progress::-moz-progress-bar {
+  background: var(--bbva-action);
+}
+.workflow-progress-summary__completed {
+  font-size: 11px;
+  color: var(--bbva-muted);
+}
+.workflow-progress-summary__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+.workflow-progress-summary details > ol {
+  margin-top: 14px;
+}
+.workflow-next-step-action {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.workflow-next-step-action .button {
+  white-space: normal;
+  text-align: start;
+}
+@media (max-width: 1000px) {
+  .workflow-progress-summary__meter {
+    flex-basis: auto;
+    width: 100%;
+  }
+}
+
+.workflow-progress-summary .button--quiet {
+  min-height: 28px;
+  max-width: 100%;
+  padding: 2px 6px;
+  font-size: inherit;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
 }

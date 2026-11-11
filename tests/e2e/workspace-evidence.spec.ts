@@ -251,6 +251,7 @@ test("quality recommendations and persisted language retain evidence, human gate
   const generated = await generateDemo(request);
   await openView(page, "dashboard");
   const progress = page.getByTestId("persisted-workflow-progress");
+  await page.getByTestId("workflow-gaps").locator(":scope > summary").click();
   await expect(progress.locator('[aria-current="page"]')).toContainText(
     "Quality review",
   );

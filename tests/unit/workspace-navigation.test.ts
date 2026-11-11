@@ -1,7 +1,10 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { createDemoProject } from "@/fixtures/demo-project";
+import {
+  createDemoProject,
+  createDemoStarterProject,
+} from "@/fixtures/demo-project";
 import { WorkflowProgress } from "@/components/WorkflowProgress";
 import { projectWorkspace } from "@/lib/ux/workspace";
 import {
@@ -60,7 +63,7 @@ describe("workspace stage navigation", () => {
         language: "es",
         onNavigate: () => {},
         onStage: () => {},
-        onExport: () => {},
+        action: null,
         project,
       }),
     );
@@ -70,6 +73,67 @@ describe("workspace stage navigation", () => {
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     expect(html).toContain(`data-current-stage="${before.currentStage}"`);
     expect(html).toContain("Bloqueadas hasta aprobar la versión exacta");
+    expect(html).toContain('value="2"');
+    expect(html).toContain("Paso 3 de 5 / Revisión de calidad");
+    expect(html.match(/<progress/g)).toHaveLength(1);
+    expect(html).toContain('<details data-testid="workflow-gaps">');
+    expect(html).not.toContain("workflow-journey");
     expect(workspace).toEqual(before);
   });
+  it("keeps completed-stage progress stable while an operation runs or fails", () => {
+    const project = createDemoProject();
+    const workspace = projectWorkspace(project);
+    const render = (busy: boolean) =>
+      renderToStaticMarkup(
+        createElement(WorkflowProgress, {
+          workspace,
+          selectedStage: "quality",
+          language: "en",
+          action: null,
+          onNavigate: () => {},
+          onStage: () => {},
+          project,
+          busy,
+        }),
+      );
+    const running = render(true);
+    expect(running).toContain("Operation in progress.");
+    expect(running).toContain('value="2"');
+    project.workflowRuns.at(-1)!.state = "FAILED";
+    const failed = render(false);
+    expect(failed).toContain(
+      "The operation stopped. Your saved work is preserved.",
+    );
+    expect(failed).toContain('value="2"');
+  });
+  it.each([
+    [1, "1 pending item before drafting.", "1 pendiente antes de redactar."],
+    [2, "2 pending items before drafting.", "2 pendientes antes de redactar."],
+  ] as const)(
+    "uses singular and plural blocker copy for %i items",
+    (count, en, es) => {
+      const project = createDemoStarterProject();
+      project.sources = [];
+      const workspace = projectWorkspace(project);
+      workspace.draftPrerequisites = workspace.draftPrerequisites.slice(
+        0,
+        count,
+      );
+      for (const language of ["en", "es"] as const) {
+        const html = renderToStaticMarkup(
+          createElement(WorkflowProgress, {
+            workspace,
+            selectedStage: "discovery",
+            language,
+            action: null,
+            onNavigate: () => {},
+            onStage: () => {},
+            project,
+          }),
+        );
+        expect(html).toContain(language === "en" ? en : es);
+        expect(html).toContain('class="button button--quiet"');
+      }
+    },
+  );
 });

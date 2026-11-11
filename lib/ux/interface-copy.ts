@@ -3,6 +3,80 @@ import type { UiLanguage } from "@/lib/ux/language";
 
 /** Only explicitly authored interface strings are translated; evidence is never translated. */
 const spanish: Record<string, string> = {
+  "The model proposal request failed; no human decision was recorded.":
+    "La solicitud de propuesta del modelo falló; no se registró ninguna decisión humana.",
+  "Retry requires a new request identifier; the failed request does not repeat the model call.":
+    "Para volver a intentarlo se necesita una solicitud nueva; la solicitud fallida no repite la llamada al modelo.",
+  "The previous model attempt failed. Start a new request to retry.":
+    "El intento anterior del modelo falló. Inicia una solicitud nueva para volver a intentarlo.",
+  "Invalid local author declaration.":
+    "La identidad local declarada no es válida.",
+  "This request identifier was already used for a different change.":
+    "Esta solicitud ya se utilizó para un cambio distinto. Vuelve a cargar antes de intentarlo.",
+  "This proposal request has already completed. Consult its recorded decision before requesting another proposal.":
+    "Esta propuesta ya se preparó. Consulta el registro antes de solicitar otra.",
+  "The accepted proposal must belong to the reviewed item.":
+    "La propuesta aceptada debe corresponder al elemento revisado.",
+  "The accepted proposal must belong to the reviewed questions.":
+    "La propuesta aceptada debe corresponder a las preguntas revisadas.",
+  "This project changed while the decision was being recorded. Reload it before retrying.":
+    "El proyecto cambió mientras se registraba la decisión. Vuelve a cargar antes de intentarlo.",
+  "Recorded audit history is immutable.":
+    "El historial registrado no se puede modificar.",
+  "Configured reviewer": "Responsable de revisión configurado",
+  "Recorded author": "Autor registrado",
+  "Requested a workflow operation.": "Se solicitó una operación del flujo.",
+  "Deferred a clarification with a recorded explanation.":
+    "Se aplazó una aclaración con un motivo registrado.",
+  "Recorded a clarification response.":
+    "Se registró una respuesta de aclaración.",
+  "Recorded a source-conflict resolution.":
+    "Se registró la resolución de un conflicto de fuentes.",
+  "Recorded a human decision on quality findings.":
+    "Se registró una decisión humana sobre hallazgos de calidad.",
+  "Authorized drafting with unresolved decisions retained.":
+    "Se autorizó la redacción sin resolver las decisiones pendientes.",
+  "Edited the canonical draft.": "Se editó el borrador canónico.",
+  "Started a new review cycle while retaining prior decisions.":
+    "Se inició un nuevo ciclo de revisión conservando las decisiones anteriores.",
+  "Changed the language for the next document.":
+    "Se cambió el idioma del próximo documento.",
+  "Explicitly approved the exact document version.":
+    "Se aprobó explícitamente la versión exacta del documento.",
+  "Recorded a participant contribution or its status.":
+    "Se registró una aportación de participante o su estado.",
+  "Recorded feedback on a draft version.":
+    "Se registró un comentario sobre una versión del borrador.",
+  "Requested source and readiness analysis.":
+    "Se solicitó el análisis de fuentes y preparación.",
+  "Requested generation of the canonical draft.":
+    "Se solicitó la generación del borrador canónico.",
+  "Requested review of the current document.":
+    "Se solicitó la revisión del documento actual.",
+  "Requested supported corrections to the draft.":
+    "Se solicitaron correcciones respaldadas del borrador.",
+  "Export completed.": "Preparación de archivos completada.",
+  "Export failed.": "No se pudieron preparar los archivos.",
+  "Exported the approved document.": "Se exportó el documento aprobado.",
+  "Explicitly accepted an AI-assisted proposal as a human response.":
+    "Se aceptó explícitamente una propuesta de IA como respuesta humana.",
+  "Added source material to the current intake.":
+    "Se agregaron fuentes al contexto actual.",
+  "Prepared an AI proposal for a clarification; no human decision recorded.":
+    "Se preparó una propuesta de IA para una aclaración; no se registró una decisión humana.",
+  "Explicitly confirmed a batch of reviewed clarification responses.":
+    "Se confirmó explícitamente un lote de respuestas de aclaración revisadas.",
+  "Prepared AI proposals for pending clarifications; no human decisions recorded.":
+    "Se prepararon propuestas de IA para las aclaraciones pendientes; no se registraron decisiones humanas.",
+  "Each proposal requires explicit human review and acceptance.":
+    "Cada propuesta requiere revisión y aceptación humana explícitas.",
+  "The proposal requires explicit human review and acceptance.":
+    "La propuesta requiere revisión y aceptación humana explícitas.",
+  "The individual responses and disposition reasons are retained in the linked canonical snapshot.":
+    "Las respuestas individuales y sus motivos se conservan en la copia canónica vinculada.",
+  "Source inclusion requested; source authority and content remain subject to review.":
+    "Se solicitó incluir la fuente; su autoridad y contenido siguen sujetos a revisión.",
+  "No additional rationale recorded.": "No se registró un motivo adicional.",
   "SDLC process": "Proceso SDLC",
   "Current workflow": "Flujo actual",
   "The current questions or sources do not match the curated demo example. Review them individually or reset the demonstration.":

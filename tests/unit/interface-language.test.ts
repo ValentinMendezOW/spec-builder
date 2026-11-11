@@ -51,6 +51,8 @@ describe("interface language remains separate from preserved artifacts", () => {
       "Revisa los bloqueos antes de autorizar un borrador del BRD",
     ],
     ["Run Readiness completed.", "Análisis de fuentes: completado."],
+    ["Export completed.", "Preparación de archivos completada."],
+    ["Export failed.", "No se pudieron preparar los archivos."],
     [
       "Deferred pending confirmation from Product Owner.",
       "Aplazada hasta la confirmación de Product Owner.",

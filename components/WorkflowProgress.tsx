@@ -1,60 +1,14 @@
 "use client";
 
-import type {
-  WorkspaceState,
-  WorkspaceAction,
-  WorkspaceGap,
-} from "@/lib/ux/workspace-schema";
+import type { WorkspaceState, WorkspaceGap } from "@/lib/ux/workspace-schema";
 import type { TraceabilityTarget } from "@/lib/ux/traceability";
 import { tr, type UiLanguage } from "@/lib/ux/language";
+import type { ReactNode } from "react";
 import type { CanonicalProject } from "@/lib/schemas";
 import { gapResponsibility } from "@/lib/ux/gap-responsibility";
 import { interfaceText } from "@/lib/ux/interface-copy";
 import { artifactLabel } from "@/lib/product-scope";
 import "@/components/workflow-progress.css";
-
-const actionLabels: Record<WorkspaceAction["code"], [string, string]> = {
-  "add-source": ["Add source evidence", "Añadir evidencia"],
-  "run-discovery": [
-    "Compare the request with sources",
-    "Contrastar la solicitud con las fuentes",
-  ],
-  "resolve-conflict": [
-    "Resolve conflicting input",
-    "Resolver aportaciones contradictorias",
-  ],
-  "answer-question": [
-    "Answer the missing-information question",
-    "Responder la pregunta pendiente",
-  ],
-  "request-contribution": [
-    "Collect stakeholder input",
-    "Recopilar aportaciones",
-  ],
-  "attach-evidence": [
-    "Review unsupported evidence",
-    "Revisar evidencia sin respaldo",
-  ],
-  "complete-section": [
-    "Complete the BRD section",
-    "Completar la sección del BRD",
-  ],
-  "improve-acceptance": [
-    "Improve acceptance criteria",
-    "Mejorar los criterios de aceptación",
-  ],
-  "resolve-finding": ["Review the finding", "Revisar el hallazgo"],
-  "run-review": ["Review the current version", "Evaluar la versión actual"],
-  "draft-document": [
-    "Create the first BRD draft",
-    "Crear el primer borrador del BRD",
-  ],
-  "human-approval": [
-    "Review and approve this version",
-    "Revisar y aprobar esta versión",
-  ],
-  "export-document": ["Open approved exports", "Abrir exportaciones aprobadas"],
-};
 
 export function WorkflowProgress({
   workspace,
@@ -62,7 +16,8 @@ export function WorkflowProgress({
   language,
   onNavigate,
   onStage,
-  onExport,
+  action,
+  busy = false,
   project,
 }: {
   workspace: WorkspaceState;
@@ -70,7 +25,8 @@ export function WorkflowProgress({
   language: UiLanguage;
   onNavigate: (target: TraceabilityTarget) => void;
   onStage: (stage: WorkspaceState["currentStage"]) => void;
-  onExport: () => void;
+  action: ReactNode;
+  busy?: boolean;
   project?: CanonicalProject;
 }) {
   const labels = {
@@ -86,11 +42,23 @@ export function WorkflowProgress({
     upcoming: tr(language, "Upcoming", "Próximo"),
     blocked: tr(language, "Needs attention", "Requiere atención"),
   };
-  function openAction(action: WorkspaceAction) {
-    if (action.code === "export-document") onExport();
-    else if (action.code === "draft-document") onStage("discovery");
-    else onNavigate(action.target);
-  }
+  const completed = workspace.progress.completedStages;
+  const percent = workspace.progress.percent;
+  const currentIndex = workspace.stages.findIndex(
+    (stage) => stage.id === workspace.currentStage,
+  );
+  const failed = project?.workflowRuns.at(-1)?.state === "FAILED";
+  const activeBlockers =
+    workspace.currentStage === "discovery" ||
+    workspace.currentStage === "drafting"
+      ? workspace.draftPrerequisites
+      : workspace.approvalBlockers;
+  const blocker = activeBlockers[0];
+  const stepLabel = tr(
+    language,
+    `Step ${currentIndex + 1} of 5 / ${labels[workspace.currentStage]}`,
+    `Paso ${currentIndex + 1} de 5 / ${labels[workspace.currentStage]}`,
+  );
   const gapLabel = (gap: WorkspaceGap) =>
     ({
       source: tr(
@@ -133,6 +101,82 @@ export function WorkflowProgress({
       )}
     >
       <div className="workflow-progress-summary__top">
+        <div className="workflow-progress-summary__meter">
+          <strong data-testid="workflow-stage-label">{stepLabel}</strong>
+          <progress
+            max={5}
+            value={completed}
+            aria-label={tr(
+              language,
+              "Completed workflow stages",
+              "Etapas del flujo completadas",
+            )}
+            aria-valuetext={tr(
+              language,
+              `${completed} of 5 stages completed`,
+              `${completed} de 5 etapas completadas`,
+            )}
+          />
+          <span className="workflow-progress-summary__completed">
+            {tr(
+              language,
+              `${completed} of 5 completed`,
+              `${completed} de 5 completados`,
+            )}{" "}
+            / {percent}%
+          </span>
+        </div>
+        {action}
+      </div>
+      {busy ? (
+        <p className="workflow-progress-summary__status" role="status">
+          <span className="spinner" aria-hidden="true" />
+          {tr(
+            language,
+            "Operation in progress. Completed stages remain unchanged until its result is saved.",
+            "Operación en curso. Las etapas completadas no cambian hasta guardar el resultado.",
+          )}
+        </p>
+      ) : failed ? (
+        <p className="workflow-progress-summary__status" role="status">
+          {tr(
+            language,
+            "The operation stopped. Your saved work is preserved.",
+            "La operación se detuvo. Tu trabajo guardado se conserva.",
+          )}
+          <button
+            type="button"
+            className="button button--quiet"
+            onClick={() => onStage(workspace.currentStage)}
+          >
+            {tr(language, "Review and continue", "Revisar y continuar")}
+          </button>
+        </p>
+      ) : blocker ? (
+        <p className="workflow-progress-summary__status">
+          {tr(
+            language,
+            `${activeBlockers.length} pending ${activeBlockers.length === 1 ? "item" : "items"} before ${workspace.currentStage === "discovery" || workspace.currentStage === "drafting" ? "drafting" : "approval"}.`,
+            `${activeBlockers.length} ${activeBlockers.length === 1 ? "pendiente" : "pendientes"} antes de ${workspace.currentStage === "discovery" || workspace.currentStage === "drafting" ? "redactar" : "aprobar"}.`,
+          )}
+          <button
+            type="button"
+            className="button button--quiet"
+            onClick={() => onNavigate(blocker.target)}
+          >
+            {tr(language, "Resolve pending item", "Resolver pendiente")}
+          </button>
+        </p>
+      ) : null}
+      <details data-testid="workflow-gaps">
+        <summary>
+          {tr(
+            language,
+            "Stages, completeness and pending items",
+            "Etapas, completitud y pendientes",
+          )}{" "}
+          / {workspace.gaps.length}
+        </summary>
         <ol aria-label={tr(language, "Main stages", "Etapas principales")}>
           {workspace.stages.map((stage, index) => (
             <li key={stage.id}>
@@ -154,51 +198,32 @@ export function WorkflowProgress({
             </li>
           ))}
         </ol>
-        {workspace.nextAction ? (
-          <button
-            type="button"
-            className="button button--primary"
-            data-testid="workflow-next-action"
-            onClick={() => openAction(workspace.nextAction!)}
-          >
+        <div className="workflow-progress-summary__counts">
+          <span>
             {tr(
               language,
-              ...actionLabels[workspace.nextAction.code],
+              "Required BRD sections",
+              "Secciones obligatorias del BRD",
             ).replaceAll("BRD", artifactLabel)}
-          </button>
-        ) : null}
-      </div>
-      <div className="workflow-progress-summary__counts">
-        <span>
-          {tr(
-            language,
-            "Required BRD sections",
-            "Secciones obligatorias del BRD",
-          ).replaceAll("BRD", artifactLabel)}
-          :{" "}
-          <strong>
-            {workspace.documentCompleteness.completed}/
-            {workspace.documentCompleteness.total}
-          </strong>
-        </span>
-        <span>
-          {tr(
-            language,
-            "Requirements with exact evidence and observable criteria",
-            "Requisitos con evidencia exacta y criterios verificables",
-          )}
-          :{" "}
-          <strong>
-            {workspace.requirementCompleteness.completed}/
-            {workspace.requirementCompleteness.total}
-          </strong>
-        </span>
-      </div>
-      <details data-testid="workflow-gaps">
-        <summary>
-          {tr(language, "What still needs attention", "Qué requiere atención")}{" "}
-          / {workspace.gaps.length}
-        </summary>
+            :{" "}
+            <strong>
+              {workspace.documentCompleteness.completed}/
+              {workspace.documentCompleteness.total}
+            </strong>
+          </span>
+          <span>
+            {tr(
+              language,
+              "Requirements with exact evidence and observable criteria",
+              "Requisitos con evidencia exacta y criterios verificables",
+            )}
+            :{" "}
+            <strong>
+              {workspace.requirementCompleteness.completed}/
+              {workspace.requirementCompleteness.total}
+            </strong>
+          </span>
+        </div>
         <p>
           {tr(
             language,
@@ -240,7 +265,7 @@ export function WorkflowProgress({
                 <li key={`${gap.kind}-${gap.id}`}>
                   <button
                     type="button"
-                    className="text-button"
+                    className="button button--quiet"
                     onClick={() => onNavigate(gap.target)}
                   >
                     {gapLabel(gap)}
@@ -281,7 +306,7 @@ export function WorkflowProgress({
                           /{" "}
                           <button
                             type="button"
-                            className="text-button"
+                            className="button button--quiet"
                             onClick={() =>
                               onNavigate({
                                 kind: "stakeholder",
@@ -302,7 +327,7 @@ export function WorkflowProgress({
                   {owner?.references.map((reference) => (
                     <button
                       type="button"
-                      className="text-button"
+                      className="button button--quiet"
                       key={`${reference.documentId}-${reference.chunkId}-${reference.shortEvidenceSnippet}`}
                       onClick={() =>
                         onNavigate({

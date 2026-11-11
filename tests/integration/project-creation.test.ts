@@ -42,7 +42,16 @@ describe.sequential("project creation API", () => {
     const created = await createProject(
       new Request("http://localhost/api/projects", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          "x-specbuilder-actor": encodeURIComponent(
+            JSON.stringify({
+              id: "local-creator",
+              name: "Ana Rivera",
+              role: "App Owner",
+            }),
+          ),
+        },
         body: JSON.stringify(validInput),
       }),
     );
@@ -62,6 +71,14 @@ describe.sequential("project creation API", () => {
       data: {
         id: projectId,
         state: "DRAFT_INTAKE",
+        auditEvents: [
+          expect.objectContaining({
+            actorId: "local-creator",
+            actorDisplayName: "Ana Rivera",
+            actorRole: "App Owner",
+            identityKind: "local-declared",
+          }),
+        ],
         metadata: {
           projectId,
           name: "Customer consent PRD",

@@ -1,6 +1,9 @@
 "use client";
 
-import { useInterfaceText } from "@/components/InterfaceLanguage";
+import {
+  useInterfaceLanguage,
+  useInterfaceText,
+} from "@/components/InterfaceLanguage";
 
 import { useState } from "react";
 
@@ -9,7 +12,8 @@ import {
   visibleArtifactTitle,
   visibleSectionTitle,
 } from "@/lib/product-scope";
-import type { CanonicalProject, PRDVersion } from "@/lib/schemas";
+import type { AuditEvent, CanonicalProject, PRDVersion } from "@/lib/schemas";
+import { recordedVersionActor } from "@/lib/ux/decision-history";
 import {
   comparePrdVersions,
   type SectionVersionChange,
@@ -69,12 +73,21 @@ export function VersionHistory({
   versions,
   feedback,
   archives = [],
+  auditEvents = [],
+  onInspectDecisions,
 }: {
   versions: PRDVersion[];
   feedback: CanonicalProject["draftFeedback"];
   archives?: CanonicalProject["intakeArchives"];
+  auditEvents?: AuditEvent[];
+  onInspectDecisions?: (versionId: string) => void;
 }) {
   const ui = useInterfaceText();
+  const { language } = useInterfaceLanguage();
+  const local = (en: string, es: string) => (language === "es" ? es : en);
+  const author = (version: PRDVersion) =>
+    recordedVersionActor(auditEvents, version) ??
+    local("Not recorded", "No registrado");
   const [selectedId, setSelectedId] = useState(
     versions.at(-1)?.versionId ?? "",
   );
@@ -135,7 +148,7 @@ export function VersionHistory({
                 {versions.map((version) => (
                   <option key={version.versionId} value={version.versionId}>
                     {ui(" v")}
-                    {version.version} / {version.actor}
+                    {version.version} / {author(version)}
                   </option>
                 ))}
               </select>
@@ -167,9 +180,40 @@ export function VersionHistory({
               {ui("v")}
               {current.version}
             </strong>{" "}
-            / {new Date(current.timestamp).toLocaleString()} / {current.actor}
+            / {new Date(current.timestamp).toLocaleString(language)} /{" "}
+            {author(current)}
           </p>
           <p>{current.changeReason}</p>
+          {current.actor ? (
+            <details className="version-history__attribution">
+              <summary>
+                {local(
+                  "Original recorded attribution",
+                  "Atribución original registrada",
+                )}
+              </summary>
+              <p>{current.actor}</p>
+              <small>
+                {local(
+                  "Historical text retained as recorded; this is not a verified author identity.",
+                  "Texto histórico conservado tal como se registró; no es una identidad de autor verificada.",
+                )}
+              </small>
+            </details>
+          ) : null}
+          {onInspectDecisions ? (
+            <button
+              type="button"
+              className="button"
+              data-testid="version-decisions"
+              onClick={() => onInspectDecisions(current.versionId)}
+            >
+              {local(
+                "View decisions for this version",
+                "Ver decisiones de esta versión",
+              )}
+            </button>
+          ) : null}
           <h3>
             {previous
               ? ui(`Changes from v${previous.version} to v${current.version}`)

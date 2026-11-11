@@ -339,29 +339,30 @@ test("bounded AI groups keep later questions reachable when earlier decisions ar
   expect(project.approvals).toEqual([]);
 });
 
-test("dashboard workflow strip switches all six stage labels between EN and ES", async ({
+test("compact workflow disclosure switches all five stage labels between EN and ES", async ({
   page,
 }) => {
   const project = scenario();
   const before = structuredClone(project);
   await mockProject(page, () => project);
   await page.goto("/?project=demo&view=dashboard");
-  const stages = page.locator(".dashboard-screen .stage-strip > li");
+  await page.getByTestId("workflow-gaps").locator(":scope > summary").click();
+  const stages = page.locator(
+    '[data-testid="persisted-workflow-progress"] ol button > span:nth-child(2)',
+  );
   const english = [
-    /Setup$/,
-    /Sources$/,
-    /Agent questions$/,
-    /Human answers$/,
-    /BRD & review$/,
-    /Requirements owner sign-off$/,
+    /^Discovery/,
+    /^Drafting/,
+    /^Quality review/,
+    /^Human approval/,
+    /^Export/,
   ];
   const spanish = [
-    /Preparación$/,
-    /Fuentes$/,
-    /Preguntas del agente$/,
-    /Respuestas humanas$/,
-    /BRD y revisión$/,
-    /Aprobación de App Owner o Product Owner$/,
+    /^Descubrimiento/,
+    /^Redacción/,
+    /^Revisión de calidad/,
+    /^Aprobación humana/,
+    /^Exportación/,
   ];
   await expect(stages).toHaveText(english);
   await page.getByTestId("interface-language").selectOption("es");

@@ -54,6 +54,7 @@ export const FeedbackPayloadSchema = DraftFeedbackSchema.pick({
 
 export const ClarificationPayloadSchema = z
   .object({
+    proposalEventId: z.string().min(1).max(160).optional(),
     responseLanguage: OutputLanguageSchema.optional(),
     demoFixture: z.boolean().optional(),
     questionId: z.string().trim().min(1).max(160),

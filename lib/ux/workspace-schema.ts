@@ -85,6 +85,13 @@ const StageSchema = z
 export const WorkspaceStateSchema = z
   .object({
     stages: z.array(StageSchema).length(5),
+    progress: z
+      .object({
+        completedStages: z.number().int().min(0).max(5),
+        totalStages: z.literal(5),
+        percent: z.number().min(0).max(100),
+      })
+      .strict(),
     currentStage: StageSchema.shape.id,
     nextAction: WorkspaceActionSchema.nullable(),
     documentCompleteness: CompletenessSchema,

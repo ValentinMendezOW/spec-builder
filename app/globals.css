@@ -35,26 +35,6 @@
   color-scheme: light;
 }
 
-.workflow-next-step {
-  position: sticky;
-  bottom: 0;
-  z-index: 15;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 12px 28px;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-}
-.workflow-next-step > span {
-  color: var(--muted);
-  font-size: 12px;
-}
-.workflow-next-step .button {
-  white-space: normal;
-}
 .modal textarea {
   width: 100%;
 }
@@ -519,83 +499,6 @@ p {
   white-space: nowrap;
 }
 
-.workflow-journey {
-  position: sticky;
-  z-index: 20;
-  top: 74px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 28px;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--line);
-  background: var(--bbva-surface);
-  box-shadow: var(--bbva-shadow-none);
-  scrollbar-width: thin;
-}
-
-.workflow-journey__step {
-  display: inline-flex;
-  min-height: 34px;
-  align-items: center;
-  gap: 7px;
-  flex: 0 0 auto;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: var(--bbva-radius-panel);
-  background: transparent;
-  color: var(--muted);
-  font-size: 10.5px;
-  font-weight: var(--bbva-weight-medium);
-  white-space: nowrap;
-}
-
-.workflow-journey__step:hover:not(:disabled) {
-  background: var(--bbva-surface);
-  color: var(--navy-800);
-}
-
-.workflow-journey__step:disabled {
-  cursor: not-allowed;
-  opacity: 0.48;
-}
-
-.workflow-journey__step--done {
-  color: var(--teal-700);
-}
-
-.workflow-journey__step--active,
-.workflow-journey__step--active:hover:not(:disabled) {
-  border-color: var(--teal-700);
-  background: var(--teal-100);
-  color: var(--teal-700);
-  box-shadow: var(--bbva-shadow-none);
-}
-
-.workflow-journey__actor {
-  display: inline-flex;
-  min-width: 25px;
-  height: 18px;
-  align-items: center;
-  justify-content: center;
-  padding: 0 5px;
-  border-radius: var(--bbva-radius-panel);
-  font-size: 7.5px;
-  font-weight: var(--bbva-weight-bold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.workflow-journey__actor--ai {
-  background: var(--blue-100);
-  color: var(--blue-700);
-}
-
-.workflow-journey__actor--human {
-  background: var(--amber-100);
-  color: var(--amber-700);
-}
-
 .mobile-menu {
   display: none !important;
 }
@@ -998,24 +901,6 @@ p {
   font-size: 9px;
 }
 
-.hero-progress {
-  padding: 17px 24px 16px;
-  border-top: 1px solid var(--line);
-  background: var(--bbva-surface);
-}
-
-.hero-progress__label {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 7px;
-  color: var(--muted);
-  font-size: 10px;
-}
-
-.hero-progress__label strong {
-  color: var(--teal-700);
-}
-
 .agent-team {
   padding: 20px;
   margin: 14px 0;
@@ -1134,63 +1019,6 @@ p {
 .pilot-scope__criteria svg {
   flex: 0 0 auto;
   color: var(--green-700);
-}
-
-.stage-strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-  gap: 4px;
-  padding: 0;
-  margin: 14px 0 0;
-  list-style: none;
-}
-
-.stage-strip li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--soft);
-  font-size: 9px;
-  font-weight: var(--bbva-weight-medium);
-}
-
-.stage-strip li::after {
-  height: 1px;
-  flex: 1;
-  background: var(--line);
-  content: "";
-}
-
-.stage-strip li:last-child::after {
-  display: none;
-}
-
-.stage-strip span {
-  display: grid;
-  width: 19px;
-  height: 19px;
-  place-items: center;
-  flex: 0 0 auto;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--bbva-radius-panel);
-  background: var(--bbva-surface);
-  font-size: 8px;
-}
-
-.stage-strip__done {
-  color: var(--green-700) !important;
-}
-.stage-strip__done span {
-  border-color: var(--green-700);
-  background: var(--green-700);
-  color: var(--bbva-surface);
-}
-.stage-strip__active {
-  color: var(--teal-700) !important;
-}
-.stage-strip__active span {
-  border: 2px solid var(--teal-600);
-  color: var(--teal-700);
 }
 
 .metric-grid {
@@ -4829,10 +4657,6 @@ p {
   .topbar {
     padding: 0 20px;
   }
-  .workflow-journey {
-    padding-right: 20px;
-    padding-left: 20px;
-  }
   .screen {
     padding-right: 22px;
     padding-left: 22px;
@@ -4986,10 +4810,6 @@ p {
     min-width: 150px;
     max-width: 170px;
   }
-  .workflow-journey {
-    padding-right: 14px;
-    padding-left: 14px;
-  }
   .screen-header {
     flex-direction: column;
   }
@@ -5004,13 +4824,6 @@ p {
   }
   .project-hero__action {
     align-items: flex-start;
-  }
-  .stage-strip {
-    grid-template-columns: repeat(4, 1fr);
-    gap: 9px;
-  }
-  .stage-strip li::after {
-    display: none;
   }
   .readiness-hero {
     grid-template-columns: 130px minmax(0, 1fr);
@@ -5158,14 +4971,6 @@ p {
   .view-prd-button > span {
     display: none;
   }
-  .workflow-journey {
-    gap: 4px;
-    padding: 6px 10px;
-  }
-  .workflow-journey__step {
-    min-height: 32px;
-    padding: 0 8px;
-  }
   .screen-actions .button {
     flex: 1;
   }
@@ -5178,9 +4983,6 @@ p {
   }
   .metric-card {
     min-height: 88px;
-  }
-  .stage-strip {
-    grid-template-columns: 1fr 1fr;
   }
   .conflict-compare {
     grid-template-columns: 1fr;

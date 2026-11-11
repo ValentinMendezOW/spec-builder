@@ -331,7 +331,7 @@ describe("one next action from the saved workflow", () => {
     },
   );
 
-  it("never auto-approves an approvable document or auto-exports an approved document", () => {
+  it("never auto-approves and exposes explicit preparation only after exact-version approval", () => {
     let project = runDemoAction(reviewedProject(), "revise-prd");
     project.reviewFindings.forEach((finding) => {
       finding.status = "Overridden";
@@ -347,9 +347,15 @@ describe("one next action from the saved workflow", () => {
       actorDisplayName: "Named human reviewer",
     });
     expect(actionFor(project)).toMatchObject({
+      kind: "execute",
+      id: "prepare-exports",
+      action: "export",
+      view: "exports",
+    });
+    project = runDemoAction(project, "export");
+    expect(actionFor(project)).toMatchObject({
       kind: "navigate",
       id: "view-exports",
-      view: "exports",
     });
     project.prd!.sections[0]!.content += " A later unapproved change.";
     expect(actionFor(project)).toMatchObject({

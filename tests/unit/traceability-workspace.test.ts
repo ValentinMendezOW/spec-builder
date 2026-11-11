@@ -240,7 +240,7 @@ describe("inspectable persisted audit", () => {
     expect(inspectableAudit(project)).toEqual([
       expect.objectContaining({
         id: "actual-event",
-        actor: "actual-partner",
+        actor: null,
         timestamp: "2026-10-19T12:30:00.000Z",
         version: null,
         details: expect.objectContaining({ documentId: "source-actual" }),

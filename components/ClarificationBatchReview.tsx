@@ -132,6 +132,9 @@ export function ClarificationBatchReview({
     try {
       const saved = await onSave({
         inputFingerprint: preview.inputFingerprint,
+        ...(preview.proposalEventId
+          ? { proposalEventId: preview.proposalEventId }
+          : {}),
         ...(preview.demoFixture ? { demoFixture: true } : {}),
         answers: decisions.map((draft) => ({
           ...draft,

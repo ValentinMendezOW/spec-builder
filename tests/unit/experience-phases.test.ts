@@ -1,16 +1,12 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ExperiencePhases } from "@/components/ExperiencePhases";
+import { WorkflowProgress } from "@/components/WorkflowProgress";
 import {
   createDemoProject,
   createDemoStarterProject,
 } from "@/fixtures/demo-project";
-import {
-  experiencePhase,
-  phaseLabel,
-  phaseStatusLabel,
-} from "@/lib/ux/experience-phases";
+import { experiencePhase } from "@/lib/ux/experience-phases";
 import { gapResponsibility } from "@/lib/ux/gap-responsibility";
 import { matchingExports } from "@/lib/ux/export-catalogue";
 import { projectWorkspace } from "@/lib/ux/workspace";
@@ -173,34 +169,35 @@ describe("two visual phases of the existing workflow", () => {
   });
 
   it.each(["en", "es"] as const)(
-    "renders phase labels and status only in %s without invoking navigation",
+    "renders one progress header with localized labels in %s without invoking navigation",
     (language) => {
       let navigations = 0;
+      const workspace = projectWorkspace(readyProject());
       const html = renderToStaticMarkup(
-        createElement(ExperiencePhases, {
-          state: "READY_TO_GENERATE",
-          hasDocument: false,
-          workspace: null,
-          selectedView: "exports",
-          operation: null,
+        createElement(WorkflowProgress, {
+          workspace,
+          selectedStage: "export",
           language,
+          action: null,
           onNavigate: () => {
+            navigations++;
+          },
+          onStage: () => {
             navigations++;
           },
         }),
       );
       expect(html).toContain(
-        phaseLabel("definition", language).replaceAll("&", "&amp;"),
+        language === "es"
+          ? "Paso 2 de 5 / Redacción"
+          : "Step 2 of 5 / Drafting",
       );
-      expect(html).toContain(
-        phaseLabel("requirements", language).replaceAll("&", "&amp;"),
-      );
-      expect(html).toContain(phaseStatusLabel("ready", language));
       expect(html).not.toContain(
-        phaseLabel("definition", language === "en" ? "es" : "en"),
+        language === "es" ? "Step 2 of 5" : "Paso 2 de 5",
       );
-      expect(html).toContain('data-current="true"');
-      expect(html).toContain('aria-current="location"');
+      expect(html).toContain('value="1"');
+      expect(html).toContain('aria-current="page"');
+      expect(html).toContain('<details data-testid="workflow-gaps">');
       expect(navigations).toBe(0);
     },
   );

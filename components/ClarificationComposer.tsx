@@ -10,6 +10,7 @@ import type { CanonicalProject } from "@/lib/schemas";
 
 export interface ClarificationSuggestionView {
   text: string;
+  proposalEventId?: string;
   basis: "Source-backed" | "Proposed assumption";
   sourceReferences: CanonicalProject["clarificationQuestions"][number]["sourceReferences"];
 }
@@ -37,7 +38,11 @@ export function ClarificationComposer({
   demoPrefill?: string;
   demoSourceReferences?: ClarificationSuggestionView["sourceReferences"];
   onSuggest: () => Promise<ClarificationSuggestionView>;
-  onSend: (text: string, disposition: Disposition) => Promise<boolean>;
+  onSend: (
+    text: string,
+    disposition: Disposition,
+    proposalEventId?: string,
+  ) => Promise<boolean>;
 }) {
   const ui = useInterfaceText();
   const [message, setMessage] = useState(demoPrefill ?? "");
@@ -86,7 +91,7 @@ export function ClarificationComposer({
     recordedAs: Disposition | null = disposition,
   ) {
     if (!text.trim() || !recordedAs || disabled || suggesting) return;
-    if (await onSend(text.trim(), recordedAs)) {
+    if (await onSend(text.trim(), recordedAs, suggestion?.proposalEventId)) {
       setMessage("");
       setSuggestion(null);
       setSuggestionError(null);

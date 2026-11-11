@@ -8,6 +8,7 @@ import { WorkspaceStateSchema } from "@/lib/ux/workspace-schema";
 import { calculateQualityReport } from "@/lib/validation/quality-metrics";
 import { validateSourceReference } from "@/lib/validation/source-reference";
 import { runDemoAction } from "@/lib/workflow";
+import { startNewVersion } from "@/lib/workflow/start-new-version";
 import {
   addIntakeBlockers,
   recordIntakeDraftOverride,
@@ -35,6 +36,11 @@ describe("persisted workflow workspace projection", () => {
     const workspace = projectWorkspace(project);
     expect(WorkspaceStateSchema.safeParse(workspace).success).toBe(true);
     expect(workspace.currentStage).toBe("discovery");
+    expect(workspace.progress).toEqual({
+      completedStages: 0,
+      totalStages: 5,
+      percent: 0,
+    });
     expect(workspace.draftAllowed).toBe(false);
     expect(workspace.draftPrerequisites.map((gap) => gap.kind)).toEqual([
       "source",
@@ -67,6 +73,10 @@ describe("persisted workflow workspace projection", () => {
     const ready = readyProject();
     const resumed = projectWorkspace(JSON.parse(JSON.stringify(ready)));
     expect(resumed.currentStage).toBe("drafting");
+    expect(resumed.progress.percent).toBe(20);
+    const generating = structuredClone(ready);
+    generating.workflowRuns.at(-1)!.state = "GENERATING";
+    expect(projectWorkspace(generating).progress.percent).toBe(20);
     expect(resumed.draftAllowed).toBe(true);
     expect(resumed.nextAction?.code).toBe("draft-document");
     ready.sources.forEach((source) => {
@@ -132,6 +142,7 @@ describe("persisted workflow workspace projection", () => {
     workspace = projectWorkspace(project);
     expect(workspace.quality.status).toBe("provisional");
     expect(workspace.approvalReady).toBe(false);
+    expect(workspace.progress.percent).toBe(40);
     expect(
       workspace.approvalBlockers.some((gap) => gap.kind === "review"),
     ).toBe(true);
@@ -309,6 +320,7 @@ describe("persisted workflow workspace projection", () => {
     let workspace = projectWorkspace(project);
     expect(workspace.exportDecision.allowed).toBe(true);
     expect(workspace.currentStage).toBe("export");
+    expect(workspace.progress.percent).toBe(80);
     expect(workspace.quality.status).toBe("reviewed");
     expect(
       workspace.stages.find((stage) => stage.id === "approval")?.status,
@@ -321,6 +333,20 @@ describe("persisted workflow workspace projection", () => {
     expect(
       workspace.stages.find((stage) => stage.id === "export")?.status,
     ).toBe("complete");
+    expect(workspace.progress).toEqual({
+      completedStages: 5,
+      totalStages: 5,
+      percent: 100,
+    });
+    const nextCycle = startNewVersion(project, {
+      reason: "Revisit the scope with fresh stakeholder evidence.",
+    });
+    expect(projectWorkspace(nextCycle).progress.percent).toBe(0);
+    expect(nextCycle.prdVersions).toEqual(project.prdVersions);
+    const originalRun = project.auditEvents.at(-1)!.runId;
+    project.auditEvents.at(-1)!.runId = "previous-cycle";
+    expect(projectWorkspace(project).progress.percent).toBe(80);
+    project.auditEvents.at(-1)!.runId = originalRun;
     project.auditEvents.at(-1)!.relatedArtifactVersion = "0.0";
     expect(
       projectWorkspace(project).stages.find((stage) => stage.id === "export")

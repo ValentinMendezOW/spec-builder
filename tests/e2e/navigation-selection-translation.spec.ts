@@ -32,6 +32,7 @@ for (const language of ["en", "es"] as const) {
     await page.goto("/?project=demo&view=dashboard");
     await page.getByTestId("interface-language").selectOption(language);
     const progress = page.getByTestId("persisted-workflow-progress");
+    await page.getByTestId("workflow-gaps").locator(":scope > summary").click();
     for (const stage of workspace.stages) {
       const button = page.getByTestId(`workspace-stage-${stage.id}`);
       await button.click();
@@ -50,6 +51,10 @@ for (const language of ["en", "es"] as const) {
       await expect(page).toHaveURL(new RegExp(`stage=${stage.id}`));
       if (stage.id === "approval") {
         await page.reload();
+        await page
+          .getByTestId("workflow-gaps")
+          .locator(":scope > summary")
+          .click();
         await expect(button).toHaveAttribute("aria-current", "page");
         await expect(page).toHaveURL(/view=quality-review&stage=approval/);
         const colors = await button.evaluate((el) => ({
@@ -78,6 +83,7 @@ test("drafting stays selected while its prerequisites are shown, including after
   const project = createDemoStarterProject();
   await readOnlyProject(page, project);
   await page.goto("/?project=demo&view=dashboard");
+  await page.getByTestId("workflow-gaps").locator(":scope > summary").click();
   await page.getByTestId("workspace-stage-drafting").click();
   await expect(page.getByTestId("readiness-screen")).toBeVisible();
   await expect(page.getByTestId("workspace-stage-drafting")).toHaveAttribute(
@@ -89,6 +95,7 @@ test("drafting stays selected while its prerequisites are shown, including after
     "discovery",
   );
   await page.reload();
+  await page.getByTestId("workflow-gaps").locator(":scope > summary").click();
   await expect(page.getByTestId("workspace-stage-drafting")).toHaveAttribute(
     "aria-current",
     "page",

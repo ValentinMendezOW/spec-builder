@@ -74,9 +74,17 @@ describe("batch assistance API", () => {
     expect(preview.status).toBe(200);
     const { data, correlationId } = await preview.json();
     expect(data.demoFixture).toBe(true);
-    expect(project.auditEvents.at(-1)).toMatchObject({
-      correlationId,
-      metadata: { demoFixture: true, proposalCount: 1 },
+    expect(project.auditEvents).toContainEqual(
+      expect.objectContaining({
+        correlationId,
+        metadata: expect.objectContaining({
+          demoFixture: true,
+          proposalCount: 1,
+        }),
+      }),
+    );
+    expect(project.auditEvents.at(-1)?.decision).toMatchObject({
+      kind: "proposal",
     });
     expect(
       project.clarificationQuestions.find(
@@ -169,7 +177,7 @@ describe("batch assistance API", () => {
     expect(invalid.status).toBe(422);
     expect(persistProjectSnapshot).not.toHaveBeenCalled();
   });
-  it("previews drafts without persistence, then records exactly the explicitly reviewed subset", async () => {
+  it("records proposal provenance without human answers, then records only the explicitly reviewed subset", async () => {
     const preview = await suggest(
       request("suggest-batch", {
         questionIds: ["question-0", "question-1"],
@@ -182,7 +190,8 @@ describe("batch assistance API", () => {
     expect(data.suggestions).toHaveLength(2);
     expect(data.suggestions[0].suggestion).toContain("Respuesta propuesta");
     expect(project.clarificationAnswers).toEqual([]);
-    expect(persistProjectSnapshot).not.toHaveBeenCalled();
+    expect(persistProjectSnapshot).toHaveBeenCalledTimes(1);
+    expect(project.auditEvents.at(-1)?.decision?.kind).toBe("proposal");
     const recorded = await apply(
       request("batch", {
         inputFingerprint: data.inputFingerprint,
@@ -208,7 +217,7 @@ describe("batch assistance API", () => {
     expect(project.prd).toBeNull();
     expect(project.approvals).toEqual([]);
     expect(project.modelUsage).toEqual([]);
-    expect(persistProjectSnapshot).toHaveBeenCalledTimes(1);
+    expect(persistProjectSnapshot).toHaveBeenCalledTimes(2);
   });
 
   it("rejects stale batch confirmation without persisting any partial answers", async () => {
@@ -234,7 +243,8 @@ describe("batch assistance API", () => {
       context,
     );
     expect(result.status).toBe(409);
-    expect(persistProjectSnapshot).not.toHaveBeenCalled();
+    expect(persistProjectSnapshot).toHaveBeenCalledTimes(1);
+    expect(project.clarificationAnswers).toEqual([]);
     expect(project.clarificationAnswers).toEqual([]);
   });
 

@@ -114,6 +114,8 @@ model WorkflowTransition {
   actorType          String
   actorId            String?
   actorDisplayName   String?
+  actorRole          String?
+  identityKind       String?
   reason             String
   artifactVersionId  String?
   modelCallId        String?
@@ -143,6 +145,8 @@ model ArtifactVersion {
   actorType         String
   actorId           String?
   actorDisplayName  String?
+  actorRole         String?
+  identityKind      String?
   changeReason      String
   promptVersion     String?
   model             String?
@@ -156,6 +160,8 @@ model ArtifactVersion {
   approvals      Approval[]
   jiraPublications JiraPublication[]
   auditEvents    AuditEvent[]
+  decisionsBefore AuditEvent[] @relation("DecisionBeforeSnapshot")
+  decisionsAfter  AuditEvent[] @relation("DecisionAfterSnapshot")
 
   @@unique([projectId, artifactType, version])
   @@index([projectId, artifactType, createdAt])
@@ -216,6 +222,8 @@ model Approval {
   actorType        String
   actorId          String
   actorDisplayName String
+  actorRole        String?
+  identityKind     String?
   decisionReason   String?
   createdAt        DateTime  @default(now())
   revokedAt        DateTime?
@@ -290,6 +298,16 @@ model AuditEvent {
   actorType                String
   actorId                  String?
   actorDisplayName         String?
+  actorRole                String?
+  identityKind             String?
+  decisionKind             String?
+  stage                    String?
+  documentVersion          String?
+  decisionJson             String?
+  beforeSnapshotId         String?
+  afterSnapshotId          String?
+  supersedesEventId        String?
+  requestKey               String? @unique
   reason                   String
   relatedArtifactVersionId String?
   modelCallId              String?
@@ -301,8 +319,13 @@ model AuditEvent {
   run                    WorkflowRun?     @relation(fields: [runId], references: [id], onDelete: SetNull)
   relatedArtifactVersion ArtifactVersion? @relation(fields: [relatedArtifactVersionId], references: [id], onDelete: SetNull)
   modelCall              ModelUsage?      @relation(fields: [modelCallId], references: [id], onDelete: SetNull)
+  beforeSnapshot         ArtifactVersion? @relation("DecisionBeforeSnapshot", fields: [beforeSnapshotId], references: [id], onDelete: SetNull)
+  afterSnapshot          ArtifactVersion? @relation("DecisionAfterSnapshot", fields: [afterSnapshotId], references: [id], onDelete: SetNull)
+  supersedes             AuditEvent?      @relation("SupersededDecision", fields: [supersedesEventId], references: [id], onDelete: SetNull)
+  supersededBy           AuditEvent[]     @relation("SupersededDecision")
 
   @@index([projectId, occurredAt])
   @@index([runId, occurredAt])
   @@index([correlationId])
+  @@index([projectId, decisionKind, occurredAt])
 }

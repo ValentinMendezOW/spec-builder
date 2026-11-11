@@ -285,35 +285,6 @@ a:not(.button) {
   color: var(--bbva-muted);
   font-size: 11px;
 }
-.workflow-journey {
-  position: sticky;
-  top: var(--bbva-header-height);
-  z-index: 35;
-  gap: var(--bbva-space-2);
-  padding: var(--bbva-space-3) var(--bbva-space-6);
-  background: var(--bbva-surface);
-  border-bottom: 1px solid var(--bbva-border);
-}
-.workflow-journey__step {
-  min-height: 36px;
-  padding: var(--bbva-space-2) var(--bbva-space-3);
-  color: var(--bbva-muted);
-  border-radius: var(--bbva-radius-control);
-  background: transparent;
-  border-color: transparent;
-  font-size: 12px;
-  font-weight: var(--bbva-weight-medium);
-  box-shadow: var(--bbva-shadow-none);
-}
-.workflow-journey__step--done {
-  color: var(--bbva-success);
-}
-.workflow-journey__step--active {
-  color: var(--bbva-action);
-  border-color: var(--bbva-action);
-  background: var(--bbva-info-bg);
-  box-shadow: var(--bbva-shadow-none);
-}
 
 .screen {
   padding: var(--bbva-space-6) var(--bbva-space-6) var(--bbva-space-10);
@@ -368,35 +339,6 @@ a:not(.button) {
   border-radius: var(--bbva-radius-control);
   width: 44px;
   height: 44px;
-}
-.hero-progress {
-  background: var(--bbva-surface);
-  padding: var(--bbva-space-4) var(--bbva-space-5);
-}
-.stage-strip {
-  margin-top: var(--bbva-space-4);
-}
-.stage-strip li {
-  font-size: 11px;
-  color: var(--bbva-muted);
-}
-.stage-strip span {
-  border-radius: var(--bbva-radius-control);
-  border-color: var(--bbva-border-strong);
-}
-.stage-strip__done,
-.stage-strip__active {
-  color: var(--bbva-action);
-}
-.stage-strip__done span {
-  background: var(--bbva-success-bg);
-  border-color: var(--bbva-success);
-  color: var(--bbva-success);
-}
-.stage-strip__active span {
-  background: var(--bbva-action);
-  border-color: var(--bbva-action);
-  color: var(--bbva-surface);
 }
 .metric-card,
 .agent-team__grid li {
@@ -733,19 +675,8 @@ tr:hover td {
     font-size: 15px;
   }
   .project-contextbar,
-  .workflow-journey {
-    padding-right: var(--bbva-space-4);
-    padding-left: var(--bbva-space-4);
-  }
   .screen {
     padding: var(--bbva-space-5) var(--bbva-space-4) var(--bbva-space-8);
-  }
-  .workflow-journey {
-    overflow-x: auto;
-    flex-wrap: nowrap;
-  }
-  .workflow-journey__step {
-    flex: 0 0 auto;
   }
 }
 @media (max-width: 600px) {
@@ -788,10 +719,6 @@ tr:hover td {
   }
   .project-contextbar {
     min-height: 60px;
-  }
-  .workflow-journey {
-    padding-top: var(--bbva-space-2);
-    padding-bottom: var(--bbva-space-2);
   }
   .screen-actions {
     gap: var(--bbva-space-2);

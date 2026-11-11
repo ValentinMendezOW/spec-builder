@@ -148,6 +148,10 @@ describe.sequential("persisted quality handoffs", () => {
           actorType: "System",
           correlationId,
         }),
+        expect.objectContaining({
+          correlationId,
+          decision: expect.objectContaining({ kind: "workflow-operation" }),
+        }),
       ]);
       expect(nextWorkflowAction(after, projectWorkspace(after))).toMatchObject({
         kind: "navigate",
@@ -203,6 +207,10 @@ describe.sequential("persisted quality handoffs", () => {
           newState: "HUMAN_REVIEW",
           actorType: "System",
           correlationId,
+        }),
+        expect.objectContaining({
+          correlationId,
+          decision: expect.objectContaining({ kind: "workflow-operation" }),
         }),
       ]);
       expect(nextWorkflowAction(after, projectWorkspace(after))).toMatchObject({

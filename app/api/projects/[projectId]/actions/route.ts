@@ -1,3 +1,4 @@
+import { requestActor } from "@/lib/api/request-actor";
 import { ActorRoleSchema } from "@/lib/schemas";
 import { z } from "zod";
 import {
@@ -37,7 +38,9 @@ const ActionRequestSchema = z.discriminatedUnion("action", [
         "RUN_READINESS",
         "GENERATE_PRD",
         "RUN_REVIEW",
+        "REQUEST_HUMAN_REVIEW",
         "GENERATE_JIRA",
+        "EXPORT",
       ]),
       payload: OperationLanguagePayloadSchema.default({}),
     })
@@ -124,7 +127,7 @@ export async function POST(request: Request, context: Context) {
       projectId,
       body.action,
       body.payload,
-      { correlationId: id },
+      { correlationId: id, actor: requestActor(request) },
     );
     return ok(publicProject(project), id);
   } catch (error) {

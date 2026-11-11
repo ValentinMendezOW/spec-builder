@@ -94,13 +94,24 @@ for (const width of [1440, 1280]) {
       "width",
       "1px",
     );
+    const nextAction = page.getByTestId("workflow-next-step");
+    await expect(nextAction).toHaveCSS("background-color", "rgb(0, 19, 145)");
+    await expect(nextAction).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(nextAction).toHaveCSS("border-radius", "8px");
+    const workflow = page.getByTestId("persisted-workflow-progress");
+    await expect(workflow.locator(".button--primary")).toHaveCount(1);
+    await expect(workflow.getByRole("progressbar")).toHaveAttribute("max", "5");
+    await expect(workflow.getByRole("progressbar")).toHaveAttribute(
+      "value",
+      "2",
+    );
     await expect(page.getByTestId("create-prd")).toHaveCSS(
       "background-color",
-      "rgb(0, 19, 145)",
+      "rgb(255, 255, 255)",
     );
     await expect(page.getByTestId("create-prd")).toHaveCSS(
       "color",
-      "rgb(255, 255, 255)",
+      "rgb(0, 19, 145)",
     );
     await expect(page.getByTestId("create-prd")).toHaveCSS(
       "border-radius",
@@ -134,7 +145,9 @@ for (const width of [1440, 1280]) {
       expect((await chip.textContent())?.trim()).not.toBe("");
     }
     const result = await new AxeBuilder({ page })
-      .include(".topbar, .sidebar, .dashboard-screen")
+      .include(
+        ".topbar, .sidebar, .workflow-progress-summary, .dashboard-screen",
+      )
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
       .analyze();
     expect(result.violations).toEqual([]);

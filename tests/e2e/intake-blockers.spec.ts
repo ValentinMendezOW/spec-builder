@@ -130,6 +130,25 @@ for (const withDraft of [false, true]) {
       });
     });
     await page.goto(`/?project=${project.metadata.projectId}`);
+    await page.getByTestId("persona-selector").click();
+    await page.locator("#local-author-name").fill("Camila Torres");
+    await page
+      .getByRole("menuitemradio", { name: "App Owner", exact: true })
+      .click();
+    const localIdentity = await page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem("specbuilder.local-identity.v1")!) as {
+          id: string;
+          name: string;
+          role: string;
+        },
+    );
+    expect(localIdentity).toMatchObject({
+      name: "Camila Torres",
+      role: "App Owner",
+    });
+    expect(localIdentity.id).toMatch(/^local-/);
+    expect(localIdentity.id).not.toBe("app-owner");
     await page.getByTestId("nav-readiness").click();
     const panel = page.getByTestId("readiness-blockers");
     const entry = page.getByTestId(`intake-blocker-${first.blockerId}`);
@@ -205,8 +224,8 @@ for (const withDraft of [false, true]) {
       blockerId: first.blockerId,
       inputFingerprint: first.inputFingerprint,
       confirmed: true,
-      actorId: "app-owner",
-      actorDisplayName: "App Owner",
+      actorId: localIdentity.id,
+      actorDisplayName: localIdentity.name,
       response,
       evidence: `${evidence} Human review is complete.`,
       sourceReferences: [
@@ -229,7 +248,7 @@ for (const withDraft of [false, true]) {
     expect(project.modelUsage).toEqual([]);
     await entry.locator(".intake-blocker__history > summary").click();
     await expect(entry).toContainText(response);
-    await expect(entry).toContainText("App Owner");
+    await expect(entry).toContainText(localIdentity.name);
     await expect(entry).toContainText("Current human disposition: Answered");
     await entry
       .getByRole("button", { name: "Review question", exact: true })
@@ -275,7 +294,7 @@ for (const withDraft of [false, true]) {
             resolvedBlocker: first.blockerId,
             otherBlockerRemainsOpen:
               project.intakeBlockers[1]!.status === "Open",
-            humanActor: "App Owner",
+            humanActor: localIdentity.name,
             sourcesAndPriorSnapshotsPreserved: true,
             draftProseUnchanged: true,
             qualityInvalidated: true,

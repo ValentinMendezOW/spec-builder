@@ -1,3 +1,4 @@
+import { requestActor } from "@/lib/api/request-actor";
 import {
   assertTrustedJsonMutation,
   correlationId,
@@ -36,7 +37,7 @@ export async function actionRoute(
       projectId,
       action,
       schema.parse(await optionalJson(request)),
-      { correlationId: id },
+      { correlationId: id, actor: requestActor(request) },
     );
     return ok(publicProject(project), id);
   } catch (error) {

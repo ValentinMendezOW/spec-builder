@@ -4,6 +4,26 @@ import { completeGuidedSetup } from "@/tests/e2e/guided-setup";
 import type { CanonicalProject } from "@/lib/schemas";
 import { demoIntakeAnswer } from "@/tests/e2e/demo-intake";
 
+async function declareLocalAuthor(page: Page) {
+  await page.getByTestId("persona-selector").click();
+  await page.locator("#local-author-name").fill("Mariana López");
+  await page
+    .getByRole("menuitemradio", { name: "App Owner", exact: true })
+    .click();
+  const identity = await page.evaluate(
+    () =>
+      JSON.parse(localStorage.getItem("specbuilder.local-identity.v1")!) as {
+        id: string;
+        name: string;
+        role: string;
+      },
+  );
+  expect(identity).toMatchObject({ name: "Mariana López", role: "App Owner" });
+  expect(identity.id).toMatch(/^local-/);
+  expect(identity.id).not.toBe("app-owner");
+  return identity;
+}
+
 type VoiceActivity = {
   speechApiReads: number;
   recognizersCreated: number;
@@ -141,7 +161,7 @@ test("paused voice leaves written clarification editable until a separate human 
               answerId: "written-answer",
               questionId: "problem",
               response: actions[0]?.payload.answer,
-              answeredBy: "App Owner",
+              answeredBy: actions[0]?.payload.actorDisplayName,
               disposition: "Answered",
             },
           ],
@@ -151,6 +171,7 @@ test("paused voice leaves written clarification editable until a separate human 
     });
   });
   const response = await page.goto("/");
+  const localIdentity = await declareLocalAuthor(page);
   expect(response?.headers()["permissions-policy"]).toContain(
     "microphone=(self)",
   );
@@ -174,8 +195,8 @@ test("paused voice leaves written clarification editable until a separate human 
         answer:
           "Reduce avoidable onboarding delays while retaining the compliance review.",
         disposition: "Answered",
-        actorId: "app-owner",
-        actorDisplayName: "App Owner",
+        actorId: localIdentity.id,
+        actorDisplayName: localIdentity.name,
         responseLanguage: "English",
       },
     },
@@ -323,6 +344,7 @@ test("saved versions show section diffs and dashboard review links target the ex
     ).ok(),
   ).toBeTruthy();
   await page.goto("/");
+  const localIdentity = await declareLocalAuthor(page);
   await page.getByTestId("review-requirements").click();
   const queue = page.getByTestId("dashboard-review-queue");
   const first = queue.locator(".review-queue-list > li").first();
@@ -363,8 +385,8 @@ test("saved versions show section diffs and dashboard review links target the ex
   expect(
     savedRequirementResponse.request().postDataJSON().payload,
   ).toMatchObject({
-    actorId: "app-owner",
-    actorDisplayName: "App Owner",
+    actorId: localIdentity.id,
+    actorDisplayName: localIdentity.name,
   });
   await expect(requirementEditor).toHaveCount(0);
   await expect(
@@ -378,14 +400,30 @@ test("saved versions show section diffs and dashboard review links target the ex
   );
   expect(afterRequirementEdit.prd!.status).toBe("Draft");
   expect(afterRequirementEdit.prd!.approval).toBeNull();
-  expect(afterRequirementEdit.prdVersions.at(-1)!.actor).toBe("App Owner");
-  expect(afterRequirementEdit.auditEvents.at(-1)).toMatchObject({
+  expect(afterRequirementEdit.prdVersions.at(-1)!.actor).toBe(
+    localIdentity.name,
+  );
+  const editEvent = afterRequirementEdit.auditEvents.findLast(
+    (event) => event.metadata.editedArtifactId === requirementId,
+  );
+  expect(editEvent).toMatchObject({
     actorType: "Human",
-    actorId: "app-owner",
+    actorId: localIdentity.id,
     relatedArtifactVersion: afterRequirementEdit.prd!.version,
     metadata: {
       editedArtifactId: requirementId,
-      actorDisplayName: "App Owner",
+      actorDisplayName: localIdentity.name,
+    },
+  });
+  expect(afterRequirementEdit.auditEvents.at(-1)).toMatchObject({
+    actorType: "Human",
+    actorId: localIdentity.id,
+    actorDisplayName: localIdentity.name,
+    actorRole: localIdentity.role,
+    identityKind: "local-declared",
+    decision: {
+      kind: "requirement-edit",
+      items: [{ kind: "requirement", id: requirementId }],
     },
   });
   expect(afterRequirementEdit.approvals).toEqual(
@@ -402,7 +440,7 @@ test("saved versions show section diffs and dashboard review links target the ex
   });
   await page.getByTestId("nav-run-history").click();
   const history = page.getByTestId("version-history");
-  await expect(history).toContainText("App Owner");
+  await expect(history).toContainText(localIdentity.name);
   const sectionEditVersion = afterRequirementEdit.prdVersions.find(
     (version) => version.changeReason === "Clarify pilot accountability",
   )!;
